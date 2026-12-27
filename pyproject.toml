@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "twoonone"
-description = "2on1 UI - next-gen system UI on first-gen hardware (toolkit)"
+name = "gen2ui"
+description = "Gen2 UI - next-gen system UI on first-gen hardware (toolkit)"
 version = "0.1.0.dev0"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -13,12 +13,13 @@ dependencies = ["numpy", "Pillow"]
 [project.optional-dependencies]
 decode = ["texture2ddecoder", "zstandard"]
 dev = ["pytest", "ruff"]
+desktop = ["pyinstaller>=6.16"]     # freezes the desktop app's helper, docs/DESKTOP.md
 
 [tool.setuptools.packages.find]
-include = ["twoonone*"]
+include = ["gen2ui*"]
 
 [tool.setuptools.package-data]
-twoonone = ["assets/**/*"]
+gen2ui = ["assets/**/*"]
 
 [tool.ruff]
 line-length = 120

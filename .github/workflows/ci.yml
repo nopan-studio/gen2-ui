@@ -28,7 +28,7 @@ jobs:
       - name: Tests
         run: python -m pytest -q tests
       - name: Command line
-        run: python -m twoonone --help
+        run: python -m gen2ui --help
 
   content:
     # The repository must never carry console files: fail on any tracked file in their formats.

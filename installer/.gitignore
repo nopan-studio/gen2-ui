@@ -1,0 +1,11 @@
+build/
+*.nro
+*.nacp
+*.elf
+*.nso
+*.pfs0
+*.lst
+build-host/
+romfs/*.pack.z
+packs/
+__pycache__/

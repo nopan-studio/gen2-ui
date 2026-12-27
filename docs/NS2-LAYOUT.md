@@ -1,6 +1,6 @@
 # Successor layout format (.buil) — reverse-engineering notes
 
-Read-only parser: `twoonone/formats/buil.py` (not used by the build; for measuring the successor's layouts). Source files come from the user's own
+Read-only parser: `gen2ui/formats/buil.py` (not used by the build; for measuring the successor's layouts). Source files come from the user's own
 successor system applets: `romfs/UI/Layout2Archive/*.blarc.zs` (zstd → SARC of `.buil`).
 No public documentation or tool exists for this format (checked 2026-12); everything here
 was inferred from the files and checked against layouts with a known look.

@@ -1,0 +1,26 @@
+// The themes on the SD card: .g2t files made by the editor (theme.h), in <root>/switch/gen2/themes.
+#pragma once
+#include "install.h"
+#include "theme.h"
+
+#define THEMES_DIR DATA_DIR "/themes"
+#define THEME_FILE_MAX 64                        // with the ending 0
+
+typedef struct {
+    char file[THEME_FILE_MAX];
+    const char *why;                             // NULL, or why it cannot be used (t.name is the file name then)
+    Theme t;                                     // only what the console shows: name, colours, preview
+} LibTheme;
+
+typedef struct { LibTheme *e; int n; } Library;
+
+// A name a theme file may have: letters, digits, spaces and ._-() with the ending .g2t.
+bool theme_file_ok(const char *name);
+void library_load(Library *l, const char *root);     // sorted by name; frees what was loaded before
+void library_free(Library *l);
+int library_find(const Library *l, const char *file);    // -1: not there
+bool library_delete(const char *root, const char *file);
+// The whole theme; t points into *data (free it after use).
+bool library_read(const char *root, const char *file, Theme *t, uint8_t **data, const char **why);
+// Puts a received file in the library if it is a good theme (written next to it first, then renamed).
+bool library_store(const char *root, const char *file, const uint8_t *d, size_t n, const char **why);

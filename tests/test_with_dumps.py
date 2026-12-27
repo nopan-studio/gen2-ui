@@ -1,8 +1,8 @@
 """Tests on the user's own console files (skipped when they are not given).
 
-  TWOONONE_NS1      first-gen stock files, <title id>/romfs/<path> (see twoonone/targets.json)
-  TWOONONE_NS2      the successor's system applet dump (extracted RomFS folders)
-  TWOONONE_EXPECT   optional: a release zip the build must reproduce byte for byte
+  GEN2UI_NS1      first-gen stock files, <title id>/romfs/<path> (see gen2ui/targets.json)
+  GEN2UI_NS2      the successor's system applet dump (extracted RomFS folders)
+  GEN2UI_EXPECT   optional: a release zip the build must reproduce byte for byte
 """
 import os
 import sys
@@ -11,19 +11,19 @@ import unittest
 import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-from twoonone import build, ns2inputs  # noqa: E402
-from twoonone.formats import bntx, flan, flyt, sarc, usd, yaz0  # noqa: E402
+from gen2ui import build, icons, ns2inputs, theme  # noqa: E402
+from gen2ui.formats import bntx, flan, flyt, sarc, usd, yaz0  # noqa: E402
 
-NS1 = os.environ.get('TWOONONE_NS1')
-NS2 = os.environ.get('TWOONONE_NS2')
-EXPECT = os.environ.get('TWOONONE_EXPECT')
+NS1 = os.environ.get('GEN2UI_NS1')
+NS2 = os.environ.get('GEN2UI_NS2')
+EXPECT = os.environ.get('GEN2UI_EXPECT')
 
 
 def _dec(raw):
     return yaz0.decompress(raw) if raw[:4] == b'Yaz0' else raw
 
 
-@unittest.skipUnless(NS1, 'needs TWOONONE_NS1')
+@unittest.skipUnless(NS1, 'needs GEN2UI_NS1')
 class StockFormats(unittest.TestCase):
     """Reading and writing every stock archive without changes gives the same bytes."""
 
@@ -49,7 +49,15 @@ class StockFormats(unittest.TestCase):
                     self.assertEqual(flan.with_entries(data, pai, table, ents), data, (rel, name))
 
 
-@unittest.skipUnless(NS1, 'needs TWOONONE_NS1')
+@unittest.skipUnless(NS1, 'needs GEN2UI_NS1')
+class PreviewIcons(unittest.TestCase):
+    def test_read(self):
+        d = icons.read(NS1)
+        self.assertEqual([len(v) for v in d['nav'].values()], [9, 9])
+        self.assertEqual(sorted(d['keys']), ['a', 'plus'])
+
+
+@unittest.skipUnless(NS1, 'needs GEN2UI_NS1')
 class BasicBuild(unittest.TestCase):
     """Without the successor files: the successor's icons, digits and sounds stay stock."""
 
@@ -83,7 +91,162 @@ class BasicBuild(unittest.TestCase):
                                 self.assertEqual(bntx.raw(v, t), bntx.raw(st[k], s), (rel, t['name']))
 
 
-@unittest.skipUnless(NS1 and NS2, 'needs TWOONONE_NS1 and TWOONONE_NS2')
+@unittest.skipUnless(NS1, 'needs GEN2UI_NS1')
+class ThemedBuild(unittest.TestCase):
+    def test_build(self):
+        look = theme.Theme({'dark': {'background': '#102030', 'select': '#304050'},
+                            'cursor': {'colors': ['#ff0000', '#00ff00', '#0000ff', '#ffffff'], 'turn_frames': 200},
+                            'corners': {'tiles': 30, 'dialog': 20}})
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, tempfile.TemporaryDirectory() as c:
+            std, themed = build.build(NS1, None, a), build.build(NS1, None, b, theme=look)
+            self.assertEqual(set(themed), set(std))
+            self.assertEqual(set(build.build(NS1, None, c)), set(std))
+            same = lambda x, y, rel: open(os.path.join(x, rel), 'rb').read() == open(os.path.join(y, rel), 'rb').read()
+            self.assertTrue(all(same(a, c, rel) for rel in std))                  # a theme leaves nothing behind
+            for end in ('/ColorTable', '/ResidentMenu.szs', '/Layout.bin.cmp'):
+                self.assertFalse(same(a, b, next(r for r in std if r.endswith(end))), end)
+
+
+@unittest.skipUnless(NS1, 'needs GEN2UI_NS1')
+class HomeLayout(unittest.TestCase):
+    def home(self, look=None):
+        with tempfile.TemporaryDirectory() as d:
+            rel = next(r for r in build.build(NS1, None, d, theme=look) if r.endswith('/ResidentMenu.szs'))
+            return sarc.read(_dec(open(os.path.join(d, rel), 'rb').read()))
+
+    def test_layout(self):
+        from gen2ui.patches import home_layout
+        std = self.home()
+        same = dict(std)
+        home_layout.arrange(same, {k: theme.NUMBERS['layout', k][0] for k in theme.LAYOUT})
+        self.assertEqual(same, std)                                    # standard values change nothing
+        import base64
+        import io
+        from PIL import Image
+        b = io.BytesIO()
+        Image.linear_gradient('L').save(b, 'PNG')
+        look = theme.Theme({'layout': {'tile_size': 280, 'tile_gap': 20, 'bar_y': 8, 'bar_opacity': 50},
+                            'picture': {'image': 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()}})
+        f = self.home(look)
+        ps = flyt.parts(f['blyt/RdtBase.bflyt'])
+        self.assertEqual([flyt.translate(flyt.pane(ps, 'N_Icon_%02d' % i))[0] for i in (0, 1, 11)], [-390, -90, 2910])
+        self.assertEqual(flyt.translate(flyt.pane(ps, 'N_System'))[1], -178)
+        self.assertEqual(flyt.pane(ps, 'P_NavPill')[2], 128)
+        t = bntx.texture(f['timg/__Combined.bntx'], home_layout.PICTURE_TEX)
+        got = bntx.deswizzle(bntx.raw(f['timg/__Combined.bntx'], t), t['w'], t['h'], 4, 1 << t['layout'])
+        self.assertEqual(got, home_layout.picture_pixels(look.picture, look.picture_blur).tobytes())
+        self.assertIn(home_layout.PICTURE_TEX, flyt.texture_names(flyt.parts(f['blyt/BgNml.bflyt'])))
+
+    def test_icons(self):
+        """Every button with an own icon and colour, on the built archive."""
+        import base64
+        import io
+        from PIL import Image
+        from gen2ui.patches import custom_icon, nav_icon_colour, palette
+        from gen2ui.recipe.colours import color_table
+        table = color_table(open(os.path.join(NS1, icons.PALETTE), 'rb').read(), None)
+        for k, (name, _, _) in custom_icon.BUTTONS.items():            # the editor's standard colours are the build's
+            _, pid, vtx = nav_icon_colour.PLAN.get(name, (0, 32, (255, 255, 255)))
+            for block in (0, 1):
+                want = [p * v / 255 for p, v in zip(palette.get(table, block, pid), vtx)]
+                got = theme._rgb(theme.ICONS[k][block], k)
+                self.assertLess(max(abs(x - y) for x, y in zip(want, got)), 1.5, (k, block))
+
+        im, b = Image.new('RGBA', (64, 64)), io.BytesIO()
+        im.paste((0, 0, 0, 255), (10, 0, 30, 64))
+        im.save(b, 'PNG')
+        url = 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+        std, tex = self.home(), 'timg/__Combined.bntx'
+        for k, (name, _, texture) in custom_icon.BUTTONS.items():
+            lyt, anim = 'blyt/%s.bflyt' % name, 'anim/%s_Effect.bflan' % name
+            f, look = dict(std), theme.Theme({'icons': {k: {'image': url, 'color': {'light': '#654321', 'dark': '#123456'}}}})
+            theme.use(look)
+            table = color_table(open(os.path.join(NS1, icons.PALETTE), 'rb').read(), None)
+            custom_icon.apply(f, look.icons)
+            self.assertEqual({n for n in f if f[n] != std[n]}, {lyt, anim, tex}, k)
+            got = icons._texture(f[tex], texture).astype(int)
+            self.assertLessEqual(abs(got - custom_icon.pixels(look.icons[k].image)).max(), 12, k)  # BC4 is not exact
+            old = {t['name']: t for t in bntx.textures(std[tex])}
+            for t in bntx.textures(f[tex]):                            # every other texture is untouched
+                if t['name'] != texture:
+                    self.assertEqual(bntx.raw(f[tex], t), bntx.raw(std[tex], old[t['name']]), t['name'])
+            names = [flan.entry_name(e) for e in flan.entries(f[anim])[2]]
+            self.assertEqual((names[-1], 'P_Pict' in names), (custom_icon.OWN, False), k)
+            shot = icons.button(f[lyt], f[tex], table, 1)
+            px = shot.getpixel((108, 108) if k != 'online' else (108, 24))
+            self.assertEqual(px[:3], (0x12, 0x34, 0x56), k)
+            px = icons.button(f[lyt], f[tex], table, 0).getpixel((108, 108) if k != 'online' else (108, 24))
+            self.assertEqual(px[:3], (0x65, 0x43, 0x21), k)
+            f = dict(std)                                              # colour alone: the shape stays
+            custom_icon.apply(f, {k: look.icons[k]._replace(image=None)})
+            self.assertEqual({n for n in f if f[n] != std[n]}, {lyt}, k)
+            a, c = (icons.button(x[lyt], std[tex], table, 0) for x in (std, f))
+            self.assertEqual(a.getchannel('A').tobytes(), c.getchannel('A').tobytes(), k)
+            seen = {v[:3] for v in c.getdata() if v[3] == 255}
+            self.assertIn((0x65, 0x43, 0x21), seen, k)
+        theme.use()
+
+    def test_icon_colour_entries_are_free(self):
+        """In a whole build only the coloured buttons and the picture use their palette entries."""
+        import base64
+        import io
+        from PIL import Image
+        from gen2ui.patches import custom_icon, home_layout
+        b = io.BytesIO()
+        Image.linear_gradient('L').save(b, 'PNG')
+        pic = {'image': 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode(), 'blur': 0}
+        ids, users = custom_icon.COLOUR_IDS, {}
+        look = theme.Theme({'icons': {b: {'color': {'dark': '#123456'}} for b in ids}, 'picture': pic})
+        mine = {*ids.values(), home_layout.BLACK_ID, home_layout.WHITE_ID}
+        with tempfile.TemporaryDirectory() as d:
+            for rel in build.build(NS1, None, d, theme=look):
+                raw = _dec(open(os.path.join(d, rel), 'rb').read())
+                if rel.endswith('/ResidentMenu.szs'):
+                    t = bntx.texture(sarc.read(raw)['timg/__Combined.bntx'], home_layout.PICTURE_TEX)
+                    self.assertEqual((t['w'], t['h'], t['fmt'], t['layout'] & 7), (960, 540, 0x1a01, 1))
+                for k, v in sarc.read(raw).items() if raw[:4] == b'SARC' else ():
+                    at = v.find(b'usd1') if k.endswith('.bflyt') else -1       # part overrides hold some too
+                    while at >= 0:
+                        size = int.from_bytes(v[at + 4:at + 8], 'little')
+                        for name, typ, vals in usd.parse(v[at + 8:at + size]):
+                            if typ == usd.INT and (name in ('C_W', 'C_B') or 'ColorSelect' in name):
+                                for n in set(vals) & mine:
+                                    users.setdefault(n, set()).add(k)
+                        at = v.find(b'usd1', at + 4)
+        self.assertEqual(users, {ids[b]: {'blyt/%s.bflyt' % v[0]} for b, v in custom_icon.BUTTONS.items()}
+                         | dict.fromkeys((home_layout.BLACK_ID, home_layout.WHITE_ID), {'blyt/BgNml.bflyt'}))
+
+    def test_rounded_set(self):
+        """The rounded icons and digits in a whole build: only the archives with digits change, only as asked."""
+        import numpy as np
+        from gen2ui import rounded
+        from gen2ui.patches import custom_icon, digits
+        tex = 'timg/__Combined.bntx'
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            std = build.build(NS1, None, a, compress=False)
+            self.assertEqual(set(build.build(NS1, None, b, compress=False, theme=theme.Theme({'icon_set': 'rounded', 'digits': 'rounded'}))), set(std))
+            read = lambda d, rel: open(os.path.join(d, rel), 'rb').read()
+            changed = {r for r in std if read(a, r) != read(b, r)}
+            self.assertEqual({r.rsplit('/', 1)[-1] for r in changed}, {'ResidentMenu.szs', 'Entrance.szs', 'Controller.szs', 'MiniSet.szs'})
+            for r in changed:
+                old, new = (sarc.read(_dec(read(d, r))) for d in (a, b))
+                t = bntx.texture(new[tex], digits.TEX)
+                self.assertEqual((t['w'], t['h'], t['fmt']), (28, 480, bntx.texture(old[tex], digits.TEX)['fmt']), r)
+                px = np.frombuffer(bntx.deswizzle(bntx.raw(new[tex], t), 28, 480, 1, 1 << (t['layout'] & 7)), np.uint8)
+                self.assertEqual(px[:28 * 480].tobytes(), rounded.digit_atlas().tobytes(), r)
+                icon_tex = {v[2] for v in custom_icon.BUTTONS.values()} if r.endswith('/ResidentMenu.szs') else set()
+                for t in bntx.textures(old[tex]):
+                    if t['name'] not in icon_tex | {digits.TEX}:
+                        self.assertEqual(bntx.raw(old[tex], t), bntx.raw(new[tex], bntx.texture(new[tex], t['name'])), t['name'])
+                if not icon_tex:
+                    self.assertEqual({k for k in new if new[k] != old[k]}, {tex}, r)
+            home = sarc.read(_dec(read(b, next(r for r in changed if r.endswith('/ResidentMenu.szs')))))
+            for k, (_, _, texture) in custom_icon.BUTTONS.items():
+                got = icons._texture(home[tex], texture).astype(int)
+                self.assertLessEqual(abs(got - rounded.icon(k, 60)).max(), 40, k)           # BC4 is not exact
+
+
+@unittest.skipUnless(NS1 and NS2, 'needs GEN2UI_NS1 and GEN2UI_NS2')
 class FullBuild(unittest.TestCase):
     def test_build(self):
         with tempfile.TemporaryDirectory() as d:

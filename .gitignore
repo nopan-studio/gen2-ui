@@ -1,4 +1,4 @@
-# 2on1 UI ships tools only. Never commit console or firmware files, extracted
+# Gen2 UI ships tools only. Never commit console or firmware files, extracted
 # assets, or generated theme output — see README "Copyright and content".
 
 # Nintendo system archives and formats (stock or patched)
@@ -45,6 +45,11 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
+
+# Desktop app
+dist/
+src-tauri/target/
+src-tauri/gen/
 
 # macOS
 .DS_Store

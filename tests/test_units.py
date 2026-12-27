@@ -8,9 +8,9 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-from twoonone import __main__ as cli, build, ns2inputs  # noqa: E402
-from twoonone.formats import texcodec, usd, yaz0  # noqa: E402
-from twoonone.patches import cursor, digits, game_card, palette, toast  # noqa: E402
+from gen2ui import __main__ as cli, build, device, editor, gradient, lan, mtp, ns2inputs, theme  # noqa: E402
+from gen2ui.formats import texcodec, usd, yaz0  # noqa: E402
+from gen2ui.patches import cursor, digits, game_card, palette, toast  # noqa: E402
 
 HEADER = b'Yaz0' + bytes(12)
 
@@ -153,6 +153,576 @@ class PackagedData(unittest.TestCase):
         self.assertEqual(len(cursor.RAINBOW), 36)
 
 
+class Themes(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(theme.use)
+
+    def table(self):
+        return palette.edit(bytes([1, 0, 2, 116]) + bytes(2 * 116 * 4),
+                            {(palette.DARK, 5): (45, 45, 45), (palette.LIGHT, 5): (235, 235, 235)})
+
+    def colours(self, data=None):
+        from gen2ui.recipe.colours import color_table
+        theme.use(theme.Theme(data))
+        return color_table(self.table(), None)
+
+    def test_defaults_match_the_build(self):
+        # the defaults shown in the editor are the colours the standard build writes
+        t = self.colours()
+        ids = dict(background=5, plate=13, dialog=44, card=95, text=9, subtext=12, accent=92, line=98, online=22)
+        for block, mode in enumerate(theme.MODES):
+            for k, pid in ids.items():
+                self.assertEqual('#%02x%02x%02x' % palette.get(t, block, pid)[:3], theme.COLOURS[k][block], (mode, k))
+        self.assertEqual(theme.CURSOR_COLOURS, tuple('#%02x%02x%02x' % c for _, c in cursor.ANCHORS))
+        self.assertEqual(theme.TURN_FRAMES, cursor.LOOP_FRAMES)
+        from gen2ui.patches import home_nav
+        from gen2ui.recipe import dialogs
+        self.assertEqual(theme.NUMBERS['corners', 'tiles'][0], home_nav.TILE_RADIUS)
+        self.assertEqual(theme.NUMBERS['corners', 'dialog'][0], dialogs.DIALOG_RADIUS)
+        self.assertEqual(home_nav.TILE_RADIUS + cursor.TILE_GAP, cursor.RADIUS_HOME)
+
+    def test_spelled_out_defaults_change_nothing(self):
+        s = theme.schema()
+        data = dict(s['colours'], cursor={'colors': s['cursor'], 'turn_frames': 400}, corners={'tiles': 12, 'dialog': 10.7})
+        self.assertEqual(self.colours(data), self.colours())
+        th = theme.Theme(data)
+        self.assertEqual((th.cursor_colours, th.turn_frames, th.tile_radius, th.dialog_radius), (None,) * 4)
+
+    def test_colours(self):
+        std, t = self.colours(), self.colours({'dark': {'background': '#102030', 'accent': '#ff8000'}})
+        self.assertEqual(palette.get(t, palette.DARK, 5)[:3], (16, 32, 48))
+        self.assertEqual(palette.get(t, palette.DARK, 92)[:3], (255, 128, 0))
+        for pid in range(1, 117):
+            self.assertEqual(palette.get(t, palette.LIGHT, pid), palette.get(std, palette.LIGHT, pid))
+        w = 200 / 255                                       # lock column on screen: background + 10
+        for c, col in zip((16, 32, 48), palette.get(t, palette.DARK, 36)):
+            self.assertAlmostEqual(col * (1 - w) + c * w, c + 10, delta=0.5)
+
+    def test_selection_solved_for_the_screen(self):
+        t = self.colours({'dark': {'background': '#102030', 'select': '#304050'}})
+        for c, b, want in zip(palette.get(t, palette.DARK, 6), (16, 32, 48), (48, 64, 80)):
+            self.assertAlmostEqual(c * 0.87 + b * 0.13, want, delta=0.5)
+
+    def test_cursor(self):
+        std = cursor.rainbow_image(16)
+        theme.use(theme.Theme({'cursor': {'colors': ['#ff0000', '#00ff00', '#0000ff', '#ffffff'], 'turn_frames': 200}}))
+        self.assertFalse(np.array_equal(cursor.rainbow_image(16), std))
+        self.assertEqual(cursor.rainbow_at(90), [0, 255, 0])
+        self.assertEqual(cursor.loop_frames(), 200)
+        theme.use()
+        self.assertTrue(np.array_equal(cursor.rainbow_image(16), std))
+
+    def test_still_gradients(self):
+        from struct import pack
+        from gen2ui.formats import flyt
+
+        def layout(vtx):
+            p = bytes(flyt.VERTEX_COLORS) + vtx + bytes(36)
+            return (b'FLYT' + b'\xff\xfe' + pack('<HIIHH', 20, 0, 20 + 8 + len(p), 1, 0)
+                    + b'pic1' + pack('<I', 8 + len(p)) + p)
+
+        def corners(lyt):
+            p = flyt.parts(lyt)[0][1]
+            return bytes(p[flyt.VERTEX_COLORS:flyt.VERTEX_COLORS + 16])
+        src = layout(cursor.GRADIENT)
+        self.assertEqual(corners(src), cursor.GRADIENT)
+        self.assertEqual(cursor.theme_gradient(src), src)                        # standard look
+        theme.use(theme.Theme({'cursor': {'colors': ['#ff0000'] * 4}}))
+        self.assertEqual(corners(cursor.theme_gradient(src)), b'\xff\0\0\xff' * 4)
+        from gen2ui.patches import ring_glow
+        self.assertEqual(corners(cursor.theme_gradient(layout(ring_glow.HALO_COLORS))), b'\xff\x80\x80\xff' * 4)
+        one = layout(cursor.GRADIENT[:4] + bytes(12))
+        self.assertEqual(cursor.theme_gradient(one), one)
+
+    def picture(self, **more):
+        import base64
+        import io
+        from PIL import Image
+        b = io.BytesIO()
+        Image.new('RGB', (320, 180), (255, 0, 0)).save(b, 'PNG')
+        return dict(more, image='data:image/png;base64,' + base64.b64encode(b.getvalue()).decode())
+
+    def test_layout_values(self):
+        self.assertIsNone(theme.Theme({'layout': {'tile_size': 256, 'bar_spacing': 92.5}}).layout)
+        v = theme.Theme({'layout': {'bar_y': 12}}).layout
+        self.assertEqual((v['bar_y'], v['tile_size'], v['title_size']), (12, 256, 24))
+        from gen2ui.patches import home_layout, home_nav
+        from gen2ui.recipe import home
+        n = theme.NUMBERS
+        self.assertEqual(n['layout', 'title_size'][0], home.TITLE_FONT)
+        self.assertEqual(n['layout', 'bar_spacing'][0], home_nav.ROW_STEP)
+        self.assertEqual(n['layout', 'tile_size'][0] + n['layout', 'tile_gap'][0], home_layout.TILE + home_layout.GAP)
+        self.assertEqual(home_layout.bar_x(200, 92.5), 198)                      # stays on the screen
+        self.assertEqual(home_layout.bar_x(-200, 130), -48)
+
+    def test_picture(self):
+        from gen2ui.patches import home_layout
+        th = theme.Theme({'picture': self.picture(strength=50), 'dark': {'background': '#204060'}})
+        px = home_layout.picture_pixels(th.picture, th.picture_blur)
+        self.assertEqual(px.shape, (90, 160, 4))
+        self.assertTrue((px == (255, 0, 0, 255)).all())
+        self.assertEqual(home_layout.mix((32, 64, 96), 50), ((16, 32, 48), (144, 160, 176)))
+        t = self.colours({'picture': self.picture(strength=50), 'dark': {'background': '#204060'}})
+        self.assertEqual(palette.get(t, palette.DARK, home_layout.BLACK_ID)[:3], (16, 32, 48))
+        self.assertEqual(palette.get(t, palette.DARK, home_layout.WHITE_ID)[:3], (144, 160, 176))
+
+    def test_sharp_picture(self):
+        from gen2ui.formats import bntx, texcodec
+        from gen2ui.patches import home_layout
+        th = theme.Theme({'picture': self.picture(blur=0)})
+        self.assertEqual((th.picture_blur, th.picture_strength), (0, 60))
+        self.assertRaises(theme.ThemeError, theme.Theme, {'picture': self.picture(blur=False)})
+        self.assertEqual(home_layout.sharp_pixels(th.picture).shape, (540, 960, 3))
+        data, w, h, bh, fmt, _ = home_layout._texture(th.picture, 0)
+        self.assertEqual((w, h, bh, fmt, len(data)), (960, 540, 1, 0x1a01, 1920 * 144))
+        rng = np.random.default_rng(1)                                           # the fast encoder is as good as the plain one
+        a = np.uint8(np.clip(rng.normal(0, 9, (32, 64, 3)).cumsum(1) + 128, 0, 255))
+        a[:8, :8] = 77
+        def error(tex):
+            lin, out = bntx.deswizzle(tex, 16, 8, 8, 1), np.zeros((32, 64, 3))
+            for n in range(128):
+                c0, c1 = (int.from_bytes(lin[8 * n + i:8 * n + i + 2], 'little') for i in (0, 2))
+                self.assertGreaterEqual(c0, c1)                                  # opaque
+                e, bits = [np.array(texcodec._from565(c), float) for c in (c0, c1)], int.from_bytes(lin[8 * n + 4:8 * n + 8], 'little')
+                pal = [e[0], e[1], (2 * e[0] + e[1]) / 3, (e[0] + 2 * e[1]) / 3]
+                for k in range(16):
+                    out[n // 16 * 4 + k // 4, n % 16 * 4 + k % 4] = pal[bits >> 2 * k & 3]
+            return np.abs(out - a).mean()
+        self.assertLess(error(texcodec.bc1_picture(a, 1)), error(texcodec.bc1(a, 1)) + .2)
+
+    def test_bad_layout_and_picture(self):
+        for bad in ({'layout': {'tile_size': 500}}, {'layout': {'bar': 1}}, {'picture': {'image': 'x.png'}},
+                    {'picture': {'image': None}}, {'picture': self.picture(blur=1)},
+                    {'picture': {'image': 'data:image/png;base64,AAAA'}},
+                    {'picture': {'image': 'data:image/jpeg;base64,' + 'A' * theme.MAX_PICTURE}}):
+            with self.assertRaises(theme.ThemeError, msg=str(bad)[:80]):
+                theme.Theme(bad)
+
+    def test_removed_settings(self):
+        """Theme files with a moving background or hidden buttons still open; both are ignored."""
+        old = theme.Theme({'motion': {'wave': 'ribbon', 'dots': True}, 'icons': {'news': {'hidden': True}, 'shop': {'hidden': True, 'color': '#010203'}}})
+        self.assertEqual(old.icons, theme.Theme({'icons': {'shop': {'color': '#010203'}}}).icons)
+        self.assertFalse(hasattr(old, 'motion'))
+
+    def icon(self, background=(0, 0, 0, 0), size=(100, 50)):
+        import base64
+        import io
+        from PIL import Image
+        im, b = Image.new('RGBA', (200, 200), background), io.BytesIO()
+        im.paste((255, 0, 0, 255), (10, 20, 10 + size[0], 20 + size[1]))
+        im.save(b, 'PNG')
+        return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+
+    def test_icon(self):
+        import base64
+        import tempfile
+        from gen2ui.patches import custom_icon
+        self.assertEqual(list(theme.ICONS), list(custom_icon.BUTTONS))
+        self.assertEqual(theme.Theme().icons, {})
+        icons = theme.Theme({'icons': {'shop': {'image': self.icon(), 'color': '#010203'}, 'news': {}}}).icons
+        self.assertEqual((set(icons), icons['shop'].colours), ({'shop'}, ((1, 2, 3),) * 2))
+        a = custom_icon.pixels(icons['shop'].image)
+        ys, xs = np.where(a > 128)
+        self.assertEqual((xs.min(), xs.max(), ys.min(), ys.max()), (3, 56, 16, 42))   # fitted, centred
+        with tempfile.TemporaryDirectory() as d:                                      # a file next to the theme
+            with open(os.path.join(d, 'my.png'), 'wb') as f:
+                f.write(base64.b64decode(self.icon().split(',')[1]))
+            for name, good in (('my.png', True), ('none.png', False)):
+                with open(os.path.join(d, 't.json'), 'w') as f:
+                    json.dump({'icons': {'shop': {'image': name}}}, f)
+                if good:
+                    self.assertIn('shop', theme.load(f.name).icons)
+                else:
+                    self.assertRaises(theme.ThemeError, theme.load, f.name)
+        for bad in ('my.png', None, 'data:image/png;base64,AAAA', self.icon((0, 0, 0, 255)), self.icon(size=(0, 0))):
+            with self.assertRaises(theme.ThemeError, msg=str(bad)[:60]):
+                theme.Theme({'icons': {'shop': {'image': bad}}})
+        for bad in ({'shpo': {}}, {'shop': 'x'}, {'shop': {'color': 'red'}}, {'shop': {'color': {'dark': 'red'}}}, {'shop': {'color': {'night': '#010203'}}}, {'shop': {'color': None}}, {'shop': {'size': 1}}):
+            with self.assertRaises(theme.ThemeError, msg=str(bad)):
+                theme.Theme({'icons': bad})
+
+    def test_icon_colours_per_theme(self):
+        from gen2ui.patches import custom_icon
+        data = {'icons': {'album': {'color': {'dark': '#010203'}}}}
+        light = theme._rgb(theme.ICONS['album'][0], '')
+        self.assertEqual(theme.Theme(data).icons['album'].colours, (light, (1, 2, 3)))      # light keeps its own
+        table = self.colours(data)
+        self.assertEqual([palette.get(table, b, custom_icon.COLOUR_IDS['album'])[:3] for b in (0, 1)], [light, (1, 2, 3)])
+        std = {'icons': {'album': {'color': dict(zip(theme.MODES, theme.ICONS['album']))}}}
+        self.assertEqual(theme.Theme(std).icons, {})
+        self.assertEqual(len(set(custom_icon.COLOUR_IDS.values())), len(theme.ICONS))
+
+    def test_rounded_set(self):
+        from gen2ui import icon_sets, rounded
+        from gen2ui.patches import custom_icon
+        self.assertEqual(list(rounded.ICONS), list(theme.ICONS))
+        for k in rounded.ICONS:                                                        # drawn, not cut off at the edge
+            for style in icon_sets.NAMES:
+                px = icon_sets.icon(k, custom_icon.TEXELS, style)
+                self.assertEqual((px.shape, px.max()), ((60, 60), 255), (k, style))
+                self.assertFalse(px[[0, -1]].any() or px[:, [0, -1]].any(), (k, style))
+                rows, cols = (np.where(icon_sets.icon(k, 400, style).max(a) > 127)[0] / 10 for a in (1, 0))
+                self.assertLess(abs(rows[0] + rows[-1] - 40), 2.6, (k, style))         # one size, on one line
+                size = rows[-1] - rows[0], cols[-1] - cols[0]
+                self.assertTrue(29 <= max(size) <= 36, (k, style, size))
+                self.assertTrue(style in icon_sets.SETS or min(size) >= 28, (k, style, size))
+        self.assertEqual(len({icon_sets.icon(k, 60, s).tobytes() for k in rounded.ICONS for s in icon_sets.NAMES}), 9 * len(icon_sets.NAMES))
+        self.assertEqual(rounded.digit_atlas().shape, (480, 28))
+        self.assertEqual(len({rounded.digit(n).tobytes() for n in range(10)}), 10)
+        for n in range(10):
+            ys = np.where(rounded.digit(n, 4).max(1) > 100)[0]
+            self.assertTrue(8 <= ys.min() <= 10 and 85 <= ys.max() <= 87, n)           # as tall as the console's
+        t = theme.Theme({'icon_set': 'rounded', 'digits': 'rounded', 'icons': {
+            'shop': {'image': self.icon()}, 'news': {'color': '#010203'}}})
+        self.assertTrue(t.rounded_digits)
+        self.assertEqual({k for k, i in t.icons.items() if i.set == 'rounded'}, set(theme.ICONS) - {'shop'})
+        self.assertEqual(t.icons['news'].colours, ((1, 2, 3),) * 2)
+        std = theme.Theme({'icon_set': 'standard', 'digits': 'standard'})
+        self.assertEqual((std.icons, std.rounded_digits), ({}, False))
+        for bad in ({'icon_set': 'round'}, {'digits': True}, {'icon_set': None}, {'digits': []}):
+            self.assertRaises(theme.ThemeError, theme.Theme, bad)
+
+    def test_bad_themes(self):
+        for bad in ([], {'x': 1}, {'format': 2}, {'dark': {'accnt': '#000000'}}, {'dark': {'accent': 'red'}},
+                    {'dark': []}, {'cursor': {'colors': ['#000000']}}, {'corners': {'tiles': 99}},
+                    {'corners': {'tiles': True}}, {'corners': {'dialog': float('nan')}}, {'name': 3}):
+            with self.assertRaises(theme.ThemeError, msg=bad):
+                theme.Theme(bad)
+
+
+class Gradient(unittest.TestCase):
+    def test_shapes(self):
+        for kind in gradient.TYPES:
+            seen = [gradient.shade(kind, a) for a in (0, 45, 90, 200, 360)]
+            for s in seen:
+                self.assertEqual(s.shape, (90, 160))
+                self.assertTrue(s.min() >= -1e-9 and s.max() <= 1 + 1e-9 and np.ptp(s) > .5, kind)
+            self.assertEqual(kind in gradient.TURNS, not np.allclose(seen[0], seen[2]), kind)
+            self.assertTrue(np.allclose(seen[0], seen[4]), kind)
+
+    def test_theme(self):
+        t = theme.Theme({'gradient': {'type': 'glow', 'dark': '#102030'}, 'dark': {'background': '#010203'}})
+        theme.use(t)
+        try:
+            from gen2ui.patches import home_layout as H
+            from gen2ui.recipe import colours
+            c = colours.theme_colours(.5)
+        finally:
+            theme.use()
+        self.assertEqual((c[1, H.BLACK_ID], c[1, H.WHITE_ID]), ((1, 2, 3), (16, 32, 48)))
+        self.assertEqual(c[0, H.WHITE_ID], theme._rgb(theme.GRADIENT_COLOURS[0], ''))
+        self.assertIn(b'GRAD\x06\0\0\0', device.compile_theme({'gradient': {}}))
+        for bad in ({'type': 'spiral'}, {'type': []}, {'angle': 361}, {'dark': 'red'}, {'x': 1}, 3):
+            with self.assertRaises(theme.ThemeError, msg=bad):
+                theme.Theme({'gradient': bad})
+
+
+class Lan(unittest.TestCase):
+    def test_local_addresses_only(self):
+        self.assertEqual(lan.address_of(' 192.168.1.20 '), '192.168.1.20')
+        for bad in ('8.8.8.8', '0.0.0.0', 'switch.local', '192.168.1', '192.168.1.20:80', '', None):
+            with self.assertRaises(lan.LanError, msg=bad):
+                lan.address_of(bad)
+
+    def test_nothing_there(self):
+        with self.assertRaises(lan.LanError):
+            lan.ask('127.0.0.1')
+        log = []
+        self.assertFalse(lan.send({'a.g2t': b'x'}, 'lan:127.0.0.1', log.append))
+        self.assertIn('connection was lost', log[-1])
+
+
+class Editor(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        import threading
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.presets = os.path.join(d.name, 'presets')
+        self.server = editor.make_server(folder=self.presets)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def ask(self, method, path, body=None, token=None, host=None):
+        import http.client
+        port = self.server.server_address[1]
+        c = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        self.addCleanup(c.close)
+        c.request(method, path, None if body is None else json.dumps(body),
+                  {'Host': host or '127.0.0.1:%d' % port, 'X-Token': self.server.token if token is None else token})
+        r = c.getresponse()
+        return r.status, r.read().decode()
+
+    def test_page(self):
+        code, page = self.ask('GET', '/')
+        self.assertEqual(code, 200)
+        self.assertIn(self.server.token, page)
+        self.assertNotIn('/*BOOT*/null', page)
+
+    def test_other_sites_kept_out(self):
+        self.assertEqual(self.ask('GET', '/', host='evil.example')[0], 403)
+        self.assertEqual(self.ask('POST', '/api/build', {'theme': {}}, token='')[0], 403)
+        self.assertEqual(self.ask('GET', '/api/build', token='wrong')[0], 403)
+
+    def save(self, **body):
+        code, d = self.ask('POST', '/api/presets', body)
+        self.assertEqual(code, 200, d)
+        return json.loads(d)
+
+    def test_presets(self):
+        first = self.save(theme={'name': 'Blue Hour', 'dark': {'accent': '#112233'}})
+        self.assertEqual(first['id'], 'blue-hour')
+        self.assertEqual(theme.load(os.path.join(self.presets, 'blue-hour.json')).colour(1, 'accent'), (17, 34, 51))
+        self.assertEqual(self.save(theme={'name': 'Blue hour'})['id'], 'blue-hour-2')      # never over another one
+        self.assertEqual(self.save(theme={'name': 'Con'})['id'], 'con-theme')
+        d = self.save(id='blue-hour', theme={'name': 'Renamed'})                           # same file
+        self.assertEqual({p['id']: p['theme']['name'] for p in d['list']},
+                         {'blue-hour': 'Renamed', 'blue-hour-2': 'Blue hour', 'con-theme': 'Con'})
+        self.assertIn('Renamed', self.ask('GET', '/')[1])
+        d = json.loads(self.ask('POST', '/api/presets/remove', {'id': 'blue-hour'})[1])
+        self.assertEqual([p['id'] for p in d['list']], ['blue-hour-2', 'con-theme'])
+
+    def test_presets_stay_in_their_folder(self):
+        self.save(theme={'name': 'A'})
+        outside = os.path.join(os.path.dirname(self.presets), 'outside.json')
+        with open(outside, 'w') as f:
+            f.write('{}')
+        self.assertEqual(self.ask('POST', '/api/presets/remove', {'id': '../outside'})[0], 200)
+        self.assertEqual(self.save(id='../outside', theme={'name': '../../x'})['id'], 'x')
+        with open(outside) as f:
+            self.assertEqual(f.read(), '{}')
+        self.assertEqual(sorted(os.listdir(self.presets)), ['a.json', 'x.json'])
+        self.assertEqual(self.ask('POST', '/api/presets', {'theme': {}}, token='')[0], 403)
+        self.assertEqual(self.ask('POST', '/api/presets', {'theme': {'dark': {'accent': 'red'}}})[0], 400)
+
+    def test_ns2_icons(self):
+        from unittest import mock
+        from gen2ui import icons
+        self.assertEqual(self.ask('POST', '/api/icons/ns2', {'ns2': self.presets})[0], 400)
+        p = os.path.join(self.presets, ns2inputs.ICONS_ARCHIVE)
+        os.makedirs(os.path.dirname(p))
+        open(p, 'wb').close()
+        self.assertEqual(self.ask('POST', '/api/icons/ns2', {'ns2': self.presets})[0], 400)        # damaged
+        self.assertLessEqual(set(icons.NS2), set(ns2inputs.ICONS))
+        with mock.patch.object(ns2inputs, 'nav_icons', return_value={n: np.zeros((80, 80, 4), np.uint8) for n in ns2inputs.ICONS}):
+            code, d = self.ask('POST', '/api/icons/ns2', {'ns2': self.presets})
+        self.assertEqual((code, len(json.loads(d)['shapes'])), (200, 9))
+
+    def test_icons_need_a_dump(self):
+        code, d = self.ask('POST', '/api/icons', {'ns1': os.path.dirname(self.presets)})
+        self.assertEqual(code, 400)
+        self.assertIn('ResidentMenu.szs', d)
+
+    def test_unreadable_preset_is_named(self):
+        self.save(theme={'name': 'A'})
+        with open(os.path.join(self.presets, 'broken.json'), 'w') as f:
+            f.write('{')
+        d = self.save(theme={'name': 'B'})
+        self.assertEqual((len(d['list']), d['bad']), (2, ['broken.json']))
+
+    def test_check_and_failed_build(self):
+        import tempfile
+        import time
+        self.assertEqual(self.ask('POST', '/api/check', {'theme': {'dark': {'accent': '#112233'}}})[0], 200)
+        code, msg = self.ask('POST', '/api/check', {'theme': {'dark': {'accent': 'red'}}})
+        self.assertEqual(code, 400)
+        self.assertIn('dark.accent', msg)
+        with tempfile.TemporaryDirectory() as d:                         # an empty dump: the build says what is missing
+            self.assertEqual(self.ask('POST', '/api/build', {'theme': {}, 'ns1': d, 'out': d})[0], 200)
+            for _ in range(200):
+                s = json.loads(self.ask('GET', '/api/build')[1])
+                if not s['running']:
+                    break
+                time.sleep(0.1)
+            self.assertFalse(s['running'])
+            self.assertFalse(s['ok'])
+            self.assertIn('stock files missing, nothing built', s['log'])
+
+
+    def test_devices_and_install(self):
+        import time
+        from unittest import mock
+        self.assertEqual(self.ask('POST', '/api/devices', {}, token='')[0], 403)
+        near = [{'id': 'lan:192.168.1.20', 'name': 'x', 'ready': False, 'themes': True}]
+        with mock.patch.object(mtp, '_powershell', return_value=None), mock.patch.object(lan, 'find', return_value=near):
+            code, d = self.ask('POST', '/api/devices', {})
+        self.assertEqual((code, json.loads(d)['list']), (200, near))     # no USB is no reason not to show the others
+        self.assertIn('needs Windows', json.loads(d)['why'])
+        self.assertEqual(self.ask('POST', '/api/devices', {'address': '8.8.8.8'})[0], 400)
+        dump = os.path.dirname(self.presets)
+        self.assertEqual(self.ask('POST', '/api/build', {'theme': {}, 'ns1': dump, 'device': ''})[0], 400)
+        with mock.patch.object(mtp, 'install') as install:               # the build fails: nothing is installed
+            self.assertEqual(self.ask('POST', '/api/build', {'theme': {}, 'ns1': dump, 'device': 'x'})[0], 200)
+            for _ in range(200):
+                s = json.loads(self.ask('GET', '/api/build')[1])
+                if not s['running']:
+                    break
+                time.sleep(0.1)
+        self.assertEqual((s['running'], s['ok'], s['step']), (False, False, 'build'))
+        install.assert_not_called()
+
+    def test_send(self):
+        import io
+        import time
+        import zipfile
+        from unittest import mock
+        themes = [{'name': 'Blue Hour', 'dark': {'accent': '#112233'}}, {'name': 'Blue hour'}]
+        self.assertEqual(self.ask('POST', '/api/send', {'themes': themes, 'device': 'x'}, token='')[0], 403)
+        for bad in ({'themes': [], 'device': 'x'}, {'themes': themes}, {'themes': [{'x': 1}], 'device': 'x'}, {'device': 'x'}):
+            self.assertEqual(self.ask('POST', '/api/send', bad)[0], 400, bad)
+        with mock.patch.object(mtp, 'send', return_value=True) as send:
+            self.assertEqual(self.ask('POST', '/api/send', {'themes': themes, 'device': 'x'})[0], 200)
+            for _ in range(200):
+                s = json.loads(self.ask('GET', '/api/build')[1])
+                if not s['running']:
+                    break
+                time.sleep(0.05)
+        self.assertEqual((s['ok'], s['step']), (True, 'send'), s)
+        files, to = send.call_args.args
+        self.assertEqual((list(files), to), (['blue-hour.g2t', 'blue-hour-2.g2t'], 'x'))
+        packed = editor.card_zip(themes)
+        with zipfile.ZipFile(io.BytesIO(packed)) as z:
+            self.assertEqual({n: z.read(n) for n in z.namelist()}, {'switch/gen2/themes/' + n: d for n, d in files.items()})
+
+    def test_close_waits_for_an_installation(self):
+        import threading
+        from unittest import mock
+        started, go, done = threading.Event(), threading.Event(), []
+
+        def install(*args, **kw):
+            started.set()
+            go.wait(10)
+            done.append(True)
+            return True
+        b, dump = editor.Builder(), os.path.dirname(self.presets)
+        with mock.patch.object(mtp, 'install', install), \
+                mock.patch.object(editor, 'command', return_value=[sys.executable, '-c', '']):
+            b.start({}, dump, None, None, 'x')
+            self.assertTrue(started.wait(10))
+            t = threading.Thread(target=b.close)
+            t.start()
+            t.join(0.2)
+            self.assertTrue(t.is_alive())
+            go.set()
+            t.join(10)
+        self.assertEqual((t.is_alive(), done, b.status()['ok']), (False, [True], True))
+        with self.assertRaises(theme.ThemeError):
+            b.start({}, dump, None, dump)
+
+        b, code = editor.Builder(), 'import time; print("up", flush=True); time.sleep(60)'
+        with mock.patch.object(mtp, 'install') as never, \
+                mock.patch.object(editor, 'command', return_value=[sys.executable, '-c', code]):
+            b.start({}, dump, None, None, 'x')                           # still building: stopped, not installed
+            for _ in range(200):
+                if 'up' in b.status()['log']:
+                    break
+                threading.Event().wait(0.05)
+            process = b._process
+            b.close()
+        never.assert_not_called()
+        self.assertIsNotNone(process.returncode)
+        self.assertEqual((b.status()['running'], b.status()['ok']), (False, False))
+
+    def test_app(self):
+        import subprocess
+        import urllib.request
+        taken = self.server.server_address[1]                            # so it has to choose another port
+        p = subprocess.Popen(editor.command() + ['editor', '--app', '--port', str(taken), '--out', self.presets,
+                                                   '--presets', self.presets + '-app'],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                             cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.kill)
+        url = json.loads(p.stdout.readline())['url']
+        self.assertNotIn(':%d/' % taken, url)
+        with urllib.request.urlopen(url, timeout=10) as r:
+            page = r.read().decode()
+        self.assertIn(json.dumps(self.presets), page)
+        self.assertIn(json.dumps(self.presets + '-app'), page)
+        p.stdin.close()
+        self.assertEqual(p.wait(10), 0)
+
+
+class Install(unittest.TestCase):
+    TITLE = 'atmosphere/contents/0100000000001000/'
+
+    def put(self, root, rel, data):
+        p = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'wb') as f:
+            f.write(data)
+
+    def test_only_build_files(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for rel in (self.TITLE + 'romfs/lyt/Set.szs', self.TITLE + 'fsmitm.flag', self.TITLE + 'exefs/main',
+                        'atmosphere/contents/0100000000009999/romfs/a', 'atmosphere/package3'):
+                self.put(d, rel, b'x')
+            self.assertEqual(mtp.files(d), [self.TITLE + 'romfs/lyt/Set.szs', self.TITLE + 'fsmitm.flag'])
+
+    def test_same_names_are_numbered(self):
+        from unittest import mock
+        p = mock.Mock(returncode=0)
+        p.communicate.return_value = (json.dumps([{'id': i, 'name': 'Switch', 'ready': True} for i in 'ab']), None)
+        with mock.patch.object(mtp, '_start', return_value=(p, '')):
+            self.assertEqual([d['name'] for d in mtp.devices()], ['Switch', 'Switch (2)'])
+
+    @unittest.skipUnless(mtp._powershell(), 'needs Windows')
+    def test_copy(self):                                                 # a plain folder as the SD card
+        import re
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            new, sd = os.path.join(d, 'new'), os.path.join(d, 'sd')
+            same, old, extra = (self.TITLE + 'romfs/lyt/' + n for n in ('Set.szs', 'common.szs', 'Vgc.szs'))
+            deep = 'atmosphere/contents/010000000000081E/romfs/lyt/ColorTable'
+            for rel in (same, old, extra, deep):
+                self.put(new, rel, rel.encode())
+            self.put(new, self.TITLE + 'fsmitm.flag', b'')
+            self.put(sd, same, same.encode())
+            self.put(sd, old, b'before')
+            log = []
+            self.assertTrue(mtp.install(new, sd=sd, log=log.append), log)
+            for rel in (same, old, extra, deep):
+                with open(os.path.join(sd, rel), 'rb') as f:
+                    self.assertEqual(f.read(), rel.encode())
+            self.assertTrue(os.path.exists(os.path.join(sd, self.TITLE, 'fsmitm.flag')))
+            self.assertIn('4 file(s) copied and checked, 1 already', log[-1])
+            backup = mtp.local_path(re.search(r'saved in (.*)', '\n'.join(log)).group(1))
+            self.addCleanup(shutil.rmtree, backup)
+            self.assertEqual(mtp.files(backup), [old])                   # only what was replaced
+            with open(os.path.join(backup, old), 'rb') as f:
+                self.assertEqual(f.read(), b'before')
+            log.clear()
+            self.assertTrue(mtp.install(new, sd=sd, log=log.append))
+            self.assertIn('nothing to copy', log[-1])
+
+    @unittest.skipUnless(mtp._powershell(), 'needs Windows')
+    def test_send(self):                                                 # a plain folder as the SD card
+        import tempfile
+        with tempfile.TemporaryDirectory() as sd:
+            log = []
+            self.assertTrue(mtp.send({'a.g2t': b'one', 'b.g2t': b'two'}, sd=sd, log=log.append), log)
+            self.assertTrue(mtp.send({'a.g2t': b'new', 'b.g2t': b'two'}, sd=sd, log=log.append), log)
+            self.assertIn('1 theme(s) copied and checked, 1 already', log[-1])
+            self.assertFalse([line for line in log if 'saved in' in line or 'eboot' in line])
+            for name, data in (('a.g2t', b'new'), ('b.g2t', b'two')):
+                with open(os.path.join(sd, 'switch', 'gen2', 'themes', name), 'rb') as f:
+                    self.assertEqual(f.read(), data)
+
+    def test_command_line_sends(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'sea.json')
+            with open(path, 'w') as f:
+                json.dump({'dark': {'accent': '#112233'}}, f)
+            self.assertEqual(cli.main(['send', path, '--to', d]), 0)
+            with open(os.path.join(d, 'switch', 'gen2', 'themes', 'sea.g2t'), 'rb') as f:
+                self.assertIn(b'NAME\x03\0\0\0sea', f.read())          # an unnamed theme is called after its file
+            self.assertEqual(cli.main(['send', os.path.join(d, 'none.json'), '--to', d]), 1)
+
+
 class GameCard(unittest.TestCase):
     def test_round_solid(self):
         a = np.zeros((64, 64), np.uint8)
@@ -172,7 +742,7 @@ class GameCard(unittest.TestCase):
         self.assertEqual(r[8, 32], 255)
 
     def test_bc4_round_trip(self):
-        from twoonone.formats import texcodec
+        from gen2ui.formats import texcodec
         a = np.zeros((8, 8), np.uint8)
         a[2:6, 1:7] = 255
         lin = b''.join(texcodec.bc4_block(a[y:y + 4, x:x + 4].reshape(16)) for y in (0, 4) for x in (0, 4))
@@ -195,8 +765,8 @@ if __name__ == '__main__':
 class OverlayIcons(unittest.TestCase):
     def test_bc5_round_trip_and_white_only(self):
         import numpy as np
-        from twoonone.formats import texcodec
-        from twoonone.patches import overlay_icons
+        from gen2ui.formats import texcodec
+        from gen2ui.patches import overlay_icons
         r = np.zeros((8, 8), np.uint8); r[2:6, 2:6] = 255
         g = np.zeros((8, 8), np.uint8); g[1:7, 1:7] = 255
         lin = b''.join(texcodec.bc4_block(r[y:y + 4, x:x + 4]) + texcodec.bc4_block(g[y:y + 4, x:x + 4])

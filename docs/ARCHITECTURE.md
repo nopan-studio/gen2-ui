@@ -1,15 +1,15 @@
 # Architecture
 
-2on1 UI started as a personal prototype (about 140 one-off scripts that
-patched the previous release) and is now a reproducible toolkit: every build
-step runs on `twoonone.formats` and `twoonone.patches`, from the user's own
+Gen2 UI is based on [2on1 UI](https://github.com/natsumecy/2on1-ui) by Natsume, which started
+as a personal prototype (about 140 one-off scripts that patched the previous release) and became a reproducible toolkit: every build
+step runs on `gen2ui.formats` and `gen2ui.patches`, from the user's own
 dumps only.
 
 ## Layers
 
-1. **`twoonone.formats`** — readers/writers for every format a patch touches.
+1. **`gen2ui.formats`** — readers/writers for every format a patch touches.
    Writing back an unchanged file gives the same bytes (`tests/test_with_dumps.py`).
-2. **`twoonone.patches`** — one module per feature: accent colours (`accent`),
+2. **`gen2ui.patches`** — one module per feature: accent colours (`accent`),
    cursor (`cursor`), switches (`toggle`), navigation icons, animations and
    rings (`home_nav`, `navanim/`, `nav_rings`, ...), lock screen (`lock/`),
    MyPage (`mypage`), HUD clock / battery (`hud`), controller battery
@@ -17,18 +17,18 @@ dumps only.
    Maker (`mii`), sounds (`sounds`). A patch is a function over the
    `{path: bytes}` of one archive (a layout, an animation or a texture
    container).
-3. **`twoonone.recipe`** — the look as an ordered list of steps built from the
+3. **`gen2ui.recipe`** — the look as an ordered list of steps built from the
    patches, each a function over all archives. Steps live in modules by the
    part of the UI they change (`home`, `lock`, `applets`, `colours`,
    `dialogs`, `overlay`, `cursors`); `order.py` is the only place that fixes
    their order, and each step's docstring starts with the release it came
    from. `rules.pre` holds the rules applied to stock first; `files` makes the
    sound archives and the Mii Maker layout package from their stock files.
-4. **`twoonone.build`** — runs `recipe.pre` and `recipe.STEPS` over the user's own
-   stock archives (`<tid>/romfs/...`, listed in `twoonone/targets.json` with the
+4. **`gen2ui.build`** — runs `recipe.pre` and `recipe.STEPS` over the user's own
+   stock archives (`<tid>/romfs/...`, listed in `gen2ui/targets.json` with the
    SHA-1 of the tested firmware) and writes an `atmosphere/` folder locally.
    Every archive is built from stock by code alone.
-5. **`twoonone.ns2inputs`** — finds the successor files the build needs in the
+5. **`gen2ui.ns2inputs`** — finds the successor files the build needs in the
    user's dump and writes the inputs folder:
    - `ns2-font/Font.Nin_Ounce_NVN2.bfarc.zs` — the HUD digits are drawn with
      its jet_hud font;
@@ -38,12 +38,23 @@ dumps only.
      `Boot.SystemApplet.500.Nin_Ounce_NVN2.blarc.zs` (the successor's BNTX
      uses a different GOB bit order; channel mapping applied). Nav, header and
      NSO icon alphas are rendered from them per build.
-6. **`python -m twoonone`** — `check`, `inputs` and `build` commands.
+6. **`python -m gen2ui`** — `check`, `inputs`, `build`, `install` and `editor` commands.
+7. **`gen2ui.theme`** — custom themes: a checked JSON file of colours, cursor, corner and HOME layout
+   values, an optional background picture (`patches.home_layout`) and own navigation icons (`patches.custom_icon`),
+   or one of our icon sets and the rounded digits, which `gen2ui.icon_sets` and `gen2ui.rounded` draw for the build and the editor alike.
+   `build` makes it current and the steps ask for its values while they run (`recipe.colours.theme_colours`
+   for the palette, `patches.cursor` for the ring); a value left out keeps the standard look.
+   **`gen2ui.editor`** serves the page that makes these files and keeps the person's presets;
+   with `--app` it is the helper process of the desktop app in `src-tauri/` ([DESKTOP.md](DESKTOP.md)).
+   **`gen2ui.mtp`** copies a build to a Switch connected over MTP, through the Windows shell (`assets/mtp.ps1`), and
+   sends themes to Gen2 Installer the same way; **`gen2ui.lan`** sends them over the local network. **`gen2ui.device`** compiles a theme for it: everything that depends on
+   the theme alone is worked out here, and `installer/source/core/theme.c` applies it to the console's own files with
+   the same bytes as a build here. A new theme setting needs both sides and a case in `installer/tests/theme_check.py`.
 
-   Our own assets (`twoonone/assets/`): battery outline / bolt / gauge drawings, the
+   Our own assets (`gen2ui/assets/`): battery outline / bolt / gauge drawings, the
    pop-up plate atlas (its plate and edge cells redrawn per build), the overlay cursor
    ring, and the HUD digit corrections (our digit shapes minus the jet_hud rendering — no
-   glyph outlines).
+   glyph outlines). The icon sets and rounded digits have no files: `gen2ui.icon_sets` and `gen2ui.rounded` draw them.
 
 ## Rules learned on hardware
 

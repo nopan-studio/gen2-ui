@@ -1,0 +1,157 @@
+"""A theme compiled for the console: what Gen2 Installer (installer/) reads from its themes folder.
+
+The console builds the look from its own system files, so nothing here needs a dump. This side only does
+what depends on the theme alone: colours are turned into palette entries, and pictures, icons, digits and
+the cursor's rainbow into texture blocks. installer/source/core/theme.c puts them into the system files
+and must give the same bytes as a build on this computer (installer/tests/theme_check.py).
+
+    'G2TH', u16 format, u16 number of chunks, u32 length and u32 CRC-32 of all that follows
+    chunks: 4 letters, u32 length, data      (little-endian; the console skips letters it does not know)
+
+    NAME AUTH   text (UTF-8)
+    JSON        the theme file, zlib; for the editor, the console ignores it
+    LOOK        for the console's preview: the ten colours (light, dark), the cursor's four, the nine icon
+                colours (light, dark), 3 bytes each; f64 tile corner radius
+    PREV        the picture, 160 x 90 RGB, then u8 strength
+    GRAD        the picture is a gradient's greys: the colour white stands for (light, dark), 3 bytes each
+    PALT        palette entries: u8 block, u8 id, r, g, b
+    RADT RADD   f64 corner radius of the tiles / the dialogs
+    CURS        u16 frames of a turn, u8 own colours, the eight still colours (RGBA), the rainbow texture
+                (64 x 64 BC3), the FLVC block of the overlay's cursors
+    LAYO        f64 for every name of theme.LAYOUT
+    PICT        u16 width, u16 height, u8 format (0 RGBA8, 1 BC1), pixels
+    ICON        u8 button, u8 flags (1 picture, 2 colour), 60 x 60 BC4 when it has a picture
+    DIGI        u16 width, u16 height, alpha
+
+Textures are linear here (not block-linear): the console knows each texture's block height.
+"""
+import json
+import re
+import threading
+import zlib
+from struct import pack
+
+import numpy as np
+
+from . import icon_sets, rounded, theme
+from .formats import bntx, texcodec
+from .patches import cursor, custom_icon, home_layout, min_cursor
+from .recipe import colours
+from .recipe.common import LOCK_TEXEL
+
+MAGIC, FORMAT = b'G2TH', 1
+SUFFIX = '.g2t'
+CONSOLE_FOLDER = 'switch/gen2/themes'      # on the SD card (THEMES_DIR in installer/source/core/library.h)
+PREVIEW = (160, 90)
+_lock = threading.Lock()                   # the theme in use (theme.use) is global
+
+
+def _chunk(name, data):
+    return name.encode() + pack('<I', len(data)) + data
+
+
+def _linear(data, wb, hb, bpe, bh):
+    return bntx.deswizzle(data, wb, hb, bpe, 1 << bh)
+
+
+def _rgb(text):
+    return bytes(int(text[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _look(th):
+    out = b''.join(bytes(th.shown(b, k)) for b in (0, 1) for k in theme.COLOURS)
+    out += b''.join(bytes(c) for c in th.cursor_colours or [_rgb(c) for c in theme.CURSOR_COLOURS])
+    for b in (0, 1):
+        for k, standard in theme.ICONS.items():
+            icon = th.icons.get(k)
+            out += bytes(icon.colours[b]) if icon and icon.colours else _rgb(standard[b])
+    return out + pack('<d', theme.NUMBERS['corners', 'tiles'][0] if th.tile_radius is None else th.tile_radius)
+
+
+def _cursor():
+    """Uses the current theme (theme.use)."""
+    n = cursor.RAINBOW_SIZE
+    still = [[round(v) for v in cursor.rainbow_at(a)] for a in cursor.CORNER_ANGLES]
+    halo = [[round((v + 255) / 2) for v in cursor.rainbow_at(a)] for a in cursor.CORNER_ANGLES]
+    tex = _linear(texcodec.bc3(cursor.rainbow_image(), np.zeros((n, n), np.uint8), 1), n // 4, n // 4, 16, 0)
+    frames = cursor.loop_frames()
+    entry = min_cursor.rainbow_entry('P', frames)           # 28 name, 4 counts, 4 offset, then the block
+    return (pack('<HB', frames, theme.current().cursor_colours is not None) +
+            b''.join(bytes(c + [255]) for c in still + halo) + tex + entry[36:])
+
+
+def _picture(th):
+    data, w, h, bh, fmt, _ = home_layout._texture(th.picture, th.picture_blur)
+    bc1 = fmt >> 8 == 0x1a
+    lin = _linear(data, w // 4, h // 4, 8, bh) if bc1 else _linear(data, w, h, 4, bh)
+    return pack('<HHB', w, h, bc1) + lin
+
+
+def _icon(number, button, icon):
+    px = custom_icon.pixels(icon.image) if icon.image else (
+        icon_sets.icon(button, custom_icon.TEXELS, icon.set) if icon.set else None)
+    head = pack('<BB', number, (px is not None) | (icon.colours is not None) << 1)
+    if px is None:
+        return head
+    n = custom_icon.TEXELS // 4
+    return head + _linear(texcodec.bc4(px, 1), n, n, 8, 0)
+
+
+def compile_theme(data):
+    """The bytes of a .g2t file for the theme object `data` (a theme file's JSON). Raises theme.ThemeError."""
+    th = theme.Theme(data)
+    with _lock:
+        return _compile(th, data)
+
+
+def _compile(th, data):
+    before = theme.current()
+    theme.use(th)
+    try:
+        chunks = [_chunk('NAME', th.name.strip().encode()[:120].decode(errors='ignore').encode()),
+                  _chunk('AUTH', data.get('author', '').strip().encode()[:120].decode(errors='ignore').encode()),
+                  _chunk('JSON', zlib.compress(json.dumps(data, ensure_ascii=False, sort_keys=True).encode(), 9)),
+                  _chunk('LOOK', _look(th))]
+        palette = colours.theme_colours(LOCK_TEXEL / 255)
+        if palette:
+            chunks.append(_chunk('PALT', b''.join(bytes([b, i, *rgb]) for (b, i), rgb in sorted(palette.items()))))
+        for name, r in (('RADT', th.tile_radius), ('RADD', th.dialog_radius)):
+            if r is not None:
+                chunks.append(_chunk(name, pack('<d', r)))
+        if th.cursor_colours or th.turn_frames:
+            chunks.append(_chunk('CURS', _cursor()))
+        if th.layout:
+            chunks.append(_chunk('LAYO', pack('<%dd' % len(theme.LAYOUT), *(th.layout[k] for k in theme.LAYOUT))))
+        if th.picture:
+            small = home_layout.picture_pixels(th.picture, th.picture_blur)[..., :3]
+            chunks += [_chunk('PREV', small.tobytes() + bytes([round(th.picture_strength)])), _chunk('PICT', _picture(th))]
+        if th.gradient_colours:
+            chunks.append(_chunk('GRAD', b''.join(bytes(c) for c in th.gradient_colours)))
+        chunks += [_chunk('ICON', _icon(n, k, th.icons[k])) for n, k in enumerate(theme.ICONS) if k in th.icons]
+        if th.rounded_digits:
+            a = rounded.digit_atlas()
+            chunks.append(_chunk('DIGI', pack('<HH', a.shape[1], a.shape[0]) + a.tobytes()))
+    finally:
+        theme.use(before)
+    body = b''.join(chunks)
+    return MAGIC + pack('<HHII', FORMAT, len(chunks), len(body), zlib.crc32(body)) + body
+
+
+def file_name(name, taken=()):
+    """A name for the theme's file on the SD card: plain letters, not one of `taken`."""
+    stem = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:40] or 'theme'
+    n, out = 1, stem
+    while out + SUFFIX in taken:
+        n += 1
+        out = '%s-%d' % (stem, n)
+    return out + SUFFIX
+
+
+def compile_all(themes, say=lambda name: None):
+    """{file name: bytes} for several theme objects; two with the same name get different file names."""
+    out = {}
+    for data in themes:
+        name = theme.Theme(data).name.strip()
+        say(name or 'Untitled')
+        out[file_name(name, out)] = compile_theme(data)
+    return out

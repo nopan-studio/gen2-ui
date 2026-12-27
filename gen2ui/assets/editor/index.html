@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gen2 UI theme editor</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>
+// the page's own light or dark look, set before the first paint
+try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('gen2ui-look') ?? localStorage.getItem('2on1-look')) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+catch { document.documentElement.dataset.theme = 'light'; }
+</script>
+<style>
+/* Two colours, from the logo: ink #0D0D0F and cream #F1E9DA. The rest are steps between them. Type: Allo. */
+@font-face { font-family: Allo; src: url('/allo.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+:root { --accent: #0D0D0F; --on-accent: #F1E9DA; --accent-soft: #E0D6C3; --accent-text: #0D0D0F; --error: #A32A1C;
+  --ground: #F1E9DA; --card: #FBF7EF; --text: #0D0D0F; --soft: #5C574E; --field: #F1E9DA; --control: #EAE1D0; --line: #D9CFBC; color-scheme: light; }
+:root[data-theme=dark] { --accent: #F1E9DA; --on-accent: #0D0D0F; --accent-soft: #35332F; --accent-text: #F1E9DA; --error: #FF9A86;
+  --ground: #0D0D0F; --card: #161618; --text: #F1E9DA; --soft: #B0A99D; --field: #0D0D0F; --control: #262527; --line: #343235; color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; background: var(--ground); color: var(--text); font: 450 15px/1.45 Allo, ui-rounded, system-ui, sans-serif; font-variation-settings: 'ROND' 60; font-feature-settings: 'tnum'; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; font-variation-settings: inherit; color: inherit; background: none; border: 0; }
+button, input[type=range], input[type=color] { cursor: pointer; } button:disabled { cursor: not-allowed; }
+ul { list-style: none; }
+h1, h2 { font-variation-settings: 'ROND' 100; word-spacing: .14em; }
+.glyph { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible, .own:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#hud.rounded { width: 150px; height: 26px; } #hud s { top: 1px; width: 16px; height: 24px; margin-right: -8px; text-align: center; text-decoration: none; }
+#hud .digit { background: currentColor; mask: var(--shape) center / auto 100% no-repeat; } #hud .sign { font-size: 18px; line-height: 24px; }
+
+/* An editor window: tools on top, presets left, the console screen in the middle, settings right. Panels scroll, the page does not. */
+header { display: flex; flex: none; align-items: center; gap: 8px; height: 60px; padding: 0 12px 0 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+.brand { flex: none; color: var(--accent); } .brand svg { display: block; height: 34px; }
+.title { width: 220px; min-width: 80px; height: 38px; margin-left: 10px; padding: 0 12px; border-radius: 12px; font-size: 16px; font-weight: 650; text-overflow: ellipsis; }
+.title:hover, .title:focus { background: var(--field); }
+::placeholder { color: var(--soft); opacity: .75; }
+.status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: 14px; }
+.pill { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 16px; border-radius: 99px; background: var(--control); font-weight: 600; white-space: nowrap; transition: transform .15s, filter .15s; }
+.pill.main { background: var(--accent); color: var(--on-accent); }
+.pill:hover:not(:disabled) { filter: brightness(.96); }
+:root:not([data-theme=dark]) .pill.main:hover:not(:disabled) { filter: brightness(1.5); }
+.pill:active:not(:disabled) { transform: scale(.97); } .pill:disabled { opacity: .5; }
+.round { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; }
+.round:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-text); } .round:disabled { opacity: .35; }
+.split { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--line); }
+
+main { flex: 1; display: grid; grid-template-columns: 252px minmax(0, 1fr) 336px; min-height: 0; }
+.panel { min-height: 0; overflow-y: auto; scrollbar-width: thin; background: var(--card); }
+#presets { order: -1; padding: 16px 10px; border-right: 1px solid var(--line); }
+.inspector { padding: 0 16px 20px; border-left: 1px solid var(--line); }
+.panel h2 { padding: 0 8px 6px; font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.inspector h2 { margin: 0 -16px; padding: 18px 16px 6px; } .inspector h2:not(:first-of-type) { margin-top: 12px; border-top: 1px solid var(--line); }
+.presets + h2 { margin-top: 20px; }
+.inspector .tabs { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 12px 16px 8px; background: var(--card); }
+.inspector [data-tab] > h2:first-child { padding-top: 6px; }
+.row.pick { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 4px 0 4px 8px; } .row.pick .pill { min-height: 34px; padding: 0 14px; font-size: 14px; }
+.row.icon { grid-template-columns: 40px minmax(0, 1fr) 26px 34px 32px; gap: 6px; min-height: 60px; }
+.swatch { display: block; width: 74px; height: 40px; border-radius: 7px; background: center / cover; box-shadow: inset 0 0 0 1px #8883; } .sets { margin: 2px 8px 4px; } #gradients { margin-top: 8px; } .choice.styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .styles small { grid-column: 1 / -1; padding: 6px 8px 2px; color: var(--soft); font-size: 12.5px; } .choice.styles button { display: grid; justify-items: center; align-content: center; gap: 1px; height: 64px; padding: 0; font-size: 13px; } .styles .art { grid-template: 34px / 34px; width: 34px; height: 34px; overflow: hidden; pointer-events: none; --ink: currentColor; } .styles .art u.set { width: 34px; height: 34px; } .styles .art u.ns2, .styles .art u.nav { width: 46px; height: 46px; } .styles .art svg { width: 30px; height: 30px; } #backgrounds { margin-bottom: 10px; } .sets + .hint { margin: 0 0 6px; min-height: 20px; }
+.row.switch { grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; margin-bottom: 6px; }
+.switch button { position: relative; width: 50px; height: 28px; margin-right: 8px; border-radius: 99px; background: var(--line); transition: background .15s; }
+.switch button::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px #0004; transition: translate .15s; }
+.switch [aria-checked=true] { background: var(--accent); } .switch [aria-checked=true]::after { translate: 22px; }
+.row.icon .hex { display: block; width: 84px; height: 26px; margin-top: 3px; } .row.icon .round { width: 34px; height: 34px; } .row.icon .reset { width: 26px; height: 26px; }
+.face-icon { position: relative; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; }
+.face-icon > * { position: absolute; inset: 0; margin: auto; } .face-icon .art { zoom: .55; }
+.none, .hint { padding: 0 8px; color: var(--soft); font-size: 13.5px; } .hint { margin-top: 14px; overflow-wrap: anywhere; }
+
+.choice { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 14px; background: var(--control); }
+.choice button { flex: 1 1 auto; height: 32px; padding: 0 14px; border-radius: 11px; font-size: 14px; font-weight: 550; color: var(--soft); white-space: nowrap; }
+.choice button:hover { color: var(--text); }
+.choice [aria-pressed=true] { background: var(--card); color: var(--text); font-weight: 650; }
+
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 86px 32px 26px; gap: 8px; align-items: center; min-height: 40px; margin: 0 -8px; padding: 0 0 0 8px; border-radius: 12px; font-weight: 550; line-height: 1.2; }
+.row small { display: block; color: var(--soft); font-size: 13px; font-weight: 450; }
+.row.found { animation: found 1.4s ease-out; }
+@keyframes found { 0%, 40% { background: var(--accent-soft); } }
+.hex { width: 100%; height: 32px; padding: 0 10px; border-radius: 11px; background: var(--field); font-size: 14px; }
+.hex[aria-invalid=true] { box-shadow: 0 0 0 2px var(--error); }
+.own { position: relative; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); overflow: hidden; }
+.own input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); opacity: 0; }
+.reset { width: 26px; height: 26px; color: var(--soft); visibility: hidden; } .row.set .reset { visibility: visible; }
+.row.num { grid-template-columns: minmax(0, 1fr) auto 26px; padding: 4px 8px 4px 8px; row-gap: 0; }
+.row.num output { color: var(--soft); font-size: 14px; font-weight: 500; }
+.row.num input { grid-area: 2 / 1 / 3 / -1; }
+input[type=range] { display: block; width: 100%; height: 28px; appearance: none; border-radius: 9px; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 9px; background: linear-gradient(var(--accent) 0 0) 0 / calc(var(--at) * 100%) 100% no-repeat var(--control); }
+input[type=range]::-moz-range-track { height: 8px; border-radius: 9px; background: var(--control); }
+input[type=range]::-moz-range-progress { height: 8px; border-radius: 9px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -7px; border: 2px solid var(--accent); border-radius: 50%; background: var(--card); box-shadow: 0 1px 5px #0004; }
+input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 2px solid var(--accent); border-radius: 50%; background: var(--card); box-shadow: 0 1px 5px #0004; }
+
+.stage { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; padding: 14px 24px; }
+.bar { display: flex; flex: none; flex-wrap: wrap; justify-content: space-between; gap: 8px; } .bar .choice { background: var(--line); }
+.canvas { flex: 1; display: grid; place-items: center; min-height: 0; container-type: size; }
+.under { flex: none; min-height: 44px; }
+.note { color: var(--soft); font-size: 13.5px; }
+.note button { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.error { font-size: 14px; font-weight: 500; color: var(--error); }
+
+.preset { position: relative; border-radius: 14px; }
+.preset .face { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 14px; text-align: left; }
+.preset:hover { background: var(--field); }
+.preset:has(.face[aria-pressed=true]) { background: var(--control); box-shadow: inset 0 0 0 2px var(--accent); }
+.preset b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preset .acts { position: absolute; right: 6px; top: 50%; display: none; translate: 0 -50%; border-radius: 99px; background: var(--card); }
+.preset:is(:hover, :focus-within) .acts { display: flex; } .preset:is(:hover, :focus-within):has(.acts) b { padding-right: 66px; }
+@media (hover: none) { .preset .acts { display: flex; } .preset:has(.acts) b { padding-right: 66px; } }
+.preset .round { width: 32px; height: 32px; }
+#ready-open { width: 100%; margin-top: 8px; }
+/* HOME in small, drawn at 200 x 112 */
+.thumb { position: relative; display: block; flex: none; width: 200px; height: 112px; zoom: .4; overflow: hidden; border-radius: 22px; background: var(--t-background); box-shadow: inset 0 0 0 2px var(--line); }
+.thumb i { position: absolute; }
+.thumb .pic { inset: 0; background: var(--t-picture) center / cover; }
+.thumb .name { width: 34px; height: 5px; translate: -50%; border-radius: 9px; background: var(--t-accent); }
+.thumb .game { border-radius: var(--tiles); background: linear-gradient(160deg, #e9a15b, #b3473f 60%, #4c2440); }
+.thumb .game:nth-of-type(4n) { background: linear-gradient(200deg, #8fc7b5, #33706f); }
+.thumb .game:nth-of-type(4n + 1) { background: linear-gradient(140deg, #5b6fa8, #262d52); }
+.thumb .game:nth-of-type(4n + 2) { background: linear-gradient(180deg, #d8cfae, #97814f); }
+.thumb .ring { --g: 4px; --r: var(--tiles); padding: 2.5px; animation: none; }
+.thumb .bar { display: block; height: 20px; border-radius: 10px; background: color-mix(in srgb, var(--t-plate) calc(var(--bar) * 1%), transparent); }
+.thumb .bar .art { position: absolute; top: 4px; translate: -50%; zoom: .25; } .thumb .bar .art s { width: 54px; height: 54px; }
+#ready-dialog { width: min(900px, calc(100vw - 32px)); height: min(760px, calc(100vh - 48px)); } #ready-dialog[open] { display: flex; flex-direction: column; }
+.search input { width: 100%; height: 46px; padding: 0 16px; border-radius: 16px; background: var(--field); font-size: 16px; }
+#ready-count { margin: 10px 2px 8px; }
+.gallery { display: grid; flex: 1; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-content: start; gap: 8px; min-height: 0; margin: 0 -8px; padding: 4px 8px; overflow-y: auto; scrollbar-width: thin; }
+.gallery .face { flex-direction: column; height: auto; gap: 8px; padding: 10px; } .gallery .thumb { zoom: 1.2; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.gallery b { flex: none; width: 240px; max-width: 100%; padding-bottom: 2px; font-size: 15px; } .gallery small { display: block; color: var(--soft); font-size: 13px; font-weight: 450; overflow: hidden; text-overflow: ellipsis; }
+
+dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); margin: auto; padding: 22px 24px 24px; border: 0; border-radius: 24px; background: var(--card); color: var(--text); }
+dialog::backdrop { background: #0008; }
+dialog .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.build label { display: block; margin: 12px 0; font-weight: 550; }
+.build input { display: block; width: 100%; margin-top: 4px; padding: 11px 16px; border-radius: 16px; background: var(--field); font-size: 16px; font-weight: 500; }
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.device select { flex: 1 1 200px; min-width: 0; min-height: 46px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--field); color: inherit; font: inherit; font-size: 16px; }
+.build .note { margin-top: 8px; color: var(--soft); font-size: 14px; } .build label[for=device] { margin: 18px 0 4px; }
+.build h3 { font-size: 15px; font-weight: 550; } .picked { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 6px; } .picked .pill { min-height: 32px; padding: 0 14px; font-size: 14px; }
+.send { max-height: 236px; overflow-y: auto; scrollbar-width: thin; padding: 6px; border-radius: 16px; background: var(--field); }
+.send label { display: flex; align-items: center; gap: 10px; min-height: 38px; margin: 0; padding: 0 10px; border-radius: 12px; cursor: pointer; } .send label:hover { background: var(--control); }
+.send span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .send small { color: var(--soft); font-size: 13px; font-weight: 450; }
+.build .device input { flex: 1 1 200px; width: auto; min-width: 0; margin: 0; } .build .send input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .link:disabled { opacity: .5; }
+.build details { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); } .build summary { cursor: pointer; font-weight: 550; }
+.build pre { margin-top: 12px; padding: 14px 16px; max-height: 240px; overflow: auto; border-radius: 16px; background: var(--field); white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; }
+#msg { margin-top: 10px; color: var(--soft); } #msg.bad { color: var(--error); }
+.toasts { position: fixed; z-index: 20; left: 16px; right: 16px; bottom: 20px; display: grid; justify-items: center; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 48px; padding: 6px 8px 6px 20px; border-radius: 28px; background: #0D0D0F; color: #F1E9DA; font-weight: 550; box-shadow: 0 10px 30px #00000047; pointer-events: auto; animation: rise .28s cubic-bezier(.2, .9, .3, 1.15); }
+.toast span { padding-right: 10px; overflow-wrap: anywhere; }
+.toast .act { min-height: 36px; padding: 0 14px; border-radius: 99px; background: #FFFFFF26; font-weight: 700; } .toast .act:hover { background: #FFFFFF40; }
+.toast .gone { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; opacity: .7; } .toast .gone:hover { opacity: 1; }
+:root[data-theme=dark] .toast { background: #F1E9DA; color: #0D0D0F; } :root[data-theme=dark] .toast .act { background: #0000001A; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* ---- the preview: a 1280 x 720 drawing scaled to fit ---- */
+@property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes turn { to { --turn: 360deg; } }
+#fit { position: relative; width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+#screen { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; background: var(--t-background); color: var(--t-text); font: 400 20px/1.3 system-ui, sans-serif; user-select: none; }
+#screen * { position: absolute; }
+#screen svg * { position: static; }
+.view { inset: 0; } .view[hidden] { display: none; }
+.ring { inset: calc(var(--g) * -1); border-radius: calc(var(--r) + var(--g)); padding: 4.5px;
+  background: conic-gradient(from calc(90deg + var(--turn)), var(--c0), var(--c1), var(--c2), var(--c3), var(--c0));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: turn var(--time) linear infinite; }
+/* a click on a part goes to its setting */
+#screen * { cursor: pointer; } .ring { pointer-events: none; } .tile .ring { pointer-events: auto; }
+.tile { border-radius: var(--tiles); }
+.nav { height: 100px; border-radius: 50px; background: color-mix(in srgb, var(--t-plate) calc(var(--bar) * 1%), transparent); }
+#picture-view { inset: 0; overflow: hidden; } #picture-view i { background: var(--t-picture) center / cover; }
+.face { width: 60px; height: 60px; border-radius: 50%; }
+#screen.arrange [data-drag] { cursor: move; touch-action: none; } #screen.arrange .tile .ring { pointer-events: none; }
+.nav i { width: 64px; height: 64px; top: 18px; display: grid; place-items: center; }
+.art { display: grid; place-items: center; width: 72px; height: 72px; } .art > * { grid-area: 1 / 1; }
+.art svg { width: 38px; height: 38px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.art img { width: 72px; height: 72px; max-width: none; }
+.art u { width: 72px; height: 72px; background: var(--ink); mask: var(--shape) center / contain no-repeat; } .art u.mine { width: 36px; height: 36px; } .art u.set { width: 40px; height: 40px; } .art u.ns2 { width: 62px; height: 62px; }
+.art s { width: 70px; height: 70px; border-radius: 50%; background: var(--ink); } #screen .art, #screen .art > * { position: static; }
+.keys { display: flex; align-items: center; } #screen .keys b { position: static; width: 28px; height: 28px; margin: 0 8px 0 28px; background: var(--t-text); mask: var(--key) center / 100% 100% no-repeat; }
+.hl { height: 1px; background: var(--t-line); } .vl { width: 1px; background: var(--t-line); }
+.t { white-space: nowrap; } .sub { color: var(--t-subtext); } .acc { color: var(--t-accent); }
+.tog { width: 47px; height: 24px; border-radius: 12px; right: 24px; background: var(--t-subtext); } .tog b { width: 22px; height: 22px; left: 1px; top: 1px; border-radius: 50%; background: #fff; }
+.tog.on { background: var(--t-accent); } .tog.on b { left: 24px; }
+@media (max-width: 1180px) { main { grid-template-columns: 212px minmax(0, 1fr) 322px; } .stage { padding-inline: 14px; } .status { font-size: 0; } }
+/* One column: the screen stays on top while the settings scroll under it. */
+@media (max-width: 860px) {
+  html, body { height: auto; } body { overflow: visible; }
+  header { height: auto; flex-wrap: wrap; padding: 8px 12px; } .title { flex: 1; } .status, .split { display: none; }
+  main { display: block; } .panel { overflow: visible; border: 0 !important; }
+  .stage { position: sticky; top: 0; z-index: 4; gap: 8px; padding: 8px 12px; background: var(--ground); }
+  .canvas { flex: none; container-type: inline-size; } #fit { width: min(100cqw, 62vh); } .note { display: none; } .under { min-height: 0; }
+  .bar .choice button { padding: 0 10px; }
+  .presets { display: flex; overflow-x: auto; } .preset { flex: 0 0 230px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="brand" title="Gen2 UI theme editor"><svg viewBox="51 51 365 117" role="img" aria-label="Gen2 UI" fill="currentColor"><path d="M142.37 114.88C156.99 115.63 168.16 128.35 167.07 142.94C166.01 157.08 153.79 167.82 139.63 167.08C125.02 166.32 113.84 153.61 114.93 139.02C115.99 124.88 128.21 114.14 142.37 114.88ZM79.51 114.88C94.12 115.63 105.3 128.34 104.21 142.94C103.15 157.08 90.93 167.82 76.77 167.08C62.15 166.32 50.98 153.61 52.07 139.02C53.13 124.88 65.35 114.14 79.51 114.88ZM142.37 52.02C156.99 52.78 168.16 65.49 167.07 80.08C166.01 94.22 153.79 104.96 139.63 104.22C125.02 103.47 113.84 90.76 114.93 76.16C115.99 62.02 128.21 51.28 142.37 52.02ZM79.51 52.02C94.12 52.78 105.3 65.49 104.21 80.08C103.15 94.22 90.93 104.96 76.77 104.22C62.15 103.47 50.98 90.75 52.07 76.16C53.13 62.02 65.35 51.28 79.51 52.02Z"/><path d="M223.17 102.01C223 102.06 222.85 102.18 222.7 102.26C222.36 102.44 222.02 102.63 221.68 102.82C221.06 103.17 220.38 103.47 219.78 103.86C218.2 98.48 212.66 95.89 207.4 97.42C206.04 97.81 204.78 98.53 203.71 99.44C200.25 102.38 198.95 107.11 199.48 111.51C200.19 117.33 204.53 122.23 210.65 122.12C215.73 122.03 219.87 118.14 219.87 112.98L211.79 112.98L211.79 109.25L224.06 109.25L224.06 113.15C224.06 117.86 221.27 122.21 217.15 124.42C211.71 127.35 204.93 126.32 200.4 122.19C195.72 117.91 194.18 110.99 195.69 104.95C197.33 98.37 202.76 93.42 209.62 93.03C215.6 92.7 221.25 96.26 223.17 102.01ZM260.18 97.32L241.99 97.32L241.99 107.27L258.89 107.27L258.89 111.01L241.99 111.01L241.99 121.78L260.12 121.78L260.12 125.55L237.76 125.55L237.76 93.55L260.18 93.55L260.18 97.32ZM291.31 113.75C292.46 115.59 293.56 117.46 294.69 119.32C294.65 117.53 294.59 115.74 294.59 113.95L294.59 93.55L298.8 93.55L298.8 125.55L294.08 125.55L282.77 107.55C281.15 104.98 279.58 102.38 278 99.78C278.08 102.06 278.13 104.34 278.13 106.62L278.13 125.55L273.91 125.55L273.91 93.55L278.62 93.55L291.31 113.75ZM327.24 114.16L318.47 121.84L334.05 121.84L334.05 125.55L312.73 125.55L312.73 121.94L324.28 111.97C326.45 110.09 329.45 106.76 329.95 103.89C330.09 103.09 330.01 102.23 329.8 101.45C329.07 98.67 326.64 96.79 323.79 96.72C320.04 96.64 317.73 99.39 316.57 102.68C315.74 102.4 314.93 102.05 314.12 101.72C313.85 101.61 313.51 101.54 313.27 101.38C314.43 96.99 318.21 93.34 322.86 93.03C327.52 92.73 332.07 95.43 333.52 99.99C333.87 101.11 334.05 102.39 333.93 103.57C333.8 104.84 333.34 106.04 332.79 107.18C331.46 109.89 329.49 112.19 327.24 114.16ZM374.13 114.5C374.13 119.01 377.85 122.09 382.17 122.17C386.83 122.25 390.61 119.13 390.61 114.32L390.61 93.55L394.8 93.55L394.8 114.82C394.8 118.83 392.54 122.44 389.09 124.41C385.29 126.59 379.94 126.64 376.06 124.64C372.23 122.66 369.93 118.97 369.93 114.64L369.93 93.55L374.13 93.55L374.13 114.5ZM414.09 125.55L409.87 125.55L409.87 93.55L414.09 93.55L414.09 125.55Z"/></svg></h1>
+  <input type="text" class="title" id="name" aria-label="Theme name" placeholder="Untitled theme" maxlength="60" autocomplete="off" spellcheck="false">
+  <p class="status" id="status" role="status"></p>
+  <button type="button" class="round" id="undo" data-glyph="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
+  <button type="button" class="round" id="redo" data-glyph="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled></button>
+  <i class="split"></i>
+  <button type="button" class="round" id="open" data-glyph="upload" title="Open a theme file" aria-label="Open a theme file"></button>
+  <button type="button" class="round" id="save" data-glyph="download" title="Download as a theme file" aria-label="Download as a theme file"></button>
+  <button type="button" class="round" id="look" data-glyph="moon"></button>
+  <i class="split"></i>
+  <button type="button" class="pill" id="keep-new" hidden>Save as new</button>
+  <button type="button" class="pill" id="keep" title="Ctrl+S">Save preset</button>
+  <button type="button" class="pill main" id="build-open">Send to Switch</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main>
+  <section class="stage" aria-label="Preview">
+    <div class="bar">
+      <div class="choice" id="views" role="group" aria-label="Screen"><button type="button" data-v="home">HOME</button><button type="button" data-v="settings">Settings</button><button type="button" data-v="dialog">Dialog</button></div>
+      <div class="choice" id="modes" role="group" aria-label="Console theme"><button type="button" data-v="light">Light theme</button><button type="button" data-v="dark">Dark theme</button></div>
+    </div>
+    <div class="canvas"><div id="fit"><div id="screen">
+      <div class="view" data-view="home">
+        <div id="picture-view"><i></i></div>
+        <div id="faces" data-drag="top_y"><div class="face" style="background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="face" style="left:72px;background:linear-gradient(150deg,#7fb0d8,#40598f)"></div></div>
+        <div class="t" id="hud" data-drag="top_y"></div>
+        <div class="t acc" id="title" data-drag="title_y">Paper Lanterns</div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#e9a15b,#b3473f 60%,#4c2440)"><div class="ring" style="--r:var(--tiles);--g:8px"></div></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(200deg,#8fc7b5,#33706f)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(140deg,#5b6fa8,#262d52)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#d8cfae,#97814f)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#ad7694,#573651)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#6d8f63,#2f4a35)"></div>
+        <div class="nav" id="nav" data-drag="bar_x bar_y"></div>
+        <div class="hl" style="left:0;right:0;top:645px;opacity:0"></div>
+        <div class="t keys" style="right:48px;top:661px"><b data-key="plus"></b>Options<b data-key="a"></b>Start</div>
+      </div>
+      <div class="view" data-view="settings">
+        <div class="t" style="left:72px;top:28px;font-size:28px">System Settings</div>
+        <div class="hl" style="left:30px;right:30px;top:88px"></div>
+        <div class="vl" style="left:426px;top:89px;height:556px"></div>
+        <div class="t" style="left:100px;top:122px">Internet</div>
+        <div class="t" style="left:100px;top:192px">Data Management</div>
+        <div class="t acc" style="left:100px;top:262px">Themes</div><div style="left:82px;top:258px;width:4px;height:36px;background:var(--t-accent)"></div>
+        <div class="t" style="left:100px;top:332px">Notifications</div>
+        <div class="t" style="left:100px;top:402px">Sleep Mode</div>
+        <div style="left:480px;top:118px;width:720px;height:70px;background:var(--t-select);border-radius:6px"><div class="ring" style="--r:6px;--g:5px"></div>
+          <div class="t" style="left:24px;top:22px">Match time of day</div><div class="tog on" style="top:23px"><b></b></div></div>
+        <div style="left:480px;top:204px;width:720px;height:70px"><div class="t" style="left:24px;top:22px">Vibration</div><div class="tog" style="top:23px"><b></b></div></div>
+        <div style="left:480px;top:290px;width:720px;height:70px"><div class="t" style="left:24px;top:22px">Screen brightness</div><div class="t acc" style="right:24px;top:22px">Auto</div></div>
+        <div class="t sub" style="left:504px;top:376px;width:660px;white-space:normal">Smaller explanatory text uses the secondary text colour.</div>
+        <div style="left:504px;top:450px;width:300px;height:92px;border-radius:12px;background:var(--t-card)"><div style="left:16px;top:16px;width:60px;height:60px;border-radius:50%;background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="t" style="left:92px;top:18px">Friend</div><div class="t" style="left:92px;top:46px;font-size:17px;color:var(--t-online)">Online</div></div>
+        <div class="hl" style="left:30px;right:30px;top:645px"></div>
+        <div class="t keys" style="right:48px;top:661px"><b data-key="b"></b>Back<b data-key="a"></b>OK</div>
+      </div>
+      <div class="view" data-view="dialog">
+        <div class="t" style="left:72px;top:28px;font-size:28px">System Settings</div><div class="hl" style="left:30px;right:30px;top:88px"></div>
+        <div id="shade" style="inset:0"></div>
+        <div style="left:255px;top:210px;width:770px;height:292px;border-radius:var(--dialog-r);background:var(--t-dialog)">
+          <div class="t" style="left:0;right:0;top:92px;text-align:center">Put the console to sleep?</div>
+          <div class="hl" style="left:0;right:0;top:220px"></div><div class="vl" style="left:385px;top:220px;height:72px"></div>
+          <div class="t acc" style="left:0;width:385px;top:243px;text-align:center">Cancel</div>
+          <div style="left:386px;top:221px;width:384px;height:71px;background:var(--t-select);border-radius:0 0 var(--dialog-r) 0"><div class="ring" style="--r:var(--dialog-r);--g:4px"></div><div class="t acc" style="left:0;right:0;top:22px;text-align:center">Sleep</div></div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="under">
+      <div id="warn" role="status"></div>
+      <p class="note" id="note">Click a part of the screen to change it; in “HOME layout” you can also drag it. In “Icons”, click a button of the bar. This is a drawing: text and spacing differ on your console.<span id="icon-note"></span></p>
+    </div>
+  </section>
+  <aside class="panel" id="presets" aria-label="Presets">
+    <h2>Your presets</h2>
+    <p class="none" id="none">Nothing here yet. “Save preset” adds the theme you are editing.</p>
+    <ul class="presets" id="mine"></ul>
+    <h2 style="margin-top:20px">Ready-made</h2>
+    <ul class="presets" id="ready"></ul>
+    <button type="button" class="pill" id="ready-open"></button>
+    <p class="hint">Yours are kept in <span id="folder"></span></p>
+  </aside>
+  <aside class="panel inspector" aria-label="Settings">
+    <div class="tabs"><div class="choice" id="tabs" role="group" aria-label="Kind of setting"><button type="button" data-v="look">Look</button><button type="button" data-v="layout">HOME layout</button><button type="button" data-v="icons">Icons</button></div></div>
+    <div data-tab="look">
+      <h2 id="colours-title">Colours</h2><div id="colours"></div>
+      <h2>Cursor ring</h2><div id="cursor"></div>
+      <h2>Corners</h2><div id="corners"></div>
+    </div>
+    <div data-tab="layout">
+      <h2>Background</h2>
+      <div class="choice sets" id="backgrounds" role="group" aria-label="Kind of background" data-part="backgrounds"><button type="button" data-v="solid">Solid</button><button type="button" data-v="gradient">Gradient</button><button type="button" data-v="picture">Picture</button></div>
+      <div id="solid"></div>
+      <div id="gradient"><div class="choice sets styles" id="gradients" role="group" aria-label="Type of gradient" data-part="gradients"></div></div>
+      <div id="picture"></div>
+      <h2>Games</h2><div id="games"></div>
+      <h2>Game title</h2><div id="titles"></div>
+      <h2>Button bar</h2><div id="buttons"></div>
+      <h2>Top bar</h2><div id="top"></div>
+      <input type="file" id="picture-file" accept="image/*" hidden>
+    </div>
+    <div data-tab="icons">
+      <h2 id="icons-title">Button bar icons</h2>
+      <div class="choice sets styles" id="sets" role="group" aria-label="Icon set" aria-describedby="set-note" data-part="sets"></div>
+      <p class="hint" id="set-note" role="status"></p>
+      <div id="icons"></div>
+      <h2>Clock and battery</h2>
+      <div class="row switch" data-part="digits"><span id="digits-label">Rounded digits<small>Drawn for Gen2 UI</small></span><button type="button" id="digits" role="switch" aria-labelledby="digits-label"></button></div>
+      <p class="hint">Your own icon needs a transparent background (PNG, WebP or SVG). Only its shape is used, in one colour. Colours belong to the theme shown: switch between light and dark to set each one. On the Online button the colour is the circle’s.</p>
+      <input type="file" id="icon-file" accept="image/png,image/webp,image/svg+xml,.svg" hidden>
+    </div>
+  </aside>
+</main>
+<dialog id="ready-dialog" aria-labelledby="ready-title">
+  <div class="top"><h2 id="ready-title">Ready-made themes</h2><button type="button" class="round" id="ready-close" data-glyph="x" aria-label="Close"></button></div>
+  <label class="search"><input type="search" id="ready-search" aria-label="Search ready-made themes" placeholder="Search by name, colour or icons" autocomplete="off" spellcheck="false" autofocus></label>
+  <p class="note" id="ready-count" role="status"></p>
+  <ul class="gallery" id="gallery"></ul>
+</dialog>
+<dialog id="build-dialog" aria-labelledby="build-title">
+  <div class="top"><h2 id="build-title">Send to Switch</h2><button type="button" class="round" id="build-close" data-glyph="x" aria-label="Close"></button></div>
+  <form class="build" id="build">
+    <p class="note">The console keeps the themes you send and builds them from its own system files, so you can switch between them there. It needs Gen2 Installer: open “Receive themes” in it, on the same network as this computer or with a USB cable.</p>
+    <div class="picked"><h3 id="send-title">Themes</h3><button type="button" class="pill" id="send-all">Choose all</button></div>
+    <ul class="send" id="send-list" aria-labelledby="send-title"></ul>
+    <label for="device">Console</label>
+    <div class="device"><select id="device" aria-describedby="device-note"><option value="">Not looked for yet</option></select><button type="button" class="pill" id="find">Find</button><button type="button" class="pill main" id="send">Send</button></div>
+    <p class="note" id="device-note"></p>
+    <div class="device" id="by-address" hidden><input type="text" id="address" aria-label="Network address of the console" placeholder="Address on the console’s screen, like 192.168.1.20" autocomplete="off" spellcheck="false" inputmode="decimal"><button type="button" class="pill" id="connect">Connect</button></div>
+    <p class="note">No connection? <button type="button" class="link" id="zip">Download the chosen themes</button> and unpack the file on the SD card.</p>
+    <p id="msg" role="status"></p>
+    <pre id="log" hidden></pre>
+    <details id="advanced"><summary>Build on this computer instead</summary>
+      <p class="note">Needs a dump of your console’s system files. It builds the theme you are editing.</p>
+      <label>Console dump folder <input type="text" id="ns1" placeholder="/path/to/ns1-dump"></label>
+      <label>Switch 2 dump (optional): its icons, clock digits and sounds <input type="text" id="ns2" placeholder="/path/to/ns2-dump"></label>
+      <label>Output folder <input type="text" id="out"></label>
+      <div class="device"><button class="pill" id="go">Build theme</button><button type="button" class="pill" id="install">Build and install</button></div>
+      <p class="note" id="install-note"></p>
+    </details>
+  </form>
+</dialog>
+<div class="toasts" id="toasts" role="status"></div>
+<script>
+'use strict';
+const BOOT = /*BOOT*/null, S = BOOT.schema, $ = id => document.getElementById(id);
+const LABELS = { background: ['Background'], plate: ['Navigation bar', 'Also some panels'], dialog: ['Dialogs'], card: ['Cards', 'Friends and users'],
+  select: ['Focused item'], text: ['Text and icons'], subtext: ['Secondary text'], accent: ['Accent', 'Also switches'], line: ['Divider lines'], online: ['Online status'] };
+// For the ready-made themes: colours for the nine buttons, Online (its circle) first and the others in turn,
+const inks = (light, dark) => { const [l, d] = [light, dark].map(t => t.split(' ')), at = (c, i) => i ? c[1 + (i - 1) % (c.length - 1)] : c[0]; return Object.fromEntries(Object.keys(S.icons.dark).map((k, i) => [k, { color: { light: at(l, i), dark: at(d, i) } }])); };
+// and a soft background picture: a sky from `top` to `low` with round glows [x, y, radius, colour], all in parts of its width and height.
+// It is always shown blurred, so it can be small. Mid-tones only: text has to stay readable on it in both console themes.
+function scene(top, low, glows) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), fill = (f, ...stops) => { stops.forEach((s, i) => f.addColorStop(i, s)); g.fillStyle = f; g.fillRect(0, 0, 320, 180); }; c.width = 320; c.height = 180;
+  fill(g.createLinearGradient(0, 0, 0, 180), top, low);
+  for (const [x, y, r, colour] of glows) fill(g.createRadialGradient(x * 320, y * 180, 0, x * 320, y * 180, r * 320), colour, colour + '00');
+  return c.toDataURL('image/jpeg', .9);
+}
+// words: what else the search finds a theme by; not part of the theme
+const PRESETS = {
+  'Standard': {},
+  'Gen2': { words: 'cream black logo modern', icon_set: 'modern', digits: 'rounded', icons: inks('#0d0d0f #0d0d0f', '#8f7a4c #f1e9da'), corners: { tiles: 24, dialog: 18 },
+    light: { background: '#f1e9da', plate: '#faf5eb', dialog: '#f8f2e7', card: '#fffbf3', select: '#fffbf3', text: '#0d0d0f', subtext: '#5c574e', accent: '#0d0d0f', line: '#b8b2a7' },
+    dark: { background: '#0d0d0f', plate: '#1c1b1d', dialog: '#1c1b1d', card: '#2b2a2b', select: '#2b2a2b', text: '#f1e9da', subtext: '#b0a99d', accent: '#dcc9a0', line: '#4a4744' }, cursor: { colors: ['#f1e9da', '#8f8778', '#dcc9a0', '#5c574e'] } },
+  'Plum': { words: 'pink purple', icon_set: 'solid', digits: 'rounded', icons: inks('#b94082 #b24981 #9a53aa #bc484f #835cbe', '#b94082 #f897c6 #df9fed #ff9a9a #c6a8fd'), corners: { tiles: 24, dialog: 18 },
+    light: { background: '#f0e6ec', plate: '#fbf4f8', dialog: '#f7edf3', card: '#fffafd', select: '#fffafd', text: '#2f1626', subtext: '#79596b', accent: '#a5246b', line: '#bf9fb0' },
+    dark: { background: '#22141d', plate: '#38222f', dialog: '#38222f', card: '#523444', select: '#4a2d3d', text: '#f3e3ec', subtext: '#c3a1b3', accent: '#ff8fc4', line: '#7d5a6c' }, cursor: { colors: ['#ffd9ea', '#c86bff', '#ffb38a', '#ff3d8b'] } },
+  'Forest': { words: 'green trees leaves nature', icon_set: 'cozy', digits: 'rounded', icons: inks('#008b4f #36884d #6c7e1e #0c886b #9b690e', '#008b4f #8acd98 #b2c579 #71d0b1 #e1b16e'), corners: { tiles: 18, dialog: 14 },
+    light: { background: '#e4ebe2', plate: '#f3f8f1', dialog: '#ebf2e9', card: '#fbfefa', select: '#fbfefa', text: '#13241a', subtext: '#536a59', accent: '#16704a', line: '#98ad9c' },
+    dark: { background: '#121d17', plate: '#21332a', dialog: '#21332a', card: '#345042', select: '#2c4438', text: '#e0ede4', subtext: '#9fb8a7', accent: '#6fe0a4', line: '#56705f' }, cursor: { colors: ['#e4ffc2', '#3fcf8e', '#ffe9a3', '#0b8f6a'] } },
+  'Ocean': { words: 'sea water blue fish', icon_set: 'modern', digits: 'rounded', icons: inks('#007eb0 #0f80a2 #138680 #3578b8 #ae593a', '#007eb0 #6bc8ec #61d0c9 #87c0fa #f3a489'), corners: { tiles: 22, dialog: 16 }, picture: { image: scene('#3292b3', '#16558c', [[0.3, 0.1, 0.5, '#46c6cd'], [0.85, 0.7, 0.45, '#07729e'], [0.1, 0.9, 0.4, '#128282']]), blur: 30, strength: 45 },
+    light: { background: '#e2ecf2', plate: '#f2f8fb', dialog: '#e9f2f7', card: '#fafdff', select: '#fafdff', text: '#0e2230', subtext: '#4c6676', accent: '#004f70', line: '#93adbb', online: '#14803a' },
+    dark: { background: '#0f1b24', plate: '#1c2e3b', dialog: '#1c2e3b', card: '#2d4657', select: '#263d4d', text: '#dfecf4', subtext: '#9ab5c5', accent: '#4fd0e8', line: '#4d6a7c', online: '#35d07a' }, cursor: { colors: ['#c9fbff', '#2f7dff', '#8df0d0', '#0a5fd0'] } },
+  'Lavender': { words: 'purple soft', icon_set: 'duotone', digits: 'rounded', icons: inks('#7e5acc #7563c0 #9856a7 #4b70c6 #825eb9', '#7e5acc #b9aefe #dda1ea #9bbafd #c6a9fc'),
+    light: { background: '#eae7f5', plate: '#f7f5fd', dialog: '#f0edfa', card: '#fdfcff', select: '#fdfcff', text: '#1e1836', subtext: '#625b80', accent: '#6240c8', line: '#aaa2c6', online: '#1b8038' },
+    dark: { background: '#191626', plate: '#2a2540', dialog: '#2a2540', card: '#40395f', select: '#373152', text: '#e9e5f7', subtext: '#afa7cd', accent: '#b9a2ff', line: '#665d88', online: '#3fd07a' }, cursor: { colors: ['#efe4ff', '#7a6bff', '#ffc9ef', '#5a35e0'] }, corners: { tiles: 20, dialog: 16 } },
+  'Ember': { words: 'orange fire warm', icon_set: 'bold', digits: 'rounded', icons: inks('#c44323 #ba4e25 #a4630b #bc484f #af5b09', '#c44323 #fd9f7e #f3a95c #ff9a9a #f9a367'),
+    light: { background: '#f4e9e2', plate: '#fcf5f0', dialog: '#f8efe9', card: '#fffcfa', select: '#fffcfa', text: '#2c1810', subtext: '#775c50', accent: '#b83c10', line: '#c2a596', online: '#2a7a1c' },
+    dark: { background: '#1f1511', plate: '#35251e', dialog: '#35251e', card: '#50392f', select: '#452f26', text: '#f5e6de', subtext: '#c8a898', accent: '#ff9a5c', line: '#7c5f52', online: '#5cc850' }, cursor: { colors: ['#ffe9b0', '#ff5a3c', '#ffc27a', '#e0300a'] } },
+  'Cherry': { words: 'red pink cute', icon_set: 'cute', digits: 'rounded', icons: inks('#c43d4d #bc4757 #b24981 #ba4e25 #b94769', '#c43d4d #fe99a1 #f897c6 #fd9f7e #ff97af'), corners: { tiles: 32, dialog: 22 },
+    light: { background: '#f5e6e6', plate: '#fdf4f4', dialog: '#f9eded', card: '#fffbfb', select: '#fffbfb', text: '#2e1114', subtext: '#7a5558', accent: '#c01f38', line: '#c49d9f', online: '#1f7d30' },
+    dark: { background: '#201214', plate: '#371f22', dialog: '#371f22', card: '#523136', select: '#45282c', text: '#f6e3e4', subtext: '#cba2a5', accent: '#ff7b88', line: '#805659', online: '#4cc86a' }, cursor: { colors: ['#ffe0e0', '#ff4f6a', '#ffc4b0', '#c8102e'] } },
+  'Cocoa': { words: 'brown coffee warm', icon_set: 'rounded', digits: 'rounded', icons: inks('#ba5010 #9d663e #966b34 #a1614b #9b673b', '#ba5010 #e2ae8c #dbb285 #e6aa96 #e0af89'), corners: { tiles: 20, dialog: 14 },
+    light: { background: '#ece3d8', plate: '#f8f2ea', dialog: '#f2eadf', card: '#fefaf4', select: '#fefaf4', text: '#2a1d12', subtext: '#6d5a49', accent: '#8a4b1c', line: '#b5a28e', online: '#3a7420' },
+    dark: { background: '#1b1511', plate: '#2e251e', dialog: '#2e251e', card: '#473a30', select: '#3c3128', text: '#f0e5d8', subtext: '#bfac98', accent: '#e8b57c', line: '#6f5e50', online: '#6cc05a' }, cursor: { colors: ['#fff0d2', '#b9824e', '#f3cf9a', '#7d4a22'] } },
+  'Slate': { words: 'grey blue sharp small compact', icon_set: 'sharp', icons: inks('#1a73d5 #54789c #58769d #50799b #5c759e', '#1a73d5 #9ebee0 #a1bde1 #9bbfdf #a5bce1'), layout: { tile_size: 228, tile_gap: 20, title_size: 22, bar_spacing: 98 },
+    light: { background: '#e3e7ec', plate: '#f3f5f8', dialog: '#ebeef2', card: '#fbfcfe', select: '#fbfcfe', text: '#151b24', subtext: '#566070', accent: '#34567f', line: '#9ea8b5', online: '#1b7d3c' },
+    dark: { background: '#14181e', plate: '#242a33', dialog: '#242a33', card: '#39424f', select: '#303844', text: '#e2e7ee', subtext: '#a3aebd', accent: '#9fc3ee', line: '#5b6675', online: '#44cc78' }, cursor: { colors: ['#e6f0ff', '#7f95b5', '#c4d4ea', '#4a6388'] }, corners: { tiles: 4, dialog: 4 } },
+  'Neon': { words: 'arcade cyber night pink cyan', icon_set: 'arcade', icons: inks('#b24393 #11848a #b24393 #8557c8 #038c3f', '#b24393 #1fd3db #f794d8 #c7a8fe #6fd488'), picture: { image: scene('#443493', '#7f2c91', [[0.15, 0.3, 0.45, '#c939b3'], [0.85, 0.3, 0.45, '#1cacb9'], [0.5, 0.95, 0.4, '#7d40c8']]), blur: 30, strength: 40 },
+    light: { background: '#ececf6', plate: '#fafaff', dialog: '#f2f2fb', card: '#ffffff', select: '#ffffff', text: '#12102a', subtext: '#5a5878', accent: '#a00075', line: '#a6a4c4', online: '#00803c' },
+    dark: { background: '#0a0a16', plate: '#17172b', dialog: '#17172b', card: '#28284a', select: '#212140', text: '#eef0ff', subtext: '#a4a6d0', accent: '#ff4fd0', line: '#54568a', online: '#2cf08c' }, cursor: { colors: ['#3cf6ff', '#b14cff', '#f8ff5a', '#ff2fb4'] }, corners: { tiles: 0, dialog: 2 } },
+  'High contrast': { words: 'accessible easy to read black white big text', icon_set: 'bold', digits: 'rounded', icons: inks('#0040b8 #000000', '#2f6fe0 #ffffff'), layout: { title_size: 32 },
+    light: { background: '#ffffff', plate: '#e8e8e8', dialog: '#ffffff', card: '#ffffff', select: '#ffffff', text: '#000000', subtext: '#303030', accent: '#0040b8', line: '#505050', online: '#006a1c' },
+    dark: { background: '#000000', plate: '#1c1c1c', dialog: '#0a0a0a', card: '#141414', select: '#1c1c1c', text: '#ffffff', subtext: '#dcdcdc', accent: '#ffe000', line: '#b4b4b4', online: '#40ff70' }, cursor: { colors: ['#e05a00', '#2f7dff', '#e05a00', '#2f7dff'] } },
+  'Showcase': { words: 'large big tiles standard colours', icon_set: 'glass', digits: 'rounded', corners: { tiles: 22 }, layout: { tile_size: 280, tile_gap: 20, title_size: 30, title_y: 4, bar_spacing: 98, bar_opacity: 60 } },
+  'Black': { words: 'oled dark thin', icon_set: 'thin', digits: 'rounded', icons: inks('#3a3a3a #3a3a3a', '#707070 #e0e0e0'),
+    dark: { background: '#000000', plate: '#161616', dialog: '#1b1b1b', card: '#262626', select: '#2b2b2b', line: '#4a4a4a' } },
+  'Nebula': { words: 'stars galaxy night purple blue', icon_set: 'glass', digits: 'rounded', light: { background: '#e7e8f8', plate: '#f6f6fd', dialog: '#efeff9', card: '#fbfbff', select: '#fbfbff', text: '#191928', subtext: '#59596c', accent: '#6f29a7', line: '#a8a8bf', online: '#1b7d3c' },
+    dark: { background: '#0e0d1e', plate: '#222139', dialog: '#222139', card: '#373657', select: '#2e2c4a', text: '#e4e5f4', subtext: '#b1b2ca', accent: '#d5b1ff', line: '#605f82', online: '#44cc78' }, cursor: { colors: ['#f5cefe', '#9172fe', '#58e5ed', '#c33dbd'] }, icons: inks('#8557c8 #067fa8 #a34f9e #6566c9 #068586', '#8557c8 #52c9fc #e99ce1 #adb3fc #2cd4d4'), picture: { image: scene('#483e90', '#874197', [[0.2, 0.3, 0.5, '#c252bb'], [0.8, 0.25, 0.45, '#0989c8'], [0.6, 0.9, 0.5, '#db5fa1']]), blur: 30, strength: 45 }, corners: { tiles: 24, dialog: 18 } },
+  'Aurora': { words: 'northern lights sky night green teal', icon_set: 'glass', digits: 'rounded', light: { background: '#dcedee', plate: '#f2f8f9', dialog: '#e8f2f3', card: '#f9fcfd', select: '#f9fcfd', text: '#0b1e1f', subtext: '#4b5f60', accent: '#005545', line: '#98b0b1', online: '#1b7d3c' },
+    dark: { background: '#021516', plate: '#0d2c2d', dialog: '#0d2c2d', card: '#1c4446', select: '#14393b', text: '#daeaeb', subtext: '#a0babb', accent: '#76dac0', line: '#436b6d', online: '#44cc78' }, cursor: { colors: ['#acfdd1', '#19c7c0', '#c4ee99', '#7071dd'] }, icons: inks('#008877 #088963 #0c8681 #008399 #7561c5', '#008877 #5dd4a6 #31d4cd #38cfed #b9affc'), picture: { image: scene('#2f4578', '#046f87', [[0.25, 0.35, 0.5, '#0ac281'], [0.6, 0.2, 0.45, '#01afa8'], [0.9, 0.5, 0.45, '#8254c4']]), blur: 30, strength: 45 }, corners: { tiles: 28, dialog: 20 }, layout: { bar_opacity: 55 } },
+  'Sunset': { words: 'holiday beach evening orange pink warm', icon_set: 'everyday', digits: 'rounded', light: { background: '#f8e5db', plate: '#fdf5f1', dialog: '#f9ede7', card: '#fffbf9', select: '#fffbf9', text: '#28160b', subtext: '#6c5549', accent: '#a21c10', line: '#bfa596', online: '#1b7d3c' },
+    dark: { background: '#201018', plate: '#3a232e', dialog: '#3a232e', card: '#563846', select: '#4a2e3b', text: '#f0e2e8', subtext: '#c4adb7', accent: '#ffab9d', line: '#795867', online: '#44cc78' }, cursor: { colors: ['#ffe5b0', '#fa6a57', '#febf8c', '#e14076'] }, icons: inks('#c43f3e #ba4e25 #b24981 #9a53aa #a16500', '#c43f3e #fd9f7e #f897c6 #df9fed #efab57'), picture: { image: scene('#8a57ae', '#ea942f', [[0.5, 0.75, 0.4, '#f7b83d'], [0.15, 0.3, 0.4, '#d35182'], [0.85, 0.4, 0.4, '#e3645e']]), blur: 30, strength: 45 }, corners: { tiles: 20, dialog: 16 } },
+  'Monster meadow': { words: 'creatures grass yellow green bright', icon_set: 'monsters', digits: 'rounded', light: { background: '#e5edd9', plate: '#f5f8f0', dialog: '#edf2e6', card: '#fbfcf8', select: '#fbfcf8', text: '#161e08', subtext: '#565f47', accent: '#297613', line: '#a5b093', online: '#1b7d3c' },
+    dark: { background: '#13180b', plate: '#282e1c', dialog: '#282e1c', card: '#3d462f', select: '#333b26', text: '#e4e8dd', subtext: '#b0b7a6', accent: '#97d888', line: '#5e684f', online: '#44cc78' }, cursor: { colors: ['#fbf488', '#69c853', '#fddc5b', '#e6443a'] }, icons: inks('#c44037 #3d892a #bc4a3f #007cb8 #926e0f', '#c44037 #8dcf7f #ff9c8f #70c4fd #e0b450'), corners: { tiles: 26, dialog: 18 }, layout: { tile_size: 264, tile_gap: 18 } },
+  'Cozy town': { words: 'village home warm soft calm', icon_set: 'cozy', digits: 'rounded', light: { background: '#f5e8d2', plate: '#fbf6ed', dialog: '#f7efe2', card: '#fefbf7', select: '#fefbf7', text: '#251800', subtext: '#68583e', accent: '#2a7449', line: '#bba889', online: '#1b7d3c' },
+    dark: { background: '#1d140d', plate: '#35281e', dialog: '#35281e', card: '#4f3f31', select: '#443428', text: '#ede5de', subtext: '#beb2a8', accent: '#98d5ac', line: '#715f51', online: '#44cc78' }, cursor: { colors: ['#fbefc2', '#75be8f', '#ffc89b', '#3a9371'] }, icons: inks('#c44323 #3e8651 #aa5c40 #077fa8 #9a6a17', '#c44323 #8fcc9b #efa68d #78c6eb #deb275'), corners: { tiles: 32, dialog: 24 } },
+  'Safari': { words: 'animals zoo savanna sand brown', icon_set: 'cute', digits: 'rounded', light: { background: '#f2e9d0', plate: '#faf7ed', dialog: '#f5f0e1', card: '#fdfcf7', select: '#fdfcf7', text: '#231900', subtext: '#655a3b', accent: '#964d09', line: '#b7aa86', online: '#1b7d3c' },
+    dark: { background: '#1c1409', plate: '#352919', dialog: '#352919', card: '#4f402b', select: '#433523', text: '#ece5dc', subtext: '#bdb2a4', accent: '#f8b383', line: '#70604b', online: '#44cc78' }, cursor: { colors: ['#feeba6', '#ca7d44', '#f9ba5f', '#8d5136'] }, icons: inks('#c2460d #a5612e #5f8137 #9a6a17 #ab5a46', '#c2460d #eaab80 #a7c787 #deb275 #f0a592'), corners: { tiles: 16, dialog: 14 } },
+  'Bakery': { words: 'food sweet cream pink kitchen', icon_set: 'cute', digits: 'rounded', light: { background: '#f8e4e3', plate: '#fdf5f4', dialog: '#f9edec', card: '#fffbfa', select: '#fffbfa', text: '#271515', subtext: '#6b5454', accent: '#aa2e4e', line: '#bfa3a2', online: '#1b7d3c' },
+    dark: { background: '#1e1311', plate: '#362724', dialog: '#362724', card: '#513d39', select: '#453330', text: '#ede4e2', subtext: '#bfb0ad', accent: '#fda9b5', line: '#735d5a', online: '#44cc78' }, cursor: { colors: ['#feefde', '#ff939c', '#fed899', '#e45d84'] }, icons: inks('#c33d53 #b24f63 #ad5c15 #2d8949 #b45244', '#c33d53 #f89caa #f2a774 #85cf95 #f99f90'), corners: { tiles: 30, dialog: 22 } },
+  'Storm': { words: 'weather rain clouds grey blue', icon_set: 'modern', digits: 'rounded', light: { background: '#e3eaf3', plate: '#f4f7fa', dialog: '#ecf1f6', card: '#fafcfe', select: '#fafcfe', text: '#141b23', subtext: '#535c66', accent: '#004982', line: '#a1acb8', online: '#1b7d3c' },
+    dark: { background: '#10171e', plate: '#232c37', dialog: '#232c37', card: '#374451', select: '#2d3946', text: '#e1e7ed', subtext: '#acb5c0', accent: '#96c9fe', line: '#576573', online: '#44cc78' }, cursor: { colors: ['#f9f3cd', '#6da3da', '#f9dd73', '#40639c'] }, icons: inks('#1a73d5 #337ab0 #926e10 #0e819d #5472b5', '#1a73d5 #87c1f3 #d6b673 #70c9e4 #9dbaf7'), picture: { image: scene('#404e63', '#718a9c', [[0.2, 0.2, 0.45, '#8ea1b0'], [0.75, 0.3, 0.5, '#526386'], [0.55, 0.85, 0.4, '#89b2c3']]), blur: 30, strength: 50 }, corners: { tiles: 12, dialog: 12 } },
+  'Castle': { words: 'fantasy knight magic royal gold blue', icon_set: 'formal', digits: 'rounded', light: { background: '#e5e9f6', plate: '#f5f7fc', dialog: '#edf0f8', card: '#fbfcfe', select: '#fbfcfe', text: '#161a26', subtext: '#555a69', accent: '#4158bd', line: '#a4aabc', online: '#1b7d3c' },
+    dark: { background: '#0e1323', plate: '#20283f', dialog: '#20283f', card: '#343e5e', select: '#2b3451', text: '#e1e6f5', subtext: '#abb4cb', accent: '#f1c961', line: '#576284', online: '#44cc78' }, cursor: { colors: ['#ffefb4', '#d79628', '#fddb7c', '#4158bd'] }, icons: inks('#c43e49 #576ec0 #9c6903 #8c5cad #0d8a5b', '#c43e49 #a0b7ff #e4b066 #d0a7f0 #76d1a2'), corners: { tiles: 8, dialog: 8 } },
+  'Haunted': { words: 'spooky halloween pumpkin ghost orange purple', icon_set: 'solid', digits: 'rounded', light: { background: '#ebe7f5', plate: '#f7f6fb', dialog: '#f1eef7', card: '#fcfbfe', select: '#fcfbfe', text: '#1d1826', subtext: '#5d5769', accent: '#7541b8', line: '#ada7bb', online: '#1b7d3c' },
+    dark: { background: '#0f0a18', plate: '#241d32', dialog: '#241d32', card: '#3c324d', select: '#312941', text: '#e8e4f1', subtext: '#b7b0c5', accent: '#fd9c55', line: '#675d7b', online: '#44cc78' }, cursor: { colors: ['#fecf8e', '#f37511', '#9b61ea', '#c83406'] }, icons: inks('#8557c8 #b4560e #835cbe #3d892a #b95115', '#8557c8 #fca16d #c6a8fd #8dcf7f #fe9f74'), corners: { tiles: 14, dialog: 12 } },
+  'Match day': { words: 'sports football stadium green white', icon_set: 'geometric', light: { background: '#e2ede4', plate: '#f4f8f4', dialog: '#ecf2ed', card: '#fafcfb', select: '#fafcfb', text: '#131e15', subtext: '#525f54', accent: '#0661bc', line: '#a1afa3', online: '#1b7d3c' },
+    dark: { background: '#0e1910', plate: '#203023', dialog: '#203023', card: '#344838', select: '#2a3d2e', text: '#e0e9e1', subtext: '#aab9ac', accent: '#9cc7ff', line: '#546a58', online: '#44cc78' }, cursor: { colors: ['#e8fbeb', '#4cc157', '#eaf4cf', '#026fd7'] }, icons: inks('#1a73d5 #2b8a36 #2d74ca #b95115 #bc484f', '#1a73d5 #84d087 #8dbefc #fe9f74 #ff9a9a'), corners: { tiles: 10, dialog: 8 }, layout: { tile_size: 272, tile_gap: 12, bar_spacing: 100 } },
+  'Vinyl': { words: 'music record retro red cream black', icon_set: 'retro', digits: 'rounded', light: { background: '#f3e7da', plate: '#fbf6f1', dialog: '#f6efe7', card: '#fefbf9', select: '#fefbf9', text: '#24180a', subtext: '#665848', accent: '#b3241f', line: '#b9a895', online: '#1b7d3c' },
+    dark: { background: '#120f0c', plate: '#27231f', dialog: '#27231f', card: '#3f3933', select: '#342f2a', text: '#e8e6e3', subtext: '#b8b3af', accent: '#fdaca1', line: '#68625c', online: '#44cc78' }, cursor: { colors: ['#fde8c6', '#e2352e', '#fbc77c', '#9b1e22'] }, icons: inks('#c44037 #b45248 #a0660d #068681 #af5a21', '#c44037 #f99f93 #e8ae68 #54d1ca #f4a579'), corners: { tiles: 6, dialog: 6 }, layout: { title_size: 28 } },
+  'Paper': { words: 'formal office white plain quiet blue', icon_set: 'formal', light: { background: '#e7eaec', plate: '#f6f7f8', dialog: '#eff0f2', card: '#fbfcfc', select: '#fbfcfc', text: '#191b1d', subtext: '#585b5e', accent: '#39659b', line: '#a8abae', online: '#1b7d3c' },
+    dark: { background: '#151618', plate: '#292c2e', dialog: '#292c2e', card: '#404346', select: '#36383b', text: '#e5e6e8', subtext: '#b2b4b7', accent: '#9fc7fb', line: '#616467', online: '#44cc78' }, cursor: { colors: ['#d9eafc', '#5f82b0', '#acc7e4', '#31486d'] }, icons: inks('#1a73d5 #617692 #617692 #617692 #617692', '#1a73d5 #a9bcd6 #a9bcd6 #a9bcd6 #a9bcd6'), corners: { tiles: 6, dialog: 6 }, layout: { tile_size: 232, tile_gap: 28, title_size: 22, bar_opacity: 0 } },
+  'Handheld': { words: 'retro pixel game green old school', icon_set: 'pixel', light: { background: '#e6efc9', plate: '#f5f9ea', dialog: '#eef3dd', card: '#fbfdf5', select: '#fbfdf5', text: '#191e00', subtext: '#576031', accent: '#3e7232', line: '#a6b27b', online: '#1b7d3c' },
+    dark: { background: '#171a07', plate: '#2c3115', dialog: '#2c3115', card: '#424925', select: '#383e1d', text: '#e5e8d9', subtext: '#b2b89f', accent: '#a4d39a', line: '#606843', online: '#44cc78' }, cursor: { colors: ['#ddf18a', '#5b904f', '#bcd566', '#295935'] }, icons: inks('#308b15 #57814e #6e7c3c #45845d #637f45', '#308b15 #a1c798 #b4c28b #93caa5 #aac591'), corners: { tiles: 0, dialog: 0 }, layout: { tile_gap: 8 } },
+  'Toy box': { words: 'everyday kids bright colourful primary', icon_set: 'everyday', digits: 'rounded', light: { background: '#edeadb', plate: '#f8f7f1', dialog: '#f2f0e7', card: '#fcfcf9', select: '#fcfcf9', text: '#1f1a0b', subtext: '#605b49', accent: '#0461bc', line: '#b0ab96', online: '#1b7d3c' },
+    dark: { background: '#111620', plate: '#242b3a', dialog: '#242b3a', card: '#394256', select: '#303849', text: '#e2e6ef', subtext: '#adb4c3', accent: '#9cc7ff', line: '#596378', online: '#44cc78' }, cursor: { colors: ['#fee481', '#f5493e', '#79ec80', '#127eee'] }, icons: inks('#c44037 #2d74ca #bc4a3f #2b8a36 #9c6907 #8f57b5', '#c44037 #8dbefc #ff9c8f #84d087 #eaae54 #d4a3f8'), corners: { tiles: 28, dialog: 20 } },
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+// '2on1-': the project's old name; what was stored under it is still read.
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('gen2ui-' + k) ?? localStorage.getItem('2on1-' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('gen2ui-' + k, JSON.stringify(v)); } catch {} } };
+
+function full(t = {}) {          // theme file -> every value filled in
+  return { name: t.name || '', author: t.author || '', light: { ...S.colours.light, ...t.light }, dark: { ...S.colours.dark, ...t.dark },
+    cursor: { colors: [...(t.cursor?.colors || S.cursor)], turn_frames: t.cursor?.turn_frames ?? num('cursor.turn_frames')[0] },
+    corners: { tiles: t.corners?.tiles ?? num('corners.tiles')[0], dialog: t.corners?.dialog ?? num('corners.dialog')[0] },
+    layout: { ...standard('layout'), ...t.layout }, picture: { image: null, ...standard('picture'), ...t.picture },
+    gradient: { type: S.gradients[0], ...standard('gradient'), ...S.gradient, ...t.gradient },
+    background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', digits: t.digits || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color) }])) };
+}
+// {light, dark}, null = standard; one colour alone (older theme files) stands for both
+function iconColour(c) { return typeof c === 'string' ? { light: c, dark: c } : { light: null, dark: null, ...c }; }
+function tidy(t) {               // colours in lower case, so equal themes compare equal
+  t = clone(t);
+  for (const m of ['light', 'dark']) for (const k in t[m]) t[m][k] = t[m][k].toLowerCase();
+  for (const m of ['light', 'dark']) if (t.gradient?.[m]) t.gradient[m] = t.gradient[m].toLowerCase();
+  if (t.cursor?.colors) t.cursor.colors = t.cursor.colors.map(c => c.toLowerCase());
+  for (const i of Object.values(t.icons || {})) if (i.color) { i.color = iconColour(i.color); for (const m in i.color) i.color[m] = i.color[m]?.toLowerCase() ?? null; }
+  return t;
+}
+function num(k) { return S.numbers[k]; }
+function standard(sect) { return Object.fromEntries(Object.entries(S.numbers).filter(([k]) => k.startsWith(sect + '.')).map(([k, v]) => [k.slice(sect.length + 1), v[0]])); }
+function slim(s) {               // only what differs from the standard look
+  const o = { format: S.format, name: s.name }; if (s.author) o.author = s.author;
+  for (const m of ['light', 'dark']) { const d = Object.entries(s[m]).filter(([k, v]) => v !== S.colours[m][k]); if (d.length) o[m] = Object.fromEntries(d); }
+  const c = {}; if (s.cursor.colors.some((v, i) => v !== S.cursor[i])) c.colors = s.cursor.colors;
+  if (s.cursor.turn_frames !== num('cursor.turn_frames')[0]) c.turn_frames = s.cursor.turn_frames;
+  if (Object.keys(c).length) o.cursor = c;
+  const r = Object.entries(s.corners).filter(([k, v]) => v !== num('corners.' + k)[0]); if (r.length) o.corners = Object.fromEntries(r);
+  const l = Object.entries(s.layout).filter(([k, v]) => v !== num('layout.' + k)[0]); if (l.length) o.layout = Object.fromEntries(l);
+  if (s.background === 'picture' && s.picture.image) o.picture = Object.fromEntries(Object.entries(s.picture).filter(([k, v]) => k === 'image' || v !== num('picture.' + k)[0]));
+  if (s.background === 'gradient') { const { type, angle, light, dark } = s.gradient; o.gradient = { type, light, dark, ...(S.gradient_turns.includes(type) && { angle }) }; }
+  for (const k of ['icon_set', 'digits']) if (s[k] !== 'standard') o[k] = s[k];
+  const own = (k, c) => { const d = Object.entries(c).filter(([m, v]) => v && v !== S.icons[m][k]); return d.length ? Object.fromEntries(d) : null; };
+  const n = Object.entries(s.icons).map(([k, i]) => [k, Object.fromEntries(Object.entries({ ...i, color: own(k, i.color) }).filter(([, v]) => v))]).filter(([, i]) => Object.keys(i).length); if (n.length) o.icons = Object.fromEntries(n);
+  return o;
+}
+async function api(path, body) {
+  let r; try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Token': BOOT.token, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }); }
+  catch { throw Error('The editor is not running any more. Close it and start it again.'); }
+  const d = await r.json(); if (!r.ok) throw Error(d.error); return d;
+}
+
+let state = full(store.get('theme') || {}), mode = store.get('mode') === 'light' ? 'light' : 'dark', view = 'home', tab = 'look', past = [], future = [], lastKey = '';
+let presets = BOOT.presets.list, active = store.get('active');      // active: id of the saved preset being edited
+function edit(key, fn) {         // one undo step per control in a row; '' is always its own step
+  if (!key || key !== lastKey) { past.push({ state: clone(state), active }); past = past.slice(-100); lastKey = key; }
+  future = [];
+  fn(); show();
+}
+function step(fn) { edit('', fn); lastKey = ''; }
+function travel(from, to) {
+  if (!from.length) return;
+  document.activeElement?.matches?.('input[type=text]') && document.activeElement.blur();      // the field shows the old value again
+  to.push({ state: clone(state), active }); ({ state, active } = from.pop()); lastKey = ''; show();
+}
+const undo = () => travel(past, future), redo = () => travel(future, past);
+
+const ICONS = { sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410', moon: 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
+  bookmark: 'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z', trash: 'M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5', upload: 'M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', undo: 'M9 14 4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11', redo: 'M15 14l5-5-5-5M20 9H9.500a5.500 5.500 0 0 0 0 11H13', x: 'M18 6 6 18M6 6l12 12', reset: 'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5' };
+const glyph = (n, size = 18) => `<svg class="glyph" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+for (const g of document.querySelectorAll('[data-glyph]')) g.insertAdjacentHTML('afterbegin', glyph(g.dataset.glyph));
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+function roundButton(icon, label, click) { const b = el('button', 'round'); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = glyph(icon, 15); b.onclick = click; return b; }
+
+const rows = [];                 // each: () => refresh from state
+function row(host, cls, label, hint, reset, isSet, part) {
+  const d = el('div', 'row ' + cls), l = el('span', '', label); if (hint) l.append(el('small', '', hint));
+  const u = roundButton('reset', label + ': back to standard', () => step(reset)); u.classList.add('reset');
+  d.dataset.part = part || host.id + '-' + (host.id === 'colours' ? Object.keys(LABELS)[host.children.length] : host.children.length);
+  d.append(l, u); host.append(d); rows.push(() => d.classList.toggle('set', isSet()));
+  return (...els) => u.before(...els);
+}
+function hexInput(label, key, get, set) {
+  const hex = el('input', 'hex'); hex.type = 'text'; hex.maxLength = 7; hex.spellcheck = false; hex.setAttribute('aria-label', label + ' code');
+  hex.oninput = () => { const m = /^#?([0-9a-f]{6})$/i.exec(hex.value.trim()); hex.setAttribute('aria-invalid', !m); if (m) edit(key(), () => set('#' + m[1].toLowerCase())); };
+  hex.onblur = () => { hex.removeAttribute('aria-invalid'); hex.value = get(); };
+  rows.push(() => { if (document.activeElement !== hex) hex.value = get(); }); return hex;
+}
+function colourRow(host, key, label, hint, get, set, std) {
+  const add = row(host, '', label, hint, () => set(std()), () => get() !== std());
+  const own = el('label', 'own'), pick = el('input'); pick.type = 'color'; pick.setAttribute('aria-label', label); own.append(pick);
+  const hex = hexInput(label, key, get, set); pick.oninput = () => edit(key(), () => set(pick.value));
+  add(hex, own); rows.push(() => { pick.value = own.style.background = get(); });
+}
+function numberRow(host, sect, k, label, hint, text, by) {
+  const [std, lo, hi] = num(sect + '.' + k);
+  const add = row(host, 'num', label, hint, () => { state[sect][k] = std; }, () => state[sect][k] !== std, sect + '-' + k);
+  const r = el('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = by; r.setAttribute('aria-label', label);
+  const o = el('output');
+  r.oninput = () => edit(sect + k, () => { state[sect][k] = +r.value; });
+  add(o, r); rows.push(() => { const v = state[sect][k]; r.value = v; r.style.setProperty('--at', (v - lo) / (hi - lo)); r.setAttribute('aria-valuetext', text(v)); o.textContent = text(v); });
+}
+for (const [k, [label, hint]] of Object.entries(LABELS)) colourRow($('colours'), () => mode + k, label, hint, () => state[mode][k], v => { state[mode][k] = v; }, () => S.colours[mode][k]);
+['Right', 'Bottom', 'Left', 'Top'].forEach((l, i) => colourRow($('cursor'), () => 'cur' + i, l, '', () => state.cursor.colors[i], v => { state.cursor.colors[i] = v; }, () => S.cursor[i]));
+numberRow($('cursor'), 'cursor', 'turn_frames', 'One turn takes', '', v => (v / 60).toFixed(1) + ' s', 10);
+numberRow($('corners'), 'corners', 'tiles', 'HOME game tiles', '', v => Math.round(v) + ' px', 1);
+numberRow($('corners'), 'corners', 'dialog', 'Dialogs', '', v => Math.round(v) + ' px', 1);
+
+// ---- HOME layout: px of a 1280 x 720 screen; the numbers are those of patches/home_layout.py ----
+const px = v => v + ' px', signed = (more, less) => v => v ? `${Math.abs(v)} px ${v > 0 ? more : less}` : 'Standard', upDown = signed('up', 'down');
+numberRow($('games'), 'layout', 'tile_size', 'Tile size', '', px, 4);
+numberRow($('games'), 'layout', 'tile_gap', 'Space between tiles', '', px, 2);
+numberRow($('games'), 'layout', 'row_y', 'Up or down', '', upDown, 1);
+numberRow($('titles'), 'layout', 'title_size', 'Text size', '', px, 1);
+numberRow($('titles'), 'layout', 'title_y', 'Distance from the tile', '', v => v ? `+${v} px` : 'Standard', 1);
+numberRow($('buttons'), 'layout', 'bar_x', 'Left or right', '', signed('right', 'left'), 1);
+numberRow($('buttons'), 'layout', 'bar_y', 'Up or down', '', upDown, 1);
+numberRow($('buttons'), 'layout', 'bar_spacing', 'Button spacing', '', px, .5);
+numberRow($('buttons'), 'layout', 'bar_opacity', 'Bar opacity', '', v => v + ' %', 5);
+numberRow($('top'), 'layout', 'top_y', 'Up or down', '', upDown, 1);
+numberRow($('top'), 'layout', 'top_inset', 'Side margins', '', signed('in', 'out'), 1);
+{
+  const d = el('div', 'row pick'), b = el('button', 'pill'), l = el('span', '', 'Picture'), x = roundButton('trash', 'Remove the picture', () => { step(() => { state.picture.image = null; }); b.focus(); });
+  l.append(el('small', '', 'HOME only')); b.type = 'button'; b.onclick = () => $('picture-file').click(); d.dataset.part = 'picture-image'; d.append(l, b, x); $('picture').append(d);
+  const r = el('div', 'row switch'), t = el('span', '', 'Blur the picture'), sw = el('button'); r.dataset.part = 'picture-sharp'; sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-label', 'Blur the picture');
+  sw.onclick = () => step(() => { state.picture.blur = state.picture.blur ? 0 : num('picture.blur')[0]; }); r.append(t, sw); $('picture').append(r);
+  numberRow($('picture'), 'picture', 'blur', 'Blur', '', px, 2); const amount = $('picture').lastChild;
+  const small = el('p', 'hint', 'This theme holds only a small copy of the picture. Choose the picture again to see it sharp.'); let seen = null, isSmall = false;
+  numberRow($('picture'), 'picture', 'strength', 'Strength', 'Lower blends into the background', v => v + ' %', 5);
+  $('picture').append(small);
+  rows.push(() => {
+    const { image, blur } = state.picture; sw.setAttribute('aria-checked', !!blur);
+    if (image !== seen) { seen = image; isSmall = false; if (image) { const im = new Image(); im.onload = () => { if (seen === image) { isSmall = im.naturalWidth < 640; show(); } }; im.src = image; } }
+    $('picture').hidden = state.background !== 'picture'; const on = !!image; b.textContent = on ? 'Change' : 'Choose…'; x.hidden = !on; for (const n of [...$('picture').children].slice(1)) n.hidden = !on; amount.hidden = !on || !blur; small.hidden = !on || !!blur || !isSmall;
+  });
+}
+// ---- gradients: from the background colour to a second one ----
+// The same shapes as gen2ui/gradient.py, which the console gets. x, y: 16 x 9 from the middle, y down.
+function gradientShade(kind, angle) {
+  const a = angle * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), out = new Float32Array(160 * 90), { PI, abs, cos, exp, hypot } = Math, smooth = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+  const k = Math.min(8 / Math.max(abs(dx), 1e-9), 4.5 / Math.max(abs(dy), 1e-9)), reach = 8 * abs(dx) + 4.5 * abs(dy), glow = (x, y) => smooth(1 - hypot(x / 8, y / 4.5) / Math.SQRT2);
+  const at = { straight: (x, y, s) => (s + 1) / 2, band: (x, y, s) => (1 + cos(PI * s)) / 2, waves: (x, y, s) => (1 - cos(PI * (1.25 * (s + 1) + .28 * Math.sin((y * dx - x * dy) * .5)))) / 2,
+    corner: (x, y) => smooth(1 - hypot(x - dx * k, y - dy * k) / 13), sweep: (x, y) => (1 + cos(Math.atan2(x, -y) - a)) / 2,
+    mist: (x, y) => 1 - S.mist.reduce((v, [mx, my, size, w]) => v * (1 - w * exp(-((x + mx * dy + my * dx) ** 2 + (y - mx * dx + my * dy) ** 2) / (2 * size * size))), 1),
+    diamond: (x, y) => smooth(1 - (abs(x) / 8 + abs(y) / 4.5) / 1.3), glow, edges: (x, y) => 1 - glow(x, y) }[kind];
+  for (let j = 0, i = 0; j < 90; j++) for (let n = 0; n < 160; n++) { const x = (n + .5) / 10 - 8, y = (j + .5) / 10 - 4.5; out[i++] = at(x, y, (x * dx + y * dy) / reach); }
+  return out;
+}
+const drawnGradients = new Map();
+function gradientImage({ type, angle }, from, to) {
+  const key = [type, S.gradient_turns.includes(type) ? angle : 0, from, to].join(); let url = drawnGradients.get(key); if (url) return url;
+  const c = el('canvas'), rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)), a = rgb(from), b = rgb(to); c.width = 160; c.height = 90;
+  const g = c.getContext('2d'), im = g.createImageData(160, 90); gradientShade(type, angle).forEach((v, i) => { for (let n = 0; n < 3; n++) im.data[4 * i + n] = a[n] + (b[n] - a[n]) * v; im.data[4 * i + 3] = 255; });
+  g.putImageData(im, 0, 0); url = c.toDataURL(); if (drawnGradients.size > 300) drawnGradients.clear(); drawnGradients.set(key, url); return url;
+}
+const GRADIENTS = { straight: 'Straight', band: 'Band', waves: 'Waves', corner: 'Corner', sweep: 'Sweep', mist: 'Mist', glow: 'Glow', edges: 'Edges', diamond: 'Diamond' };
+for (const v of S.gradients) { const b = el('button'); b.type = 'button'; b.dataset.v = v; b.append(el('i', 'swatch'), GRADIENTS[v]); $('gradients').append(b); }
+$('gradients').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== state.gradient.type) step(() => { state.gradient.type = v; }); };
+colourRow($('gradient'), () => mode + 'background', 'First colour', 'Also “Background”', () => state[mode].background, v => { state[mode].background = v; }, () => S.colours[mode].background);
+colourRow($('gradient'), () => mode + 'gradient', 'Second colour', 'One each for light and dark', () => state.gradient[mode], v => { state.gradient[mode] = v; }, () => S.gradient[mode]);
+numberRow($('gradient'), 'gradient', 'angle', 'Direction', '', v => v + '°', 5);
+{
+  const angle = $('gradient').lastChild;
+  rows.push(() => {
+    $('gradient').hidden = state.background !== 'gradient'; if (state.background !== 'gradient') return; const g = state.gradient; angle.hidden = !S.gradient_turns.includes(g.type);
+    for (const b of $('gradients').children) { b.setAttribute('aria-pressed', b.dataset.v === g.type); b.firstChild.style.backgroundImage = `url("${gradientImage({ ...g, type: b.dataset.v }, state[mode].background, g[mode])}")`; }
+  });
+}
+// ---- one background: a colour, a gradient or the picture ----
+$('backgrounds').onclick = e => { const v = e.target.dataset.v; if (v && v !== state.background) step(() => { state.background = v; }); };
+colourRow($('solid'), () => mode + 'background', 'Colour', 'The same as “Background” under Look', () => state[mode].background, v => { state[mode].background = v; }, () => S.colours[mode].background);
+rows.push(() => {
+  for (const b of $('backgrounds').children) b.setAttribute('aria-pressed', b.dataset.v === state.background);
+  $('solid').hidden = state.background !== 'solid';
+});
+$('picture-file').onchange = async () => {
+  const f = $('picture-file').files[0]; $('picture-file').value = ''; if (!f) return;
+  try {                          // as large as the console shows it without blur (patches/home_layout.py)
+    const im = await createImageBitmap(f), c = el('canvas'), k = Math.max(960 / im.width, 540 / im.height), w = im.width * k, h = im.height * k; c.width = 960; c.height = 540;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 960, 540); g.imageSmoothingQuality = 'high'; g.drawImage(im, (960 - w) / 2, (540 - h) / 2, w, h);
+    let q = .9, url; do { url = c.toDataURL('image/jpeg', q); q -= .1; } while (url.length > 400000 && q > .2);      // theme.MAX_PICTURE
+    step(() => { state.picture.image = url; state.background = 'picture'; });
+  } catch { toast(`Could not open ${f.name} as a picture.`); }
+};
+
+// ---- button bar icons: an own shape, a colour (patches/custom_icon.py) ----
+const BUTTONS = { online: 'Online', news: 'News', shop: 'eShop', album: 'Album', share: 'GameShare', controllers: 'Controllers', cards: 'Virtual cards', settings: 'Settings', power: 'Power' };
+const KEYS = Object.keys(S.icons.dark); let choosing = null;
+for (const k of KEYS) {
+  const label = BUTTONS[k], own = () => state.icons[k], std = () => S.icons[mode][k];
+  const d = el('div', 'row icon'), face = el('span', 'face-icon'), l = el('span', '', label), hex = hexInput(label, () => 'icon' + mode + k, () => own().color[mode] || std(), v => { own().color[mode] = v; }); l.append(hex); d.dataset.part = 'icons-' + k;
+  const reset = roundButton('reset', label + ': back to standard', () => step(() => { state.icons[k] = { image: null, color: { ...own().color, [mode]: null } }; })); reset.classList.add('reset');
+  const file = roundButton('upload', `${label}: choose an icon`, () => { choosing = k; $('icon-file').click(); });
+  const ink = el('label', 'own'), pick = el('input'); pick.type = 'color'; pick.setAttribute('aria-label', label + ' colour'); ink.append(pick);
+  pick.oninput = () => edit('icon' + mode + k, () => { own().color[mode] = pick.value; }); pick.onchange = () => { lastKey = ''; };
+  d.append(face, l, reset, file, ink); $('icons').append(d);
+  rows.push(() => {
+    const i = own(), color = i.color[mode] || std();
+    d.classList.toggle('set', !!(i.image || color !== std())); face.style.background = state[mode].plate; face.innerHTML = art(k);
+    pick.value = ink.style.background = color; ink.title = `${label}: colour in the ${mode} theme`;
+  });
+}
+$('icon-file').onchange = async () => {
+  const f = $('icon-file').files[0], k = choosing; $('icon-file').value = ''; if (!f || !k) return; const url = URL.createObjectURL(f);
+  try {
+    const im = new Image(); im.src = url; await im.decode().catch(() => { throw Error(`Could not open ${f.name} as a picture.`); });
+    const w = im.naturalWidth || 256, h = im.naturalHeight || 256, k0 = 512 / Math.max(w, h), c = el('canvas'); c.width = Math.max(1, Math.round(w * k0)); c.height = Math.max(1, Math.round(h * k0));
+    const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); const a = g.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1, clear = false, solid = false;      // cut to the drawn part
+    for (let y = 0, i = 3; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) { if (a[i] < 128) clear = true; else solid = true; if (a[i] > 16) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    if (!solid) throw Error(`${f.name} is empty.`);
+    if (!clear) throw Error(`${f.name} has no transparent background. Only the shape is used, so it would be a plain block.`);
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, z = 184 / Math.max(cw, ch), out = el('canvas'), o = out.getContext('2d'); out.width = out.height = 192;      // a clear margin: the build needs one
+    o.imageSmoothingQuality = 'high'; o.drawImage(c, x0, y0, cw, ch, (192 - cw * z) / 2, (192 - ch * z) / 2, cw * z, ch * z);
+    step(() => { state.icons[k].image = out.toDataURL('image/png'); });
+  } catch (e) { toast(e.message); } finally { URL.revokeObjectURL(url); }
+};
+function place(l) {              // where the HOME parts are on the screen, y down
+  const pitch = l.tile_size + l.tile_gap, rowY = 322 - l.row_y, titleLow = rowY - l.tile_size / 2 - 13 - l.title_y, titleH = Math.max(42, l.title_size * 1.5);
+  const fullW = 844 + 8 * (l.bar_spacing - 92.5), room = Math.max(0, 620 - fullW / 2), barW = fullW, barX = Math.max(-room, Math.min(room, l.bar_x));
+  return { pitch, first: 100 + pitch / 2, rowY, titleLow, titleH, barW, room, barX, barY: 561 - l.bar_y, topY: 65 - l.top_y };
+}
+function arrange() {
+  const l = state.layout, p = place(l), at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; };
+  document.querySelectorAll('#screen .tile').forEach((e, i) => at(e, { left: p.first + i * p.pitch - l.tile_size / 2, top: p.rowY - l.tile_size / 2, width: l.tile_size, height: l.tile_size }));
+  at($('title'), { left: p.first, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: l.title_size }); $('title').style.translate = '-50%';
+  at($('nav'), { left: 640 + p.barX - p.barW / 2, top: p.barY - 50, width: p.barW }); $('nav').style.setProperty('--bar', l.bar_opacity);
+  [...$('nav').children].forEach((e, i) => at(e, { left: p.barW / 2 + (i - 4) * l.bar_spacing - 32 }));
+  at($('faces'), { left: 60 + l.top_inset, top: p.topY - 30, width: 132, height: 60 }); at($('hud'), { right: 56 + l.top_inset, top: p.topY - 13 });
+  const pic = $('picture-view').firstChild.style, b = state.background === 'gradient' ? { image: true, blur: 0, strength: 100 } : state.picture; $('picture-view').hidden = state.background === 'solid' || !b.image; pic.inset = -2 * b.blur + 'px'; pic.filter = b.blur ? `blur(${b.blur}px)` : 'none'; pic.opacity = b.strength / 100;
+}
+function clashes() {
+  const l = state.layout, p = place(l), out = []; if (!Object.entries(l).some(([k, v]) => v !== num('layout.' + k)[0])) return out;
+  if (p.titleLow - p.titleH < p.topY + 38) out.push('The game title touches the top bar.');
+  const low = p.rowY + l.tile_size / 2, bar = p.barY - 50;
+  if (low + 8 > bar) out.push('The button bar covers the games.'); else if (low + 48 > bar) out.push('The button bar touches the user line under the games.');
+  if (p.barY + 84 > 647) out.push('The button names touch the footer.');
+  if (Math.abs(l.bar_x) > p.room) out.push('The button bar stops at the edge of the screen.');
+  return out;
+}
+
+function lum(h) { const c = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+function contrast(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
+function warnings() {
+  const out = clashes();
+  for (const m of ['light', 'dark']) {
+    const t = state[m], bad = [['text', 'background', 4.5], ['text', 'dialog', 4.5], ['text', 'plate', 3], ['text', 'select', 4.5], ['subtext', 'background', 3], ['accent', 'dialog', 3], ['accent', 'select', 3], ['accent', 'background', 3]]
+      .filter(([fg, bg, min]) => (t[fg] !== S.colours[m][fg] || t[bg] !== S.colours[m][bg]) && contrast(t[fg], t[bg]) < min).map(([fg, bg]) => `“${LABELS[fg][0]}” on “${LABELS[bg][0]}”`);
+    if (state.background === 'gradient' && contrast(t.text, state.gradient[m]) < 3) bad.push('“Text and icons” on the gradient');
+    if (bad.length) out.push(`${m === 'light' ? 'Light' : 'Dark'} theme, hard to see: ${bad.slice(0, 2).join(', ')}${bad.length > 2 ? ` and ${bad.length - 2} more` : ''}.`);
+  }
+  $('warn').replaceChildren(...out.map(t => el('p', 'error', t))); $('note').hidden = out.length > 0;
+}
+function paint(s, t, m) {        // a theme's values as the variables the drawings use
+  for (const k in LABELS) s.setProperty('--t-' + k, t[m][k]);
+  t.cursor.colors.forEach((c, i) => s.setProperty('--c' + i, c));
+  s.setProperty('--t-picture', t.background === 'picture' && t.picture.image ? `url("${t.picture.image}")` : t.background === 'gradient' ? `url("${gradientImage(t.gradient, t[m].background, t.gradient[m])}")` : 'none');
+}
+const same = (a, b) => JSON.stringify(slim(a)) === JSON.stringify(slim(b));
+const saved = () => presets.find(p => p.id === active);
+function show() {
+  const s = $('screen').style; paint(s, state, mode);
+  s.setProperty('--time', state.cursor.turn_frames / 60 + 's'); s.setProperty('--tiles', state.corners.tiles + 'px'); s.setProperty('--dialog-r', state.corners.dialog + 'px');
+  $('shade').style.background = mode === 'light' ? 'rgb(124 124 127 / .714)' : 'rgb(0 0 14 / .714)';
+  for (const [id, v] of [['modes', mode], ['views', view], ['tabs', tab]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === v);
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== view;
+  for (const d of document.querySelectorAll('[data-tab]')) d.hidden = d.dataset.tab !== tab; $('screen').classList.toggle('arrange', tab === 'layout');
+  if (document.activeElement !== $('name')) $('name').value = state.name;
+  showIcons(); arrange(); rows.forEach(f => f()); $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('colours-title').textContent = mode === 'light' ? 'Colours, light theme' : 'Colours, dark theme'; $('icons-title').textContent = `Button bar icons, ${mode} theme`; warnings(); showPresets();
+  store.set('theme', slim(state)); store.set('mode', mode); store.set('active', active);
+}
+
+// ---- presets: ready-made ones, and the person's own, which the server keeps as theme files ----
+const READY = Object.entries(PRESETS).map(([label, { words = '', ...t }]) => ({ label, words, theme: { ...t, name: label === 'Standard' ? '' : label } }));
+const SHORT = ['Standard', 'Gen2', 'Aurora', 'Monster meadow', 'Handheld'];      // in the side panel; the dialog has all of them
+const labelOf = p => p.label || p.theme.name.trim() || p.id;
+function use(p) {
+  const before = saved(), loose = before ? !same(state, full(tidy(before.theme))) : !READY.some(r => same(state, full(r.theme)));
+  step(() => { state = full(tidy(p.theme)); active = p.id || null; });
+  if (loose) toast('Your unsaved changes were replaced.', 'Undo', undo);
+}
+function miniature(t) {          // HOME in small: the arrangement, icons and picture of theme t
+  const thumb = el('span', 'thumb'), l = t.layout, p = place(l), k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';');
+  paint(thumb.style, t, mode); thumb.style.setProperty('--tiles', t.corners.tiles * k + 'px'); thumb.style.setProperty('--bar', l.bar_opacity);
+  const games = Array.from({ length: Math.ceil(1280 / p.pitch) }, (_, i) => `<i class="game" style="${box({ left: p.first + i * p.pitch - l.tile_size / 2, top: p.rowY - l.tile_size / 2, width: l.tile_size, height: l.tile_size })}">${i ? '' : '<i class="ring"></i>'}</i>`);
+  const nav = KEYS.map((b, i) => art(b, t).replace('class="art"', `class="art" style="left:${(p.barW / 2 + (i - 4) * l.bar_spacing) * k * 4}px"`));      // 4: .art is zoomed to a quarter
+  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.first, top: p.titleLow - 54 })}"></i>${games.join('')}<i class="bar" style="${box({ left: 640 + p.barX - p.barW / 2, top: p.barY - 64, width: p.barW })}">${nav.join('')}</i>`;
+  return thumb;
+}
+function presetCard(p) {
+  const t = full(tidy(p.theme)), li = el('li', 'preset'), face = el('button', 'face'); face.type = 'button';
+  face.append(miniature(t), el('b', '', labelOf(p))); face.onclick = () => use(p);
+  face.setAttribute('aria-pressed', same(t, state) && (p.id || null) === active); li.append(face);
+  if (p.id) { const a = el('span', 'acts'); a.append(roundButton('download', 'Download ' + labelOf(p), () => download(t)), roundButton('trash', 'Remove ' + labelOf(p), () => remove(p))); li.append(a); }
+  return li;
+}
+function about({ theme: t }) {   // what a ready-made theme sets besides colours
+  const set = Object.values(SETS).find(g => g[t.icon_set])?.[t.icon_set];
+  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.layout && 'Own layout', t.digits && 'Rounded digits'].filter(Boolean).join(' · ') || 'The standard look';
+}
+function showGallery() {
+  const words = $('ready-search').value.toLowerCase().split(/\s+/).filter(Boolean), found = READY.filter(p => { const text = `${p.label} ${p.words} ${about(p)}`.toLowerCase(); return words.every(w => text.includes(w)); });
+  $('gallery').replaceChildren(...found.map(p => { const li = presetCard(p), f = li.firstChild; f.lastChild.append(el('small', '', about(p))); f.onclick = () => { $('ready-dialog').close(); use(p); }; return li; }));
+  $('ready-count').textContent = !found.length ? 'No theme matches. Try a colour, such as “green”, or “picture”.' : found.length === 1 ? '1 theme' : `${found.length} themes`;
+}
+$('ready-open').textContent = `Browse all ${READY.length}`;
+$('ready-open').onclick = () => { $('ready-search').value = ''; showGallery(); $('ready-dialog').showModal(); $('gallery').scrollTop = 0; };
+$('ready-search').oninput = () => { showGallery(); $('gallery').scrollTop = 0; };
+$('ready-close').onclick = () => $('ready-dialog').close();
+$('ready-dialog').onclick = e => { if (e.target === $('ready-dialog')) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close(); } };
+let drawn = '';
+function showPresets() {
+  const p = saved(), kept = p && same(state, full(tidy(p.theme)));
+  $('status').textContent = kept ? 'Saved in your presets' : p ? `Unsaved changes to “${labelOf(p)}”` : 'Not saved as a preset';
+  $('keep').textContent = kept ? 'Saved' : 'Save preset'; $('keep').disabled = kept || busy; $('keep-new').hidden = !p || kept; $('keep-new').disabled = busy;
+  const key = JSON.stringify([presets, mode, active, slim(state), !!icons, !!ns2Icons]); if (key === drawn) return; drawn = key; const top = $('presets').scrollTop;
+  const at = document.activeElement?.closest?.('#presets .face') && [...document.querySelectorAll('#presets .face')].indexOf(document.activeElement);
+  $('mine').replaceChildren(...presets.map(presetCard)); $('ready').replaceChildren(...READY.filter(p => SHORT.includes(p.label) || (!active && same(state, full(tidy(p.theme))))).map(presetCard));      // the one in use always shows
+  $('presets').scrollTop = top;
+  if (Number.isInteger(at)) document.querySelectorAll('#presets .face')[at]?.focus({ preventScroll: true });
+  $('none').hidden = presets.length > 0;
+}
+let busy = false;
+async function presetCall(path, body) {      // one at a time: a second click must not save twice
+  if (busy) return; busy = true; showPresets();
+  try { const d = await api(path, body); presets = d.list; return d; }
+  catch (e) { toast(e.message); }
+  finally { busy = false; showPresets(); }
+}
+function freeName(n) {
+  const taken = new Set([...presets, ...READY].map(p => labelOf(p).toLowerCase())); n = n.trim() || 'My theme'; if (!taken.has(n.toLowerCase())) return n;
+  const stem = n.replace(/ \d+$/, '').slice(0, 55); let i = 2; while (taken.has(`${stem} ${i}`.toLowerCase())) i++; return `${stem} ${i}`;
+}
+async function keep(asNew) {
+  const p = asNew ? null : saved(), name = p ? state.name.trim() || labelOf(p) : freeName(state.name), theme = slim({ ...state, name });
+  const d = await presetCall('/api/presets', { id: p?.id, theme }); if (!d) return;
+  state.name = name; active = d.id; lastKey = ''; $('name').value = name; show(); toast(p ? `Saved the changes to “${name}”.` : `Saved “${name}” in your presets.`);
+}
+async function remove(p) {
+  if (!await presetCall('/api/presets/remove', { id: p.id })) return;
+  const was = active === p.id; if (was) active = null; show();
+  toast(`Removed “${labelOf(p)}”.`, 'Undo', async () => { const d = await presetCall('/api/presets', { theme: { ...p.theme, name: labelOf(p) } }); if (d && was && !active) active = d.id; show(); });
+}
+$('keep').onclick = () => keep(false); $('keep-new').onclick = () => keep(true);
+
+let toastEnd;
+function toast(text, act, fn) {
+  const t = el('div', 'toast'), close = () => t.remove(); t.append(el('span', '', text));
+  if (act) { const b = el('button', 'act', act); b.type = 'button'; b.onclick = () => { close(); fn(); }; t.append(b); }
+  const x = roundButton('x', 'Close', close); x.className = 'gone'; t.append(x);
+  $('toasts').replaceChildren(t); clearTimeout(toastEnd); toastEnd = setTimeout(close, act ? 9000 : 5000);
+}
+
+const NAV = ['<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/>', '<path d="M5 5h14v14H5zM8 9h8M8 13h5"/>', '<path d="M5 9h14l-1 11H6zM9 9V7a3 3 0 0 1 6 0v2"/>', '<path d="M4 6h16v12H4zM4 15l5-4 4 4 3-2 4 3"/>',
+  '<path d="M4 14v-4M9 18V6M14 15V9M19 17V7"/>', '<path d="M4 9h16v7H4zM8 11v3M6.5 12.500h3M16 12.500h.01"/>', '<path d="M7 4h10v16H7zM10 8h4"/>', '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.500" stroke-dasharray="3 2.900"/>', '<path d="M12 4v8M7.500 7a7 7 0 1 0 9 0"/>'];
+// Drawn stand-ins until the console's own icons are read from the dump folder (gen2ui.icons).
+const KEY = { a: 'M23 42.500 32 21 41 42.500M26 36H38', b: 'M25 21.500V42.500H33a5.700 5.700 0 0 0 0-11.400H25M25 31.100H32a4.800 4.800 0 0 0 0-9.600H25', plus: 'M32 19V45M19 32H45' };
+const keyMask = d => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><mask id="m"><circle cx="32" cy="32" r="32" fill="#fff"/><path d="${d}" transform="translate(-11.200 -11.200) scale(1.350)" fill="none" stroke="#000" stroke-width="4.800"/></mask><rect width="64" height="64" mask="url(#m)"/></svg>`)}")`;
+let icons = null, iconsFrom = null, navMode;
+function art(k, t = state) {     // one button of the bar as it is drawn on the console
+  const { image } = t.icons[k], color = t.icons[k].color[mode], n = KEYS.indexOf(k), shape = (url, ink, kind) => `<u class="${kind || ''}" style="--ink:${ink};--shape:url('${encodeURI(url)}')"></u>`;
+  const ink = color || S.icons[mode][k], set = own(t), base = k === 'online' && (icons || ns2Icons || image || color || set) ? `<s style="--ink:${ink}"></s>` : '', on = base ? '#fff' : ink;
+  const pic = image ? shape(image, on, 'mine') : set ? shape(set[k], on, 'set') : ns2Icons ? shape(ns2Icons.shapes[n], on, 'ns2') : icons ? base ? shape(icons.logo, on) : color ? shape(icons.nav[mode][n], on) : `<img alt="" draggable="false" src="${icons.nav[mode][n]}">`
+    : `<svg viewBox="0 0 24 24" style="--ink:${base ? on : color || t[mode].text}">${NAV[n]}</svg>`;
+  return `<b class="art">${base}${pic}</b>`;
+}
+const HUD = '12:30\u2003' + '85%';
+// centre from the right edge and size of each part, from the console's HudTime and HudBatteryNum; without its battery and signal icons
+const HUD_AT = [['1', 142], ['2', 126], [':', 111], ['3', 96], ['0', 80], ['8', 38, .95], ['5', 24, .95], ['%', 8]];
+let hudDigits;
+const SETS = { 'From a console': { standard: 'Console', ns2: 'New Gen' }, 'Icon sets': { modern: 'Modern', geometric: 'Geometric', formal: 'Formal', glass: 'Glass', everyday: 'Everyday', cute: 'Cute', monsters: 'Monsters', cozy: 'Cozy town', retro: 'Retro', arcade: 'Arcade' }, 'Classic icons, by style': { rounded: 'Rounded', thin: 'Thin', bold: 'Bold', solid: 'Solid', duotone: 'Two-tone', sharp: 'Sharp', pixel: 'Pixel' } }, own = (t = state) => S.icon_sets[t.icon_set];
+const NOTES = { 'From a console': ' · “Console” uses the default Switch icons' };
+for (const g in SETS) { $('sets').append(el('small', '', g + (NOTES[g] || ''))); for (const v in SETS[g]) { const b = el('button'), face = el('span', 'art'); b.type = 'button'; b.dataset.v = v; b.append(face, SETS[g][v]); $('sets').append(b); } }
+function showStyles() {          // the controllers icon of every set
+  const n = KEYS.indexOf('controllers'), mask = (url, kind) => `<u class="${kind}" style="--shape:url('${encodeURI(url)}')"></u>`, drawing = `<svg viewBox="0 0 24 24">${NAV[n]}</svg>`;
+  for (const b of $('sets').querySelectorAll('button')) { const v = b.dataset.v; b.firstChild.innerHTML = v in S.icon_sets ? mask(S.icon_sets[v].controllers, 'set') : v === 'ns2' ? ns2Icons ? mask(ns2Icons.shapes[n], 'ns2') : drawing : icons ? mask(icons.nav[mode][n], 'nav') : drawing; }
+}
+function showSets() {            // the chosen icon set and digits
+  const set = own() ? state.icon_set : ns2On() ? 'ns2' : 'standard', round = state.digits === 'rounded';
+  for (const b of $('sets').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === set);
+  $('set-note').textContent = own() ? 'Our own drawings, part of the theme.' + (ns2On() ? ' Your Switch 2 dump still adds its sounds and digits.' : '') : set === 'ns2' ? ns2Note : '“Console” uses the default Switch icons: the ones already on your console. Your own icons and colours below still apply.';
+  $('digits').setAttribute('aria-checked', round); if (hudDigits === round) return; hudDigits = round;
+  $('hud').classList.toggle('rounded', round);
+  $('hud').replaceChildren(...(round ? HUD_AT.map(([c, x, k = 1]) => { const digit = c in S.digits, d = el('s', digit ? 'digit' : 'sign', digit ? '' : c); d.style.right = x + 'px'; d.style.scale = k; if (digit) d.style.setProperty('--shape', `url("${S.digits[c]}")`); return d; }) : [HUD]));
+}
+function showIcons() {
+  showSets();
+  const now = JSON.stringify([!!icons, !!ns2Icons, mode, state[mode].text, state.icon_set, state.icons]); if (navMode === now) return; navMode = now; showStyles();
+  $('nav').innerHTML = KEYS.map(k => `<i data-icon="${k}">${art(k)}</i>`).join('');
+  for (const k in KEY) for (const e of document.querySelectorAll(`[data-key=${k}]`)) e.style.setProperty('--key', icons?.keys[k] ? `url("${icons.keys[k]}")` : keyMask(KEY[k]));
+}
+// The successor's icons come from the person's own dump at build time, so that choice belongs to this computer, not to the theme.
+let ns2Icons = null, ns2From, ns2Asked = false, ns2Note = '';
+const ns2Path = () => $('ns2').value.trim(), ns2On = () => !!ns2Path() && store.get('paths')?.ns2On !== false;
+async function loadNs2() {
+  const on = ns2On(), from = on ? ns2Path() : null; if (from === ns2From) return; ns2From = from; ns2Icons = null;
+  ns2Note = 'Reading the dump…'; show();
+  if (on) try { const got = await api('/api/icons/ns2', { ns2: from }); if (ns2From !== from) return; ns2Icons = got; ns2Note = 'From your Switch 2 dump, with its clock digits and sounds.'; }
+    catch (e) { if (ns2From !== from) return; ns2Note = e.message; }
+  show();
+}
+function setNs2(on) { store.set('paths', { ...store.get('paths'), ns2: $('ns2').value, ns2On: on }); loadNs2(); }
+$('sets').onclick = e => {
+  const v = e.target.closest('button')?.dataset.v; if (!v) return;
+  if (v === 'ns2' && !ns2Path()) { ns2Asked = true; openDump('ns2'); return; }      // needs the person's own dump
+  const set = v in S.icon_sets ? v : 'standard'; if (set !== state.icon_set) step(() => { state.icon_set = set; });
+  if (!(v in S.icon_sets) && ns2Path()) setNs2(v === 'ns2');
+};
+$('digits').onclick = () => step(() => { state.digits = state.digits === 'rounded' ? 'standard' : 'rounded'; });
+$('ns2').onchange = () => { if (ns2Asked && ns2Path() && state.icon_set !== 'standard') step(() => { state.icon_set = 'standard'; }); setNs2(ns2Asked || store.get('paths')?.ns2On !== false); };
+async function loadIcons() {
+  const ns1 = $('ns1').value.trim(); if (ns1 === iconsFrom) return; iconsFrom = ns1;
+  let got = null, why = ''; if (ns1) try { got = await api('/api/icons', { ns1 }); } catch (e) { why = e.message; }
+  if (iconsFrom !== ns1) return;                               // the folder changed meanwhile
+  icons = got; show();
+  const n = $('icon-note'); n.textContent = got ? '' : ` Icons are stand-ins. ${why} `;
+  if (!got) { const b = el('button', '', 'Choose your console dump folder'); b.type = 'button'; b.onclick = () => openDump('ns1'); n.append(b); }
+}
+
+$('modes').onclick = e => { if (e.target.dataset.v) { mode = e.target.dataset.v; lastKey = ''; show(); } };
+$('views').onclick = e => { if (e.target.dataset.v) { view = e.target.dataset.v; show(); } };
+$('tabs').onclick = e => { if (e.target.dataset.v) { tab = e.target.dataset.v; if (tab !== 'look') view = 'home'; $('tabs').closest('.panel').scrollTop = 0; show(); } };
+$('name').oninput = () => edit('name', () => { state.name = $('name').value; });
+$('undo').onclick = undo; $('redo').onclick = redo;
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); if (!$('keep').disabled) keep(false); }
+  else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+  else if (k === 'z') { e.preventDefault(); undo(); }
+});
+// a click on the drawing goes to the setting behind that part
+function partOf(e) {
+  if (tab === 'layout' && view === 'home') return e.closest('[data-drag]') ? 'layout-' + e.closest('[data-drag]').dataset.drag.split(' ').pop() : 'backgrounds';
+  if (tab === 'icons' && e.closest('#hud')) return 'digits';
+  if (tab === 'icons' && e.closest('[data-icon]')) return 'icons-' + e.closest('[data-icon]').dataset.icon;
+  if (e.closest('.tile .ring')) return 'cursor-0';
+  if (e.closest('.tile')) return 'corners-tiles';
+  for (; e && e.id !== 'screen'; e = e.parentElement) {
+    const css = e.getAttribute('style') || '', m = /(?:color|background):var\(--t-(\w+)\)/.exec(css); if (m) return 'colours-' + m[1];
+    for (const [c, k] of [['acc', 'accent'], ['sub', 'subtext'], ['tog', e.classList.contains('on') ? 'accent' : 'subtext'], ['hl', 'line'], ['vl', 'line'], ['nav', 'plate'], ['t', 'text']]) if (e.classList.contains(c)) return 'colours-' + k;
+    if (e.tagName === 'svg') return 'colours-text';
+  }
+  return 'colours-background';
+}
+// in the layout tab the parts can also be dragged
+let dragged = false;
+$('screen').onpointerdown = e => {
+  dragged = false; const part = tab === 'layout' && e.button === 0 && e.target.closest('[data-drag]'); if (!part) return;
+  const keys = part.dataset.drag.split(' '), from = { ...state.layout, bar_x: place(state.layout).barX }, scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
+  $('screen').onpointermove = m => {
+    const dx = (m.clientX - x) * scale, dy = (y - m.clientY) * scale; if (!dragged) { if (Math.hypot(dx, dy) < 4) return; dragged = true; $('screen').setPointerCapture(e.pointerId); }
+    edit('drag', () => { for (const k of keys) { const [, lo, hi] = num('layout.' + k); state.layout[k] = Math.max(lo, Math.min(hi, Math.round(from[k] + (k === 'bar_x' ? dx : dy)))); } });
+  };
+  $('screen').onpointerup = $('screen').onpointercancel = () => { $('screen').onpointermove = $('screen').onpointerup = $('screen').onpointercancel = null; lastKey = ''; };
+};
+$('screen').onclick = e => {
+  if (dragged) { dragged = false; return; }
+  const part = partOf(e.target); if (tab === 'icons' && part !== 'digits' && !part.startsWith('icons-')) return;
+  const d = document.querySelector(`[data-part="${part}"]`); d.scrollIntoView({ block: 'nearest' });
+  d.classList.remove('found'); void d.offsetWidth; d.classList.add('found'); const i = d.querySelector('input:not([type=color]), button:not(.reset)'); i.focus({ preventScroll: true }); i.select?.();
+};
+function download(t) {
+  const a = el('a'), url = URL.createObjectURL(new Blob([JSON.stringify(slim(t), null, 2) + '\n'], { type: 'application/json' }));
+  a.href = url; a.download = (t.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'my-theme') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$('save').onclick = () => download(state);
+$('open').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  try { let t; try { t = JSON.parse(await f.text()); } catch { throw Error('it is not a JSON file.'); }
+    await api('/api/check', { theme: t });
+    use({ theme: t }); }
+  catch (e) { toast(`Could not open ${f.name}: ${e.message}`); }
+};
+
+function say(t, bad) { $('msg').textContent = t; $('msg').classList.toggle('bad', !!bad); }
+const paths = store.get('paths') || {}; $('ns1').value = paths.ns1 || BOOT.ns1 || ''; $('ns2').value = paths.ns2 || ''; $('out').value = paths.out || BOOT.out;
+$('ns1').onchange = () => { store.set('paths', { ...store.get('paths'), ns1: $('ns1').value }); loadIcons(); }; loadIcons(); loadNs2();
+$('build-open').onclick = openSend; $('build-close').onclick = () => $('build-dialog').close();
+function openDump(field) { $('advanced').open = true; showSend(); $('build-dialog').showModal(); $(field).focus(); }
+// ---- what to send: the theme being edited, the person's presets, the ready-made ones ----
+let building = false, devices = [], looked = false, chosen = new Set(['now']);
+function sendable() {            // the console has the standard look itself
+  const now = { key: 'now', label: state.name.trim() || 'Untitled theme', kind: 'Open now', theme: slim({ ...state, name: state.name.trim() || 'Untitled theme' }) };
+  const others = [...presets.map(p => ({ key: 'my ' + p.id, label: labelOf(p), kind: 'Yours', p })), ...READY.filter(p => p.label !== 'Standard').map(p => ({ key: 'ready ' + p.label, label: p.label, kind: 'Ready-made', p }))]
+    .map(({ p, ...o }) => ({ ...o, theme: slim({ ...full(tidy(p.theme)), name: labelOf(p) }) }));
+  return [...(same(state, full({})) ? [] : [now]), ...others.filter(o => JSON.stringify(o.theme) !== JSON.stringify(now.theme))];
+}
+const picks = () => sendable().filter(o => chosen.has(o.key));
+function showSend() {
+  $('send-list').replaceChildren(...sendable().map(o => {
+    const li = el('li'), l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = chosen.has(o.key);
+    c.onchange = () => { chosen[c.checked ? 'add' : 'delete'](o.key); buttons(); }; l.append(c, el('span', '', o.label), el('small', '', o.kind)); li.append(l); return li;
+  }));
+  buttons();
+}
+function openSend() { chosen.add('now'); showSend(); $('build-dialog').showModal(); if (!looked && !building) find(); }
+$('send-all').onclick = () => { const all = sendable(), every = all.every(o => chosen.has(o.key)); chosen = new Set(every ? [] : all.map(o => o.key)); showSend(); };
+function buttons() {
+  const d = devices.find(d => d.id === $('device').value), n = picks().length, all = sendable();
+  $('go').disabled = $('find').disabled = building; $('device').disabled = building || !devices.length;
+  $('install').disabled = building || !d?.ready; $('send').disabled = building || !d?.themes || !n; $('zip').disabled = building || !n;
+  $('send-title').textContent = n === 1 ? '1 theme chosen' : `${n} themes chosen`; $('send-all').textContent = n && n === all.length ? 'Choose none' : 'Choose all';
+}
+const DOING = { build: 'Building…', install: 'Installing…', send: 'Sending…' }, NAMES = { build: 'build', install: 'installation', send: 'transfer' };
+async function follow(path, body, done) {          // starts a job and shows it until it ends
+  let step = path === '/api/send' ? 'send' : 'build'; building = true; buttons();
+  try {
+    await api(path, body);
+    for (;;) {
+      const s = await api('/api/build'); step = s.step;
+      $('log').hidden = !s.log; $('log').textContent = s.log; $('log').scrollTop = 1e9;
+      if (!s.running) { say(s.ok ? done(s) : `The ${NAMES[step]} failed. The reason is in the output below.`, !s.ok); break; }
+      $('build-open').textContent = DOING[step]; say(step === 'build' ? DOING[step] : DOING[step] + (step === 'send' ? ' You can close this window.' : ' Keep the console connected.'));
+      await new Promise(r => setTimeout(r, 700));
+    }
+  } catch (err) { say(err.message, true); }
+  building = false; buttons(); $('build-open').textContent = 'Send to Switch';
+  if (!$('build-dialog').open) toast(`The ${NAMES[step]} ${$('msg').classList.contains('bad') ? 'did not finish' : 'is done'}.`, 'Show', () => { showSend(); $('build-dialog').showModal(); });
+}
+function run(device) {           // builds into the output folder, or straight onto a console
+  const p = { ns1: $('ns1').value, ns2: $('ns2').value, out: $('out').value }; store.set('paths', { ...store.get('paths'), ...p }); if (!ns2On()) p.ns2 = '';
+  follow('/api/build', { theme: slim(state), ...p, ...(device && { device }) }, s => device ? s.log.includes('nothing to copy') ? 'The console already has this theme.' : 'Installed. Reboot the console now to see it.'
+    : 'Done. Copy the “atmosphere” folder from the output folder to the root of the SD card, then reboot the console.');
+}
+$('build').onsubmit = e => { e.preventDefault(); if (!building && $('advanced').open) run(); };
+$('install').onclick = () => run($('device').value);
+$('send').onclick = () => follow('/api/send', { themes: picks().map(o => o.theme), device: $('device').value }, s => (s.log.includes('nothing to copy') ? 'The console already has these themes.' : 'Sent.') + ' Choose one under “Themes” in Gen2 Installer to install it.');
+$('zip').onclick = async () => {
+  building = true; buttons(); say('Preparing the file…'); $('log').hidden = true;
+  try {
+    const r = await fetch('/api/send/zip', { method: 'POST', headers: { 'X-Token': BOOT.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ themes: picks().map(o => o.theme) }) });
+    if (!r.ok) throw Error((await r.json()).error);
+    const a = el('a'), url = URL.createObjectURL(await r.blob()); a.href = url; a.download = 'gen2-themes.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    say('Unpack gen2-themes.zip on the root of the SD card. The themes are then in Gen2 Installer.');
+  } catch (err) { say(err.message, true); }
+  building = false; buttons();
+};
+function deviceNote() {
+  const d = devices.find(d => d.id === $('device').value);
+  $('device-note').textContent = !d ? looked ? 'Open “Receive themes” in Gen2 Installer, then press Find. Still not there? Type the address its screen shows.' : ''
+    : d.themes ? 'You can close this window while the themes are sent.' : 'This console shares no SD card. Open “Receive themes” in Gen2 Installer, then press Find.';
+  $('by-address').hidden = !looked || !!d?.themes;
+  $('install-note').textContent = d?.ready ? 'Installing copies the files that changed. The files they replace are saved on this computer first.'
+    : '“Build and install” needs an MTP server on the console that shares the whole SD card, such as DBI.';
+  buttons();
+}
+$('device').onchange = deviceNote;
+function showDevices(before) {
+  $('device').replaceChildren(...(devices.length ? devices.map(d => new Option(d.name, d.id)) : [new Option('No console found', '')]));
+  const pick = devices.find(d => d.id === before) || devices.find(d => d.themes); if (pick) $('device').value = pick.id; deviceNote();
+}
+async function find() {
+  const before = $('device').value; $('find').disabled = true; $('find').textContent = 'Looking…'; let why = ''; looked = true;
+  try { ({ list: devices, why } = await api('/api/devices', {})); } catch (e) { devices = []; why = e.message; }
+  $('find').textContent = 'Find'; showDevices(before); if (why && !devices.length) $('device-note').textContent += ' ' + why;
+}
+$('address').value = store.get('address') || '';
+$('connect').onclick = async () => {
+  const address = $('address').value.trim(); if (!address) return $('address').focus(); $('connect').disabled = true; $('connect').textContent = 'Connecting…';
+  try { const [d] = (await api('/api/devices', { address })).list; devices = [d, ...devices.filter(o => o.id !== d.id)]; store.set('address', address); showDevices(d.id); }
+  catch (e) { $('device-note').textContent = e.message; }
+  $('connect').disabled = false; $('connect').textContent = 'Connect';
+};
+$('address').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('connect').click(); } };
+$('find').onclick = find;
+deviceNote();
+function look(v) { document.documentElement.dataset.theme = v; const b = $('look'); b.innerHTML = glyph(v === 'dark' ? 'sun' : 'moon'); b.title = v === 'dark' ? 'Light editor' : 'Dark editor'; b.setAttribute('aria-label', b.title); }
+$('look').onclick = () => { const v = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; look(v); store.set('look', v); };
+look(document.documentElement.dataset.theme);
+$('folder').textContent = BOOT.presets.folder;
+if (BOOT.presets.bad.length) toast(`Could not read these presets: ${BOOT.presets.bad.join(', ')}`);
+const fit = () => { $('screen').style.transform = `scale(${$('fit').clientWidth / 1280})`; };
+new ResizeObserver(fit).observe($('fit')); fit(); show();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+// A Gen2 UI theme compiled by the editor (gen2ui/device.py describes the file), put into the finished
+// system files of the standard look. Gives the same bytes as a themed build on a PC (tests/theme_check.py).
+#pragma once
+#include "buf.h"
+#include "sarc.h"
+
+#define THEME_MAX_SIZE (4u << 20)
+#define THEME_BUTTONS 9
+enum { TL_TILE_SIZE, TL_TILE_GAP, TL_ROW_Y, TL_TITLE_SIZE, TL_TITLE_Y, TL_BAR_X, TL_BAR_Y, TL_BAR_SPACING,
+       TL_BAR_OPACITY, TL_TOP_Y, TL_TOP_INSET, TL_COUNT };
+enum { TC_BACKGROUND, TC_PLATE, TC_DIALOG, TC_CARD, TC_SELECT, TC_TEXT, TC_SUBTEXT, TC_ACCENT, TC_LINE, TC_ONLINE, TC_COUNT };
+
+typedef struct {
+    char name[128], author[128];                 // UTF-8, no control characters
+    // what the console shows of it
+    uint8_t colours[2][TC_COUNT][3];             // [light, dark]
+    uint8_t cursor[4][3];                        // right, bottom, left, top
+    uint8_t icon_colours[2][THEME_BUTTONS][3];
+    double shown_tiles;                          // tile corner radius, also when it is the standard one
+    const uint8_t *preview;                      // 160 x 90 RGB picture, or NULL
+    int preview_strength;                        // %
+    bool has_gradient;                           // the picture is grey: background colour .. gradient[light, dark]
+    uint8_t gradient[2][3];
+    // what is built; the pointers point into the file's data
+    const uint8_t *palette; uint32_t npalette;   // 5 bytes each: block, id, r, g, b
+    bool has_tiles, has_dialog, has_layout;
+    double tiles, dialog, layout[TL_COUNT];
+    const uint8_t *still, *rainbow, *flvc;       // NULL: the standard cursor
+    uint32_t flvc_n;
+    int frames;
+    bool cursor_colours;
+    const uint8_t *picture; uint32_t pic_w, pic_h; bool pic_bc1;
+    const uint8_t *icon[THEME_BUTTONS]; bool icon_colour[THEME_BUTTONS];
+    const uint8_t *digits; uint32_t dig_w, dig_h;
+} Theme;
+
+// Checks everything it reads: a theme file can come from anyone. d must stay valid while t is used.
+bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why);
+
+// The files of an archive while it is edited (pack.c): files[i] is NULL for an unchanged one, else bufs[i].p.
+typedef struct { const Sarc *s; const uint8_t **files; size_t *sizes; Buf *bufs; } Members;
+
+// path: "<tid>/romfs/..." of the archive
+bool theme_archive(const Theme *t, const char *path, Members *m, const char **why);
+bool theme_color_table(const Theme *t, uint8_t *d, size_t n, const char **why);    // system palette
+bool theme_mii(const Theme *t, uint8_t *d, size_t n, const char **why);            // Mii Maker's unpacked layouts
