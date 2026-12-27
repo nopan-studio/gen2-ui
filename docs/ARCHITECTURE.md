@@ -40,7 +40,7 @@ dumps only.
      NSO icon alphas are rendered from them per build.
 6. **`python -m gen2ui`** — `check`, `inputs`, `build`, `install` and `editor` commands.
 7. **`gen2ui.theme`** — custom themes: a checked JSON file of colours, cursor, corner and HOME layout
-   values, an optional background picture (`patches.home_layout`) and own navigation icons (`patches.custom_icon`),
+   values (with free placement: a place for every part and button), the game titles' style, an optional background picture (`patches.home_layout`) and own navigation icons (`patches.custom_icon`),
    or one of our icon sets and the rounded digits, which `gen2ui.icon_sets` and `gen2ui.rounded` draw for the build and the editor alike.
    `build` makes it current and the steps ask for its values while they run (`recipe.colours.theme_colours`
    for the palette, `patches.cursor` for the ring); a value left out keeps the standard look.

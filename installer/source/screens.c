@@ -313,11 +313,11 @@ static Color rgb3(const uint8_t *c) { return RGB(c[0], c[1], c[2]); }
 // HOME in the theme's colours and layout, half size: a sketch, so nothing of the system is needed for it.
 static void draw_shot(const Theme *t, bool light, int x, int y) {
     const uint8_t (*c)[3] = t->colours[light ? 0 : 1];
-    double size = 256, gap = 14, row_y = 0, bar_x = 0, bar_y = 0, spacing = 92.5, opacity = 100, title = 24, top_y = 0, inset = 0;
+    double size = 256, gap = 14, row_y = 0, bar_x = 0, bar_y = 0, spacing = 92.5, opacity = 100, title = 24, title_y = 0, top_y = 0, inset = 0;
     if (t->has_layout) {
         const double *l = t->layout;
         size = l[TL_TILE_SIZE]; gap = l[TL_TILE_GAP]; row_y = l[TL_ROW_Y]; bar_x = l[TL_BAR_X]; bar_y = l[TL_BAR_Y];
-        spacing = l[TL_BAR_SPACING]; opacity = l[TL_BAR_OPACITY]; title = l[TL_TITLE_SIZE]; top_y = l[TL_TOP_Y]; inset = l[TL_TOP_INSET];
+        spacing = l[TL_BAR_SPACING]; opacity = l[TL_BAR_OPACITY]; title = l[TL_TITLE_SIZE]; title_y = l[TL_TITLE_Y]; top_y = l[TL_TOP_Y]; inset = l[TL_TOP_INSET];
     }
 #define H(v) ((int)((v) / 2 + 0.5))
     ui_clip(x, y, SHOT_W, SHOT_H);
@@ -328,26 +328,30 @@ static void draw_shot(const Theme *t, bool light, int x, int y) {
         for (int i = 0; i < 160 * 90 * 3; i++) mixed[i] = (from[i % 3] * (255 - t->preview[i]) + to[i % 3] * t->preview[i] + 127) / 255;
         ui_picture(x, y, SHOT_W, SHOT_H, mixed, 160, 90, 1);
     } else if (t->preview) ui_picture(x, y, SHOT_W, SHOT_H, t->preview, 160, 90, t->preview_strength / 100.0f);
-    int cy = y + H(62 - top_y);
-    ui_circle(x + H(90 + inset), cy, 15, rgb3(c[TC_CARD]));
-    ui_circle(x + H(90 + inset), cy, 11, rgb3(c[TC_ACCENT]));
+    int fx = x + H(90 + inset + t->places[TP_FACES_X]), fy = y + H(62 - top_y - t->places[TP_FACES_Y]);
+    ui_circle(fx, fy, 15, rgb3(c[TC_CARD]));
+    ui_circle(fx, fy, 11, rgb3(c[TC_ACCENT]));
+    int cy = y + H(62 - top_y - t->places[TP_HUD_Y]);
+    inset -= t->places[TP_HUD_X];
     ui_text_right(x + SHOT_W - H(130 + inset), cy + 5, 14, rgb3(c[TC_TEXT]), "12:00");
     ui_rect(x + SHOT_W - H(116 + inset), cy - 5, 18, 10, 3, rgb3(c[TC_TEXT]));
     int tiles_y = y + H(328 - row_y - size / 2);
     for (int i = 0; i < 6; i++) {
-        int tx = x + H(100 + i * (size + gap)), r = H(t->shown_tiles * size / 256);
+        int tx = x + H(100 + t->places[TP_ROW_X] + i * (size + gap)), r = H(t->shown_tiles * size / 256);
         ui_rect(tx, tiles_y, H(size), H(size), r, rgb3(c[TC_CARD]));
         ui_rect(tx + H(size) / 3, tiles_y + H(size) / 3, H(size) / 3, H(size) / 3, H(size) / 6 < r ? H(size) / 6 : r, rgb3(c[i ? TC_LINE : TC_ACCENT]));
         if (!i) ui_ring(tx - 5, tiles_y - 5, H(size) + 10, H(size) + 10, r + 5, 3, 0, t->cursor);
     }
-    ui_text_center(x + H(100 + size / 2), tiles_y - 11, H(title), rgb3(c[TC_ACCENT]), "Aa");
+    if (t->title_style != TS_HIDDEN)
+        ui_text_center(x + H(100 + t->places[TP_ROW_X] + size / 2 + t->places[TP_TITLE_X]), tiles_y - 11 - (t->free ? H(title_y) : 0),
+                       H(title), rgb3(t->title_colour ? t->title_rgb[light ? 0 : 1] : c[TC_ACCENT]), "Aa");
     double bw = 844 + 8 * (spacing - 92.5), mid = 640 + bar_x;
     int by = y + H(570 - bar_y);
     Color plate = rgb3(c[TC_PLATE]);
     ui_rect(x + H(mid - bw / 2), by - 23, H(bw), 46, 23, (plate & 0xffffff) | (uint32_t)(opacity * 2.55) << 24);
     for (int i = 0; i < THEME_BUTTONS; i++) {
-        int bx = x + H(mid + (i - 4) * spacing);
-        ui_rect(bx - 9, by - 9, 18, 18, 6, rgb3(t->icon_colours[light ? 0 : 1][i]));
+        int bx = x + H(mid + (i - 4) * spacing + t->moved[i][0]), up = H(t->moved[i][1]);
+        ui_rect(bx - 9, by - 9 - up, 18, 18, 6, rgb3(t->icon_colours[light ? 0 : 1][i]));
     }
     ui_hline(x + 15, y + H(646), SHOT_W - 30, 1, rgb3(c[TC_LINE]), 40);
     ui_text_right(x + SHOT_W - 30, y + H(690), 11, rgb3(c[TC_TEXT]), "OK");

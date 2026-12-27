@@ -5,10 +5,12 @@
      "cursor": {"colors": ["#ccf7ff", "#8877ff", "#ffcccc", "#0066ff"], "turn_frames": 400},
      "corners": {"tiles": 12, "dialog": 10.7},
      "layout": {"tile_size": 280, "title_size": 30, "bar_y": 10, ...},
+     "title": {"style": "bold", "color": {"light": "#c05000", "dark": "#ff8800"}},
      "picture": {"image": "data:image/jpeg;base64,...", "blur": 30, "strength": 60},
      (or "gradient": {"type": "straight", "angle": 160, "light": "#b4d2f0", "dark": "#25507d"},)
      "icon_set": "rounded", "digits": "rounded",
-     "icons": {"shop": {"image": "data:image/png;base64,...", "color": {"light": "#c05000", "dark": "#ff8800"}}}}
+     "icons": {"shop": {"image": "data:image/png;base64,...", "color": {"light": "#c05000", "dark": "#ff8800"}},
+               "news": {"set": "cute", "press": "swing", "size": 46}}}
 
 Every value is optional; what a theme leaves out (or sets to the default) keeps the standard look,
 and a build without a theme gives the same bytes as before themes existed. A theme holds settings
@@ -16,6 +18,15 @@ and, if the person chose them, their own small pictures; never console files, so
 
 icon_set (a name from gen2ui.icon_sets.NAMES, such as "rounded" or "modern") and digits ("rounded") take our own
 drawings for the HOME buttons and for the clock and battery digits; "standard" keeps the ones of the build. An own icon goes before the set.
+
+A button can also take its icon from another set ("set"; "standard" is the build's own), move in another way when it is
+pressed ("press", a name of patches.custom_icon.MOVES or "none") and be larger or smaller ("size"). The last two are for
+our icons and own pictures: the build's own icons keep their animation and size.
+
+"free": true in layout is experimental: it widens the limits of the layout (FREE_LIMITS) and allows its other places
+(FREE_PLACES, and "buttons": {"shop": [x, y]} for single buttons of the bar). Nothing keeps the parts on the screen then.
+
+title is the style (TITLE_STYLES) and the colour of the game titles, by default the accent.
 
 Two settings of older versions, a moving background ("motion") and hidden buttons (an icon's "hidden"), are
 gone: a theme file that still has them opens, and they do nothing.
@@ -80,6 +91,16 @@ NUMBERS = {                                # (section, key): (default, lowest, h
     ('picture', 'strength'): (60.0, 10.0, 100.0),
 }
 LAYOUT = tuple(k for s, k in NUMBERS if s == 'layout')
+FREE_LIMITS = {                            # instead of the limits above with layout.free: (lowest, highest)
+    'tile_size': (120.0, 400.0), 'tile_gap': (0.0, 200.0), 'row_y': (-400.0, 400.0), 'title_size': (10.0, 72.0),
+    'title_y': (-600.0, 400.0), 'bar_x': (-1000.0, 1000.0), 'bar_y': (-200.0, 650.0), 'bar_spacing': (50.0, 200.0),
+    'top_y': (-680.0, 60.0), 'top_inset': (-60.0, 500.0)}
+FREE_PLACES = {                            # only with layout.free, standard 0: x to the right, y up
+    'row_x': (-1000.0, 1000.0), 'title_x': (-600.0, 600.0), 'faces_x': (-1200.0, 1200.0), 'faces_y': (-700.0, 700.0),
+    'hud_x': (-1200.0, 1200.0), 'hud_y': (-700.0, 700.0)}
+FREE_BUTTON = (-1200.0, 1200.0)            # x and y of one button
+TITLE_STYLES = ('regular', 'bold', 'slanted', 'wide', 'narrow', 'spaced', 'hidden')
+ICON_SIZE = (40.0, 24.0, 60.0)             # default, lowest, highest
 MAX_PICTURE = 500_000                      # characters of the picture's data URL
 _PICTURE = re.compile(r'data:image/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})\Z')
 # the HOME buttons, left to right, and their standard icon colours on screen, light / dark
@@ -122,9 +143,13 @@ def _section(data, name, known):
 
 def _number(d, section, key):
     default, low, high = NUMBERS[section, key]
-    v = d.get(key, default)
+    return _within(d.get(key, default), default, low, high, '%s.%s' % (section, key))
+
+
+def _within(v, default, low, high, where):
+    """The checked number, None for the default."""
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not low <= v <= high:
-        raise ThemeError('%s.%s: expected a number from %g to %g, got %r' % (section, key, low, high, v))
+        raise ThemeError('%s: expected a number from %g to %g, got %r' % (where, low, high, v))
     return None if abs(v - default) < 0.05 else v
 
 
@@ -173,6 +198,8 @@ class Icon(NamedTuple):
     image: object = None                   # its transparency, a PIL 'L' image
     colours: tuple = None                  # ((r, g, b), (r, g, b)): light, dark
     set: str = None                        # our own drawing from this set (gen2ui.icon_sets.NAMES)
+    press: str = None                      # how a picture or drawing moves (patches.custom_icon.MOVES), None: the button's way
+    size: float = None                     # its size in px of a 1280 x 720 screen, None: the standard one
 
 
 def _chosen(data, key, known):
@@ -184,23 +211,33 @@ def _chosen(data, key, known):
 
 
 def _icon_colours(d, k):
-    """(light, dark) of a button's own colour, the standard one where only the other is set, or None."""
-    v, where = d.get('color', {}), 'icons.%s.color' % k
+    return _two_colours(d, 'icons.%s.color' % k, tuple(_rgb(c, k) for c in ICONS[k]))
+
+
+def _two_colours(d, where, standard):
+    """(light, dark) of an own colour, the standard one where only the other is set, or None."""
+    v = d.get('color', {})
     if isinstance(v, str):
         v = dict.fromkeys(MODES, v)
     v = _section({where: v}, where, MODES)
-    standard = tuple(_rgb(c, k) for c in ICONS[k])
     got = tuple(_rgb(v[m], '%s.%s' % (where, m)) if m in v else c for m, c in zip(MODES, standard))
     return None if got == standard else got
 
 
 def _icons(data, icon_set):
     """{button: Icon} of the changed buttons."""
+    from .patches.custom_icon import MOVES, PRESS, STILL
     out, all_ = {}, _section(data, 'icons', ICONS)
     for k in ICONS:
-        d = _section({'icons.' + k: all_.get(k, {})}, 'icons.' + k, ('image', 'color', 'hidden'))
+        d = _section({'icons.' + k: all_.get(k, {})}, 'icons.' + k, ('image', 'color', 'hidden', 'set', 'press', 'size'))
+        chosen, press = 'icons.%s.set' % k, 'icons.%s.press' % k
+        set_ = _chosen({chosen: d['set']}, chosen, ICON_SETS) if 'set' in d else icon_set
+        press = _chosen({press: d.get('press', PRESS[k])}, press, (PRESS[k], *(m for m in (*MOVES, STILL) if m != PRESS[k])))
+        size = _within(d.get('size', ICON_SIZE[0]), *ICON_SIZE, 'icons.%s.size' % k)
         icon = Icon(_icon(d['image'], 'icons.%s.image' % k) if 'image' in d else None,
-                    _icon_colours(d, k), None if 'image' in d else icon_set)
+                    _icon_colours(d, k), None if 'image' in d else set_)
+        if icon.image or icon.set:
+            icon = icon._replace(press=press, size=size)
         if icon != Icon():
             out[k] = icon
     return out
@@ -215,7 +252,7 @@ class Theme:
             raise ThemeError('a theme file holds one JSON object')
         for k in data:
             if k not in ('format', 'name', 'author', 'light', 'dark', 'cursor', 'corners', 'layout', 'picture', 'gradient', 'motion', 'icons',
-                         'icon_set', 'digits'):
+                         'icon_set', 'digits', 'title'):
                 raise ThemeError('unknown section %r' % k)
         if data.get('format', FORMAT) != FORMAT:
             raise ThemeError('theme format %r is not supported (this version reads %d)' % (data['format'], FORMAT))
@@ -240,11 +277,10 @@ class Theme:
         cor = _section(data, 'corners', ('tiles', 'dialog'))
         self.tile_radius = _number(cor, 'corners', 'tiles')
         self.dialog_radius = _number(cor, 'corners', 'dialog')
-        lay = _section(data, 'layout', LAYOUT)
-        lay = {k: _number(lay, 'layout', k) for k in LAYOUT}
-        # every value filled in, or None when the arrangement is the standard one
-        self.layout = None if set(lay.values()) == {None} else {
-            k: NUMBERS['layout', k][0] if v is None else v for k, v in lay.items()}
+        self.layout = self._layout(_section(data, 'layout', (*LAYOUT, 'free', 'buttons', *FREE_PLACES)))
+        title = _section(data, 'title', ('style', 'color'))
+        self.title_style = _chosen({'title.style': title.get('style', TITLE_STYLES[0])}, 'title.style', TITLE_STYLES)
+        self.title_colours = _two_colours(title, 'title.color', tuple(self.shown(b, 'accent') for b in (0, 1)))
         pic = _section(data, 'picture', ('image', 'blur', 'strength'))
         sharp = type(pic.get('blur')) in (int, float) and pic['blur'] == 0
         num = {k: _number({} if sharp and k == 'blur' else pic, 'picture', k) for k in ('blur', 'strength')}
@@ -266,6 +302,34 @@ class Theme:
             self.picture_blur, self.picture_strength = None, 100   # as it is; its greys stand for the two colours
         self.icons = _icons(data, _chosen(data, 'icon_set', ICON_SETS))
         self.rounded_digits = _chosen(data, 'digits', DIGIT_SETS) == 'rounded'
+
+    @staticmethod
+    def _layout(d):
+        """Every value filled in (those of free placement only with it), or None for the standard arrangement."""
+        free = d.get('free', False)
+        if not isinstance(free, bool):
+            raise ThemeError('layout.free: expected true or false')
+        for k in ('buttons', *FREE_PLACES):
+            if k in d and not free:
+                raise ThemeError('layout.%s: only with free placement ("free": true)' % k)
+        if not free:
+            lay = {k: _number(d, 'layout', k) for k in LAYOUT}
+        else:
+            limits = {k: (NUMBERS['layout', k][0], *FREE_LIMITS.get(k, NUMBERS['layout', k][1:])) for k in LAYOUT}
+            limits.update((k, (0.0, *v)) for k, v in FREE_PLACES.items())
+            lay = {k: _within(d.get(k, v[0]), *v, 'layout.' + k) for k, v in limits.items()}
+        moved = {}
+        for b, xy in _section(d, 'buttons', ICONS).items():
+            where = 'layout.buttons.' + b
+            if not isinstance(xy, list) or len(xy) != 2:
+                raise ThemeError('%s: expected [x, y]' % where)
+            xy = tuple(_within(v, 0.0, *FREE_BUTTON, where) or 0.0 for v in xy)
+            if any(xy):
+                moved[b] = xy
+        if not moved and set(lay.values()) == {None}:
+            return None
+        lay = {k: v if v is not None else NUMBERS['layout', k][0] if k in LAYOUT else 0.0 for k, v in lay.items()}
+        return {**lay, 'free': True, 'buttons': moved} if free else lay
 
     def colour(self, block, name):
         """(r, g, b) the theme sets for palette block 0 (light) / 1 (dark), or None."""
@@ -321,6 +385,7 @@ def _mask(coverage):
 
 def schema():
     """Defaults and limits for the editor."""
+    from .patches import custom_icon
     return {'format': FORMAT,
             'colours': {m: {k: v[i] for k, v in COLOURS.items()} for i, m in enumerate(MODES)},
             'cursor': list(CURSOR_COLOURS),
@@ -328,8 +393,11 @@ def schema():
             'gradient_turns': list(gradient.TURNS), 'mist': gradient.MIST,
             'icons': {m: {k: v[i] for k, v in ICONS.items()} for i, m in enumerate(MODES)},
             'icon_sets': {s: {k: _mask(icon_sets.icon(k, 90, s)) for k in ICONS} for s in icon_sets.NAMES},
+            'moves': {m: [[t, k] for t, k in c.items()] for m, c in custom_icon.MOVES.items()}, 'press': custom_icon.PRESS,
+            'icon_size': ICON_SIZE, 'titles': list(TITLE_STYLES), 'free_button': FREE_BUTTON,
+            'free': {'layout.' + k: v for k, v in (*FREE_LIMITS.items(), *FREE_PLACES.items())},
             'digits': [_mask(rounded.digit(n, 6)) for n in range(10)],
-            'numbers': {'%s.%s' % k: v for k, v in NUMBERS.items()}}
+            'numbers': {'%s.%s' % k: v for k, v in NUMBERS.items()} | {'layout.' + k: (0.0, 0.0, 0.0) for k in FREE_PLACES}}
 
 
 _current = Theme()

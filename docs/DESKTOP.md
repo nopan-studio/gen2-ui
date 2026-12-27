@@ -19,6 +19,9 @@ Two files land in `dist\`, neither of them signed, so Windows SmartScreen warns 
   and presets in `data` and its builds in `output`, next to the program. Backups of a console's files still go to
   `%LOCALAPPDATA%\gen2ui\backups`. It needs WebView2, which Windows 11 has.
 
+The build also collects the licence texts of everything in the app (`desktop/licences.py`), keeps the builder's folders
+out of the program (`--remap-path-prefix`), and stops if the user name is still in it (`desktop/check_private.py`).
+
 Without the Visual Studio tools, Rust's `x86_64-pc-windows-gnu` toolchain works with a MinGW that has `gcc` and
 `windres` on PATH. With [w64devkit](https://github.com/skeeto/w64devkit), also put an empty library named
 `libgcc_eh.a` (the 8 bytes `!<arch>` and a line feed) in its `lib` folder: its `libgcc.a` already holds that code.

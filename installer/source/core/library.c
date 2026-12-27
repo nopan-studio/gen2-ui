@@ -71,6 +71,11 @@ void library_load(Library *l, const char *root) {
             memcpy(e->t.colours, t.colours, sizeof t.colours);
             memcpy(e->t.cursor, t.cursor, sizeof t.cursor);
             memcpy(e->t.icon_colours, t.icon_colours, sizeof t.icon_colours);
+            e->t.free = t.free;
+            memcpy(e->t.places, t.places, sizeof t.places);
+            memcpy(e->t.moved, t.moved, sizeof t.moved);
+            e->t.title_style = t.title_style; e->t.title_colour = t.title_colour;
+            memcpy(e->t.title_rgb, t.title_rgb, sizeof t.title_rgb);
             memcpy(e->t.name, t.name, sizeof t.name);
             memcpy(e->t.author, t.author, sizeof t.author);
             e->t.shown_tiles = t.shown_tiles;

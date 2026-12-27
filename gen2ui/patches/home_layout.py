@@ -7,6 +7,10 @@ Works on the finished Gen2 UI HOME layouts. Every position is the standard one p
   scroll window's, as in the stock layout, and the order of the slots never changes.
 - title: RdtBalloon hangs from its bottom edge, so a larger font grows upwards, off the tile.
 - button bar: N_System holds the buttons and the pill, so it moves as one.
+- free placement (layout.free, experimental): also moves the game row, the titles, the profiles and the clock both ways
+  and every button on its own, and does not hold the bar on the screen.
+- title style: RdtBalloon draws the text as a mask (it writes only the alpha, which P_Color then fills with the
+  accent), so the styles are text settings, and an own colour is another palette entry on P_Color.
 - picture: in White1x1A128^s, a texture no HOME layout uses. Blurred it is 160 x 90 px: the small size
   does not show, and it takes 60 KB of the HOME program's tight memory. Not blurred (blur 0) it is
   960 x 540 px in BC1, 270 KB. Its colours are mixed
@@ -46,6 +50,7 @@ def _move(p, dx=0.0, dy=0.0):
 
 def base(lyt, v):
     """RdtBase with the theme's layout values `v` (theme.Theme.layout)."""
+    more = v.get                                            # free placement only: not in every theme
     ps = flyt.parts(lyt)
     panes = {flyt.pane_name(p): p for t, p in ps if t in flyt.PANE_TAGS}
     pitch, first = v['tile_size'] + v['tile_gap'], WINDOW_LEFT + (v['tile_size'] + v['tile_gap']) / 2
@@ -59,20 +64,23 @@ def base(lyt, v):
     flyt.set_translate(p, first + (SLOTS - 0.5) * pitch + LAUNCHER_W / 2, y, z)
     _move(panes['L_BtnChangeUser'], dy=-(v['tile_size'] - TILE) / 2)        # the line under a tile
     for name in ('N_ScrollArea', 'N_ScrollWindow', 'T_Blank', 'N_GameRoot'):
-        _move(panes[name], dy=v['row_y'])
+        _move(panes[name], more('row_x', 0), v['row_y'])
 
-    _move(panes['N_System'], bar_x(v['bar_x'], v['bar_spacing']), v['bar_y'])
+    _move(panes['N_System'], v['bar_x'] if more('free') else bar_x(v['bar_x'], v['bar_spacing']), v['bar_y'])
+    from .custom_icon import BUTTONS
     from .home_nav import ROW
+    buttons = {BUTTONS[b][1]: xy for b, xy in more('buttons', {}).items()}
     for name, (slot, _) in ROW.items():
         _, y, z = flyt.translate(panes[name])
-        flyt.set_translate(panes[name], slot * v['bar_spacing'], y, z)
+        dx, dy = buttons.get(name, (0, 0))
+        flyt.set_translate(panes[name], slot * v['bar_spacing'] + dx, y + dy, z)
     pill = panes['P_NavPill']
     flyt.set_size(pill, bar_width(v['bar_spacing']), flyt.size(pill)[1])
     pill[2] = round(255 * v['bar_opacity'] / 100)
 
-    _move(panes['N_MyPage'], v['top_inset'], v['top_y'])
-    _move(panes['L_ChildLock'], v['top_inset'], v['top_y'])
-    _move(panes['L_Hud'], -v['top_inset'], v['top_y'])
+    for name in ('N_MyPage', 'L_ChildLock'):
+        _move(panes[name], v['top_inset'] + more('faces_x', 0), v['top_y'] + more('faces_y', 0))
+    _move(panes['L_Hud'], -v['top_inset'] + more('hud_x', 0), v['top_y'] + more('hud_y', 0))
     return flyt.rebuild(lyt, ps)
 
 
@@ -101,13 +109,13 @@ def map_keys(anim, pane, target, fn):
     return bytes(d)
 
 
-def tile(lyt, size, title_y):
+def tile(lyt, size, title_y, title_x=0.0):
     """RdtBtnIconGame: the tile with everything on it at `size` px, the title above its new edge."""
     ps, k = flyt.parts(lyt), size / TILE
     pack_into('<2f', flyt.pane(ps, 'N_Root', ('pan1',)), flyt.SCALE, k, k)
     hit = flyt.pane(ps, 'B_Hit', ('bnd1',))
     flyt.set_size(hit, *(x * k for x in flyt.size(hit)))
-    _move(flyt.pane(ps, 'N_Tip', ('pan1',)), dy=(size - TILE) / 2 + title_y)
+    _move(flyt.pane(ps, 'N_Tip', ('pan1',)), title_x, (size - TILE) / 2 + title_y)
     return flyt.rebuild(lyt, ps)
 
 
@@ -135,11 +143,12 @@ def arrange(files, v):
     if pitch != 1:                                          # the line under the game it belongs to
         k = 'anim/RdtBase_BtnChangeUserPos.bflan'
         files[k] = map_keys(files[k], 'N_BtnChangeUser', flan.TX, lambda x: x * pitch)
-    if v['top_inset']:
+    inset = v['top_inset'] + v.get('faces_x', 0)
+    if inset:
         k = 'anim/RdtBase_MyPage.bflan'
-        files[k] = map_keys(files[k], 'L_ChildLock', flan.TX, lambda x: x + v['top_inset'])
+        files[k] = map_keys(files[k], 'L_ChildLock', flan.TX, lambda x: x + inset)
     k = 'blyt/RdtBtnIconGame.bflyt'
-    files[k] = tile(files[k], v['tile_size'], v['title_y'])
+    files[k] = tile(files[k], v['tile_size'], v['title_y'], v.get('title_x', 0.0))
     k = 'blyt/RdtBalloon.bflyt'
     files[k] = title(files[k], v['title_size'])
     if v['bar_opacity'] < 100:                              # this ring only suits a solid bar behind it
@@ -148,6 +157,45 @@ def arrange(files, v):
             ps = flyt.parts(files[k])
             flyt.pane(ps, 'P_NavMask', ('pic1',))[0] &= ~1
             files[k] = flyt.rebuild(files[k], ps)
+
+
+# ---- style of the game titles --------------------------------------------------------------------
+
+TITLE_ID = 15                               # palette entry of an own title colour; no layout uses it
+WIDE, NARROW, SPACE = 1.2, 0.82, 0.12       # of the letters' width
+BOLD, TILT = 1 / 24, 0.2                    # of the letters' width; of their height
+
+
+def title_look(files, style, coloured):
+    """The HOME archive (edited in place) with the game titles in a style of theme.TITLE_STYLES and, if `coloured`,
+    in palette entry TITLE_ID. Runs after `arrange`: it works on the size set there."""
+    k = 'blyt/RdtBtnIconGame.bflyt'
+    if style == 'hidden':
+        ps = flyt.parts(files[k])
+        flyt.pane(ps, 'N_Tip', ('pan1',))[0] &= ~1
+        files[k] = flyt.rebuild(files[k], ps)
+    k = 'blyt/RdtBalloon.bflyt'
+    ps = flyt.parts(files[k])
+    mat, at = next(p for t, p in ps if t == 'mat1'), dict(flyt.materials(ps))
+    for name in ('T_Main', 'T_Sub'):
+        p = flyt.pane(ps, name, ('txt1',))
+        w = unpack_from('<f', p, 104)[0]
+        if style in ('wide', 'narrow'):
+            pack_into('<f', p, 104, w * (WIDE if style == 'wide' else NARROW))
+        elif style == 'spaced':
+            pack_into('<f', p, 112, w * SPACE)
+        elif style == 'slanted':
+            pack_into('<f', p, 88, TILT)
+        elif style == 'bold':                               # its shadow, in the same white, a little to the right
+            pack_into('<H', p, 86, unpack_from('<H', p, 86)[0] | 1)
+            pack_into('<4f', p, 124, w * BOLD, 0.0, 1.0, 1.0)
+            p[140:148] = b'\xff' * 8
+        if style in ('bold', 'slanted'):                    # letters overlap now: add up in the mask, do not replace
+            assert mat[at[name] + 48:at[name] + 52] == b'\x01\x01\x00\x00', name
+            mat[at[name] + 50] = 1
+    files[k] = flyt.rebuild(files[k], ps)
+    if coloured:
+        files[k] = usd.edit_layout(files[k], {'P_Color': usd.bind([TITLE_ID])})
 
 
 # ---- background picture ------------------------------------------------------------------------

@@ -47,7 +47,12 @@ test, with another font than the console's.
   settings and more. The light and the dark system theme both work.
 - Changes colours, cursor ring, corners, tile size and spacing, the button bar, and the HOME background: one colour, a
   gradient or your own picture.
-- Replaces the HOME icons: ten icon sets, seven styles of the classic icons, or your own pictures.
+- Replaces the HOME icons: ten icon sets, seven styles of the classic icons, or your own pictures. Each moves
+  in its button's own way when you press it: the gear turns, the shop swings, the controller shakes. For every button
+  you can choose another icon, movement and size.
+- Gives the game titles another style (bold, slanted, wide, narrow, spaced or hidden) and colour.
+- Experimental: "Free placement" in "HOME layout" takes away the limits, so every part, also single buttons, can go
+  anywhere, even off the screen.
 - Changes **no system file**. Everything goes on the SD card in `atmosphere/contents`, and Atmosphère loads it at boot.
 
 > Status: early development. **For firmware 23.5.0 and 23.6.0** (their system files are identical). Other versions are

@@ -607,7 +607,7 @@ def new_badge_dots(A, ctx):
 
 
 def theme_home(A, ctx):
-    """A theme's HOME arrangement, background picture (patches.home_layout). Nothing without them."""
+    """A theme's HOME arrangement, title style, background picture (patches.home_layout). Nothing without them."""
     from .. import theme
     from ..patches import home_layout
     th = theme.current()
@@ -615,6 +615,8 @@ def theme_home(A, ctx):
         home_layout.picture(A[HOME], th.picture, th.picture_blur)
     if th.layout:
         home_layout.arrange(A[HOME], th.layout)
+    if th.title_style or th.title_colours:
+        home_layout.title_look(A[HOME], th.title_style, bool(th.title_colours))
 
 
 def theme_icons(A, ctx):

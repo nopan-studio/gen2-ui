@@ -45,11 +45,21 @@ Installed by you, or packed into a program when you build one:
 | Tauri and its plugins | MIT or Apache-2.0 |
 | the other Rust crates in `src-tauri/Cargo.lock` | mostly MIT or Apache-2.0; a few under MPL-2.0 and other licences, stated in each crate |
 | WebView2 loader | Microsoft's BSD-style licence |
-| libnx (the console app) | ISC |
+| OpenSSL, libffi, expat, zlib, bzip2 and other libraries inside Python | Apache-2.0, MIT, zlib, BSD-style |
+| NSIS (the Windows installer) and its Tauri plugin | zlib and others; MIT |
+| MinGW-w64 and GCC runtimes, when built with a GNU toolchain | permissive; GPLv3 with the GCC Runtime Library Exception |
+| libnx (the console app) | ISC, [LICENSE](installer/source/third_party/libnx/LICENSE) |
+| newlib (the console app) | BSD-style, [COPYING.NEWLIB](installer/source/third_party/newlib/COPYING.NEWLIB) |
+| zlib (the console app) | zlib, [LICENSE](installer/source/third_party/zlib/LICENSE) |
+| GCC runtime (the console app) | GPLv3 with the [GCC Runtime Library Exception](installer/source/third_party/gcc/COPYING.RUNTIME) |
 
-**If you publish a built program**, its licence texts must go with it. The desktop build packs this file, `LICENSE` and
-the Python packages' licences. It does not collect the texts of the Rust crates: make that list with
-`cargo about` or `cargo bundle-licenses` and add it. An `.nro` needs this file and the licence texts it names beside it.
+**If you publish a built program**, its licence texts must go with it, and both builds see to that:
+
+- the desktop app has them in its `licences` folder (written by `desktop/licences.py`, which stops when one is missing;
+  `rust-crates.txt` there also links the source of every crate), and the Python packages' in `helper/_internal`;
+- `gen2-installer.nro` carries them inside, as `romfs:/licences.txt` (written by `installer/Makefile`).
+
+A new library in either program needs its text added there.
 
 ## Nintendo
 

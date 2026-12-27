@@ -16,6 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 from gen2ui import build, device, gradient, icon_sets, theme  # noqa: E402
+from gen2ui.patches import custom_icon  # noqa: E402
 
 PACK = os.path.join(HERE, '..', 'packs', 'basic.pack')
 
@@ -36,9 +37,9 @@ def drawing(rnd):
     from PIL import Image, ImageDraw
     im = Image.new('RGBA', (96, 96))
     d = ImageDraw.Draw(im)
-    for _ in range(4):
+    for i in range(4):
         x, y, r = (rnd.randrange(12, 84), rnd.randrange(12, 84), rnd.randrange(6, 30))
-        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, rnd.randrange(60, 256)))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, rnd.randrange(60, 256) if i else 255))     # one opaque: a faint icon is refused
     return data_url(im, 'PNG')
 
 
@@ -50,6 +51,16 @@ def both(rnd):
     return {'light': colour(rnd), 'dark': colour(rnd)}
 
 
+def options(rnd):
+    return {'set': rnd.choice(theme.ICON_SETS), 'press': rnd.choice([*custom_icon.MOVES, custom_icon.STILL]), 'size': round(rnd.uniform(24, 60), 1)}
+
+
+def free(rnd):
+    """Experimental: a place anywhere for everything."""
+    v = {k: round(rnd.uniform(*r), 1) for k, r in (*theme.FREE_LIMITS.items(), *theme.FREE_PLACES.items())}
+    return {**v, 'free': True, 'buttons': {b: [rnd.randrange(-300, 300), rnd.randrange(-300, 300)] for b in theme.ICONS if rnd.random() < .7}}
+
+
 def anything(seed):
     """A theme with about half of all settings at random values."""
     rnd = random.Random(seed)
@@ -57,7 +68,7 @@ def anything(seed):
     for mode in theme.MODES:
         t[mode] = {k: colour(rnd) for k in theme.COLOURS if rnd.random() < .5}
     for (section, key), (_, lo, hi) in theme.NUMBERS.items():
-        if section != 'picture' and rnd.random() < .6:
+        if section not in ('picture', 'gradient') and rnd.random() < .6:
             v = rnd.uniform(lo, hi)
             t.setdefault(section, {})[key] = round(v) if key == 'turn_frames' else round(v, 2)
     if rnd.random() < .5:
@@ -70,11 +81,16 @@ def anything(seed):
         t['icon_set'] = rnd.choice(icon_sets.NAMES)
     if rnd.random() < .5:
         t['digits'] = 'rounded'
+    if rnd.random() < .7:
+        t['title'] = {'style': rnd.choice(theme.TITLE_STYLES), **({'color': both(rnd)} if rnd.random() < .5 else {})}
+    if rnd.random() < .5:
+        t.setdefault('layout', {}).update(free(rnd))
     for k in theme.ICONS:
         if rnd.random() < .5:
             i = t.setdefault('icons', {}).setdefault(k, {})
             if rnd.random() < .6:
                 i['image'] = drawing(rnd)
+            i.update({k: v for k, v in options(rnd).items() if rnd.random() < .5})
             if not i or rnd.random() < .5:
                 i['color'] = both(rnd)
     return t
@@ -95,6 +111,11 @@ def cases():
     yield 'gradient-colours', {'gradient': {'type': 'mist', 'angle': 33, **both(rnd)}, 'dark': {'background': colour(rnd)}}
     yield 'icons', {'icons': {k: {'image': drawing(rnd), 'color': both(rnd)} for k in theme.ICONS}}
     yield 'icon-colours', {'icons': {k: {'color': both(rnd)} for k in theme.ICONS}}
+    for style in theme.TITLE_STYLES[1:]:
+        yield 'title-' + style, {'title': {'style': style, **({'color': both(rnd)} if style != 'hidden' else {})}, 'layout': {'title_size': 31}}
+    yield 'free', {'layout': free(rnd)}
+    yield 'icon-options', {'icon_set': 'cute', 'icons': {k: options(rnd) for k in theme.ICONS}}
+    yield 'moves', {'icon_set': 'solid', 'icons': {k: {'press': m, 'size': 53.7} for k, m in zip(theme.ICONS, [*custom_icon.MOVES][::-1])}}
     for seed in range(1, 7):
         yield 'random-%d' % seed, anything(seed)
 

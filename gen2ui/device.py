@@ -19,10 +19,14 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     CURS        u16 frames of a turn, u8 own colours, the eight still colours (RGBA), the rainbow texture
                 (64 x 64 BC3), the FLVC block of the overlay's cursors
     LAYO        f64 for every name of theme.LAYOUT
+    FREE        free placement, before LAYO: f64 for every name of theme.FREE_PLACES, then x, y of the nine buttons
+    TITL        game titles: u8 number in theme.TITLE_STYLES, u8 own colour, that colour (light, dark; 3 bytes each)
+    BTNS        for each of the nine buttons: u8 number in custom_icon.MOVES (255: none), f64 icon size
     PICT        u16 width, u16 height, u8 format (0 RGBA8, 1 BC1), pixels
     ICON        u8 button, u8 flags (1 picture, 2 colour), 60 x 60 BC4 when it has a picture
     DIGI        u16 width, u16 height, alpha
 
+A file with FREE, TITL or BTNS has format 2, so that an app that does not know them says that it is too old.
 Textures are linear here (not block-linear): the console knows each texture's block height.
 """
 import json
@@ -39,7 +43,7 @@ from .patches import cursor, custom_icon, home_layout, min_cursor
 from .recipe import colours
 from .recipe.common import LOCK_TEXEL
 
-MAGIC, FORMAT = b'G2TH', 1
+MAGIC, FORMAT, FORMAT_2 = b'G2TH', 1, 2
 SUFFIX = '.g2t'
 CONSOLE_FOLDER = 'switch/gen2/themes'      # on the SD card (THEMES_DIR in installer/source/core/library.h)
 PREVIEW = (160, 90)
@@ -97,6 +101,11 @@ def _icon(number, button, icon):
     return head + _linear(texcodec.bc4(px, 1), n, n, 8, 0)
 
 
+def _button(button, icon):
+    move = icon and icon.press or custom_icon.PRESS[button]
+    return pack('<Bd', 255 if move == custom_icon.STILL else list(custom_icon.MOVES).index(move), icon and icon.size or custom_icon.PANE)
+
+
 def compile_theme(data):
     """The bytes of a .g2t file for the theme object `data` (a theme file's JSON). Raises theme.ThemeError."""
     th = theme.Theme(data)
@@ -120,6 +129,17 @@ def _compile(th, data):
                 chunks.append(_chunk(name, pack('<d', r)))
         if th.cursor_colours or th.turn_frames:
             chunks.append(_chunk('CURS', _cursor()))
+        plain = len(chunks)
+        if th.layout and th.layout.get('free'):
+            chunks.append(_chunk('FREE', pack('<%dd' % (len(theme.FREE_PLACES) + 18), *(th.layout[k] for k in theme.FREE_PLACES),
+                                              *(v for b in theme.ICONS for v in th.layout['buttons'].get(b, (0, 0))))))
+        if th.title_style or th.title_colours:
+            own = th.title_colours or ((0, 0, 0),) * 2
+            chunks.append(_chunk('TITL', bytes([theme.TITLE_STYLES.index(th.title_style or theme.TITLE_STYLES[0]), bool(th.title_colours),
+                                                *own[0], *own[1]])))
+        if any(i.press or i.size for i in th.icons.values()):
+            chunks.append(_chunk('BTNS', b''.join(_button(k, th.icons.get(k)) for k in theme.ICONS)))
+        version = FORMAT if len(chunks) == plain else FORMAT_2
         if th.layout:
             chunks.append(_chunk('LAYO', pack('<%dd' % len(theme.LAYOUT), *(th.layout[k] for k in theme.LAYOUT))))
         if th.picture:
@@ -134,7 +154,7 @@ def _compile(th, data):
     finally:
         theme.use(before)
     body = b''.join(chunks)
-    return MAGIC + pack('<HHII', FORMAT, len(chunks), len(body), zlib.crc32(body)) + body
+    return MAGIC + pack('<HHII', version, len(chunks), len(body), zlib.crc32(body)) + body
 
 
 def file_name(name, taken=()):

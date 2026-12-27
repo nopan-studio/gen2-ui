@@ -41,7 +41,7 @@ TARGET		:=	gen2-installer
 ICON		:=	icon.jpg
 APP_TITLE	:=	Gen2 Installer
 APP_AUTHOR	:=	Gen2 UI, natsumecy
-APP_VERSION	:=	1.1.0
+APP_VERSION	:=	1.2.0
 BUILD		:=	build
 SOURCES		:=	source source/core source/third_party/zstd/lib/common source/third_party/zstd/lib/decompress source/third_party/astc source/third_party/ftbuild
 DATA		:=	data
@@ -185,6 +185,12 @@ else
 
 DEPENDS	:=	$(OFILES:.o=.d)
 
+# The licence texts of everything in the .nro travel inside it, as romfs:/licences.txt
+THIRD	:=	$(TOPDIR)/source/third_party
+LICENCES	:=	$(TOPDIR)/LICENSE $(THIRD)/freetype/FTL.TXT $(THIRD)/zstd/LICENSE $(THIRD)/astc/LICENSE \
+			$(THIRD)/pillow/LICENSE $(THIRD)/libnx/LICENSE $(THIRD)/newlib/COPYING.NEWLIB \
+			$(THIRD)/zlib/LICENSE $(THIRD)/gcc/COPYING.RUNTIME
+
 #---------------------------------------------------------------------------------
 # main targets
 #---------------------------------------------------------------------------------
@@ -193,7 +199,7 @@ ifeq ($(strip $(APP_JSON)),)
 all	:	$(OUTPUT).nro
 
 ifeq ($(strip $(NO_NACP)),)
-$(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp $(APP_ICON) $(wildcard $(TOPDIR)/romfs/*)
+$(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp $(APP_ICON) $(wildcard $(TOPDIR)/romfs/*) $(TOPDIR)/romfs/licences.txt
 else
 $(OUTPUT).nro	:	$(OUTPUT).elf
 endif
@@ -211,6 +217,13 @@ endif
 $(OUTPUT).elf	:	$(OFILES)
 
 $(OFILES_SRC)	: $(HFILES_BIN)
+
+$(TOPDIR)/romfs/licences.txt	:	$(LICENCES) $(THIRD)/stb_truetype.h $(TOPDIR)/Makefile
+	@{ echo "Licences of Gen2 Installer and of the parts it includes"; \
+	   echo "Portions of this software are copyright (c) 2026 The FreeType Project (https://freetype.org). All rights reserved."; \
+	   for f in $(LICENCES); do printf '\n======== %s ========\n\n' "$${f#$(TOPDIR)/}"; cat "$$f"; done; \
+	   printf '\n======== source/third_party/stb_truetype.h ========\n\n'; \
+	   sed -n '/^This software is available under 2 licenses/,$$p' $(THIRD)/stb_truetype.h; } > $@
 
 #---------------------------------------------------------------------------------
 # you need a rule like this for each extension you use as binary data

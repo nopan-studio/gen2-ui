@@ -65,6 +65,13 @@ main { flex: 1; display: grid; grid-template-columns: 252px minmax(0, 1fr) 336px
 .switch button::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px #0004; transition: translate .15s; }
 .switch [aria-checked=true] { background: var(--accent); } .switch [aria-checked=true]::after { translate: 22px; }
 .row.icon .hex { display: block; width: 84px; height: 26px; margin-top: 3px; } .row.icon .round { width: 34px; height: 34px; } .row.icon .reset { width: 26px; height: 26px; }
+select.pickone { min-width: 0; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--field); color: inherit; font: inherit; font-size: 14px; } select.pickone:disabled { opacity: .5; }
+.options { margin: 0 0 10px 12px; padding: 2px 0 6px 12px; border-left: 2px solid var(--line); } .options .row.choose { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; min-height: 42px; } .options .pill { min-height: 34px; padding: 0 14px; font-size: 14px; } .options .hint { margin: 4px 0; }
+.row.icon .round[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-text); }
+#title-styles { margin-bottom: 6px; } #title-styles b { font-size: 20px; font-weight: 400; line-height: 26px; }
+[data-style=bold] { text-shadow: .045em 0 currentColor; } [data-style=slanted] { font-style: italic; } [data-style=wide] { --wide: 1.2; } [data-style=narrow] { --wide: .82; } [data-style=spaced] { letter-spacing: .12em; }
+#faces, #hud { z-index: 1; }      /* the console draws them last */
+#title { transform: translateX(-50%) scaleX(var(--wide, 1)); } #title-styles b { transform: scaleX(var(--wide, 1)); } #screen #title[data-style=hidden] { opacity: 0; } #title-styles b[data-style=hidden] { opacity: .3; text-decoration: line-through; }
 .face-icon { position: relative; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; }
 .face-icon > * { position: absolute; inset: 0; margin: auto; } .face-icon .art { zoom: .55; }
 .none, .hint { padding: 0 8px; color: var(--soft); font-size: 13.5px; } .hint { margin-top: 14px; overflow-wrap: anywhere; }
@@ -105,10 +112,10 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 2px sol
 .preset .face { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 14px; text-align: left; }
 .preset:hover { background: var(--field); }
 .preset:has(.face[aria-pressed=true]) { background: var(--control); box-shadow: inset 0 0 0 2px var(--accent); }
-.preset b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preset .face > b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preset .acts { position: absolute; right: 6px; top: 50%; display: none; translate: 0 -50%; border-radius: 99px; background: var(--card); }
-.preset:is(:hover, :focus-within) .acts { display: flex; } .preset:is(:hover, :focus-within):has(.acts) b { padding-right: 66px; }
-@media (hover: none) { .preset .acts { display: flex; } .preset:has(.acts) b { padding-right: 66px; } }
+.preset:is(:hover, :focus-within) .acts { display: flex; } .preset:is(:hover, :focus-within):has(.acts) .face > b { padding-right: 66px; }
+@media (hover: none) { .preset .acts { display: flex; } .preset:has(.acts) .face > b { padding-right: 66px; } }
 .preset .round { width: 32px; height: 32px; }
 #ready-open { width: 100%; margin-top: 8px; }
 /* HOME in small, drawn at 200 x 112 */
@@ -128,7 +135,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 2px sol
 #ready-count { margin: 10px 2px 8px; }
 .gallery { display: grid; flex: 1; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-content: start; gap: 8px; min-height: 0; margin: 0 -8px; padding: 4px 8px; overflow-y: auto; scrollbar-width: thin; }
 .gallery .face { flex-direction: column; height: auto; gap: 8px; padding: 10px; } .gallery .thumb { zoom: 1.2; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
-.gallery b { flex: none; width: 240px; max-width: 100%; padding-bottom: 2px; font-size: 15px; } .gallery small { display: block; color: var(--soft); font-size: 13px; font-weight: 450; overflow: hidden; text-overflow: ellipsis; }
+.gallery .face > b { flex: none; width: 240px; max-width: 100%; padding-bottom: 2px; font-size: 15px; } .gallery small { display: block; color: var(--soft); font-size: 13px; font-weight: 450; overflow: hidden; text-overflow: ellipsis; }
 
 dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); margin: auto; padding: 22px 24px 24px; border: 0; border-radius: 24px; background: var(--card); color: var(--text); }
 dialog::backdrop { background: #0008; }
@@ -225,15 +232,16 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     <div class="canvas"><div id="fit"><div id="screen">
       <div class="view" data-view="home">
         <div id="picture-view"><i></i></div>
-        <div id="faces" data-drag="top_y"><div class="face" style="background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="face" style="left:72px;background:linear-gradient(150deg,#7fb0d8,#40598f)"></div></div>
-        <div class="t" id="hud" data-drag="top_y"></div>
-        <div class="t acc" id="title" data-drag="title_y">Paper Lanterns</div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#e9a15b,#b3473f 60%,#4c2440)"><div class="ring" style="--r:var(--tiles);--g:8px"></div></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(200deg,#8fc7b5,#33706f)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(140deg,#5b6fa8,#262d52)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#d8cfae,#97814f)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#ad7694,#573651)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#6d8f63,#2f4a35)"></div>
+        <div id="faces" data-drag="top_y" data-free="faces_x faces_y"><div class="face" style="background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="face" style="left:72px;background:linear-gradient(150deg,#7fb0d8,#40598f)"></div></div>
+        <div class="t" id="hud" data-drag="top_y" data-free="hud_x hud_y"></div>
+        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(160deg,#e9a15b,#b3473f 60%,#4c2440)"><div class="ring" style="--r:var(--tiles);--g:8px"></div></div>
+        <!-- over its own tile, under the next, as on the console -->
+        <div class="t" id="title" data-drag="title_y" data-free="title_x title_y">Paper Lanterns</div>
+        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(200deg,#8fc7b5,#33706f)"></div>
+        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(140deg,#5b6fa8,#262d52)"></div>
+        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(180deg,#d8cfae,#97814f)"></div>
+        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(180deg,#ad7694,#573651)"></div>
+        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(160deg,#6d8f63,#2f4a35)"></div>
         <div class="nav" id="nav" data-drag="bar_x bar_y"></div>
         <div class="hl" style="left:0;right:0;top:645px;opacity:0"></div>
         <div class="t keys" style="right:48px;top:661px"><b data-key="plus"></b>Options<b data-key="a"></b>Start</div>
@@ -269,7 +277,7 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     </div></div></div>
     <div class="under">
       <div id="warn" role="status"></div>
-      <p class="note" id="note">Click a part of the screen to change it; in “HOME layout” you can also drag it. In “Icons”, click a button of the bar. This is a drawing: text and spacing differ on your console.<span id="icon-note"></span></p>
+      <p class="note" id="note">Click a part of the screen to change it; in “HOME layout” you can also drag it. In “Icons”, click a button of the bar to find its setting and see how its icon moves when you press it. This is a drawing: text and spacing differ on your console.<span id="icon-note"></span></p>
     </div>
   </section>
   <aside class="panel" id="presets" aria-label="Presets">
@@ -295,9 +303,12 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
       <div id="gradient"><div class="choice sets styles" id="gradients" role="group" aria-label="Type of gradient" data-part="gradients"></div></div>
       <div id="picture"></div>
       <h2>Games</h2><div id="games"></div>
-      <h2>Game title</h2><div id="titles"></div>
+      <h2>Game title</h2><div class="choice sets styles" id="title-styles" role="group" aria-label="Style of the game titles" data-part="title-styles"></div><div id="titles"></div>
       <h2>Button bar</h2><div id="buttons"></div>
       <h2>Top bar</h2><div id="top"></div>
+      <h2>Experimental</h2>
+      <div class="row switch" data-part="free"><span id="free-label">Free placement<small>Move everything anywhere</small></span><button type="button" id="free" role="switch" aria-labelledby="free-label"></button></div>
+      <p class="hint" id="free-note">Takes away the limits: sliders go further, and in the preview you can drag every part both ways, also single buttons of the bar. Nothing stops you from covering things or moving them off the screen. Try it with a backup of your SD card at hand.</p>
       <input type="file" id="picture-file" accept="image/*" hidden>
     </div>
     <div data-tab="icons">
@@ -307,7 +318,7 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
       <div id="icons"></div>
       <h2>Clock and battery</h2>
       <div class="row switch" data-part="digits"><span id="digits-label">Rounded digits<small>Drawn for Gen2 UI</small></span><button type="button" id="digits" role="switch" aria-labelledby="digits-label"></button></div>
-      <p class="hint">Your own icon needs a transparent background (PNG, WebP or SVG). Only its shape is used, in one colour. Colours belong to the theme shown: switch between light and dark to set each one. On the Online button the colour is the circle’s.</p>
+      <p class="hint">Open a button’s options to give it another icon, movement or size. Your own picture needs a transparent background (PNG, WebP or SVG). Only its shape is used, in one colour. Colours belong to the theme shown: switch between light and dark to set each one. On the Online button the colour is the circle’s.</p>
       <input type="file" id="icon-file" accept="image/png,image/webp,image/svg+xml,.svg" hidden>
     </div>
   </aside>
@@ -435,9 +446,9 @@ function full(t = {}) {          // theme file -> every value filled in
   return { name: t.name || '', author: t.author || '', light: { ...S.colours.light, ...t.light }, dark: { ...S.colours.dark, ...t.dark },
     cursor: { colors: [...(t.cursor?.colors || S.cursor)], turn_frames: t.cursor?.turn_frames ?? num('cursor.turn_frames')[0] },
     corners: { tiles: t.corners?.tiles ?? num('corners.tiles')[0], dialog: t.corners?.dialog ?? num('corners.dialog')[0] },
-    layout: { ...standard('layout'), ...t.layout }, picture: { image: null, ...standard('picture'), ...t.picture },
+    layout: { ...standard('layout'), free: false, ...t.layout, buttons: { ...t.layout?.buttons } }, title: { style: t.title?.style || 'regular', color: iconColour(t.title?.color) }, picture: { image: null, ...standard('picture'), ...t.picture },
     gradient: { type: S.gradients[0], ...standard('gradient'), ...S.gradient, ...t.gradient },
-    background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', digits: t.digits || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color) }])) };
+    background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', digits: t.digits || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
 }
 // {light, dark}, null = standard; one colour alone (older theme files) stands for both
 function iconColour(c) { return typeof c === 'string' ? { light: c, dark: c } : { light: null, dark: null, ...c }; }
@@ -446,10 +457,12 @@ function tidy(t) {               // colours in lower case, so equal themes compa
   for (const m of ['light', 'dark']) for (const k in t[m]) t[m][k] = t[m][k].toLowerCase();
   for (const m of ['light', 'dark']) if (t.gradient?.[m]) t.gradient[m] = t.gradient[m].toLowerCase();
   if (t.cursor?.colors) t.cursor.colors = t.cursor.colors.map(c => c.toLowerCase());
+  if (t.title?.color) { t.title.color = iconColour(t.title.color); for (const m in t.title.color) t.title.color[m] = t.title.color[m]?.toLowerCase() ?? null; }
   for (const i of Object.values(t.icons || {})) if (i.color) { i.color = iconColour(i.color); for (const m in i.color) i.color[m] = i.color[m]?.toLowerCase() ?? null; }
   return t;
 }
 function num(k) { return S.numbers[k]; }
+const isFree = (l = state.layout) => l.free, limits = k => isFree() && S.free[k] || num(k).slice(1);      // [lowest, highest] now
 function standard(sect) { return Object.fromEntries(Object.entries(S.numbers).filter(([k]) => k.startsWith(sect + '.')).map(([k, v]) => [k.slice(sect.length + 1), v[0]])); }
 function slim(s) {               // only what differs from the standard look
   const o = { format: S.format, name: s.name }; if (s.author) o.author = s.author;
@@ -458,12 +471,14 @@ function slim(s) {               // only what differs from the standard look
   if (s.cursor.turn_frames !== num('cursor.turn_frames')[0]) c.turn_frames = s.cursor.turn_frames;
   if (Object.keys(c).length) o.cursor = c;
   const r = Object.entries(s.corners).filter(([k, v]) => v !== num('corners.' + k)[0]); if (r.length) o.corners = Object.fromEntries(r);
-  const l = Object.entries(s.layout).filter(([k, v]) => v !== num('layout.' + k)[0]); if (l.length) o.layout = Object.fromEntries(l);
+  const { free, buttons, ...places } = s.layout, l = Object.entries(places).filter(([k, v]) => v !== num('layout.' + k)[0]), moved = Object.entries(buttons).filter(([, xy]) => xy[0] || xy[1]);
+  if (free) { l.push(['free', true]); if (moved.length) l.push(['buttons', Object.fromEntries(moved)]); } if (l.length) o.layout = Object.fromEntries(l);
   if (s.background === 'picture' && s.picture.image) o.picture = Object.fromEntries(Object.entries(s.picture).filter(([k, v]) => k === 'image' || v !== num('picture.' + k)[0]));
   if (s.background === 'gradient') { const { type, angle, light, dark } = s.gradient; o.gradient = { type, light, dark, ...(S.gradient_turns.includes(type) && { angle }) }; }
   for (const k of ['icon_set', 'digits']) if (s[k] !== 'standard') o[k] = s[k];
+  const ink = Object.entries(s.title.color).filter(([, v]) => v), title = { ...(s.title.style !== 'regular' && { style: s.title.style }), ...(ink.length && { color: Object.fromEntries(ink) }) }; if (Object.keys(title).length) o.title = title;
   const own = (k, c) => { const d = Object.entries(c).filter(([m, v]) => v && v !== S.icons[m][k]); return d.length ? Object.fromEntries(d) : null; };
-  const n = Object.entries(s.icons).map(([k, i]) => [k, Object.fromEntries(Object.entries({ ...i, color: own(k, i.color) }).filter(([, v]) => v))]).filter(([, i]) => Object.keys(i).length); if (n.length) o.icons = Object.fromEntries(n);
+  const n = Object.entries(s.icons).map(([k, i]) => [k, Object.fromEntries(Object.entries({ ...i, color: own(k, i.color), press: i.press !== S.press[k] && i.press, size: i.size !== S.icon_size[0] && i.size }).filter(([, v]) => v))]).filter(([, i]) => Object.keys(i).length); if (n.length) o.icons = Object.fromEntries(n);
   return o;
 }
 async function api(path, body) {
@@ -489,7 +504,7 @@ const undo = () => travel(past, future), redo = () => travel(future, past);
 
 const ICONS = { sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410', moon: 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
   bookmark: 'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z', trash: 'M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
-  download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5', upload: 'M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', undo: 'M9 14 4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11', redo: 'M15 14l5-5-5-5M20 9H9.500a5.500 5.500 0 0 0 0 11H13', x: 'M18 6 6 18M6 6l12 12', reset: 'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5' };
+  download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5', upload: 'M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', undo: 'M9 14 4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11', redo: 'M15 14l5-5-5-5M20 9H9.500a5.500 5.500 0 0 0 0 11H13', x: 'M18 6 6 18M6 6l12 12', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', reset: 'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5' };
 const glyph = (n, size = 18) => `<svg class="glyph" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 for (const g of document.querySelectorAll('[data-glyph]')) g.insertAdjacentHTML('afterbegin', glyph(g.dataset.glyph));
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -516,12 +531,14 @@ function colourRow(host, key, label, hint, get, set, std) {
   add(hex, own); rows.push(() => { pick.value = own.style.background = get(); });
 }
 function numberRow(host, sect, k, label, hint, text, by) {
-  const [std, lo, hi] = num(sect + '.' + k);
-  const add = row(host, 'num', label, hint, () => { state[sect][k] = std; }, () => state[sect][k] !== std, sect + '-' + k);
-  const r = el('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = by; r.setAttribute('aria-label', label);
+  sliderRow(host, sect + '-' + k, label, hint, num(sect + '.' + k)[0], () => limits(sect + '.' + k), () => state[sect][k], v => { state[sect][k] = v; }, text, by);
+}
+function sliderRow(host, key, label, hint, std, range, get, set, text, by) {
+  const add = row(host, 'num', label, hint, () => set(std), () => get() !== std, key);
+  const r = el('input'); r.type = 'range'; r.step = by; r.setAttribute('aria-label', label);
   const o = el('output');
-  r.oninput = () => edit(sect + k, () => { state[sect][k] = +r.value; });
-  add(o, r); rows.push(() => { const v = state[sect][k]; r.value = v; r.style.setProperty('--at', (v - lo) / (hi - lo)); r.setAttribute('aria-valuetext', text(v)); o.textContent = text(v); });
+  r.oninput = () => edit(key, () => set(+r.value));
+  add(o, r); rows.push(() => { const v = get(), [lo, hi] = range(); r.min = lo; r.max = hi; r.value = v; r.style.setProperty('--at', (v - lo) / (hi - lo)); r.setAttribute('aria-valuetext', text(v)); o.textContent = text(v); });
 }
 for (const [k, [label, hint]] of Object.entries(LABELS)) colourRow($('colours'), () => mode + k, label, hint, () => state[mode][k], v => { state[mode][k] = v; }, () => S.colours[mode][k]);
 ['Right', 'Bottom', 'Left', 'Top'].forEach((l, i) => colourRow($('cursor'), () => 'cur' + i, l, '', () => state.cursor.colors[i], v => { state.cursor.colors[i] = v; }, () => S.cursor[i]));
@@ -534,14 +551,33 @@ const px = v => v + ' px', signed = (more, less) => v => v ? `${Math.abs(v)} px 
 numberRow($('games'), 'layout', 'tile_size', 'Tile size', '', px, 4);
 numberRow($('games'), 'layout', 'tile_gap', 'Space between tiles', '', px, 2);
 numberRow($('games'), 'layout', 'row_y', 'Up or down', '', upDown, 1);
+const leftRight = signed('right', 'left');
+function freeRow(host, k, label, text) { numberRow(host, 'layout', k, label, '', text, 1); const d = host.lastChild; rows.push(() => { d.hidden = !isFree(); }); }
+freeRow($('games'), 'row_x', 'Left or right', leftRight);
+for (const v of S.titles) { const b = el('button'), a = el('b', '', 'Aa'); b.type = 'button'; b.dataset.v = a.dataset.style = v; b.append(a, v[0].toUpperCase() + v.slice(1)); $('title-styles').append(b); }
+$('title-styles').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== state.title.style) step(() => { state.title.style = v; }); };
+rows.push(() => { for (const b of $('title-styles').children) b.setAttribute('aria-pressed', b.dataset.v === state.title.style); $('title').dataset.style = state.title.style; $('title').style.color = state.title.color[mode] || 'var(--t-accent)'; });
+colourRow($('titles'), () => 'title' + mode, 'Colour', 'For the theme shown', () => state.title.color[mode] || state[mode].accent, v => { state.title.color[mode] = v === state[mode].accent ? null : v; }, () => state[mode].accent);
 numberRow($('titles'), 'layout', 'title_size', 'Text size', '', px, 1);
-numberRow($('titles'), 'layout', 'title_y', 'Distance from the tile', '', v => v ? `+${v} px` : 'Standard', 1);
+numberRow($('titles'), 'layout', 'title_y', 'Distance from the tile', '', v => v ? `${v > 0 ? '+' : ''}${v} px` : 'Standard', 1);
+freeRow($('titles'), 'title_x', 'Left or right', leftRight);
 numberRow($('buttons'), 'layout', 'bar_x', 'Left or right', '', signed('right', 'left'), 1);
 numberRow($('buttons'), 'layout', 'bar_y', 'Up or down', '', upDown, 1);
 numberRow($('buttons'), 'layout', 'bar_spacing', 'Button spacing', '', px, .5);
 numberRow($('buttons'), 'layout', 'bar_opacity', 'Bar opacity', '', v => v + ' %', 5);
 numberRow($('top'), 'layout', 'top_y', 'Up or down', '', upDown, 1);
 numberRow($('top'), 'layout', 'top_inset', 'Side margins', '', signed('in', 'out'), 1);
+for (const [k, l] of [['faces', 'Profiles'], ['hud', 'Clock']]) { freeRow($('top'), k + '_x', l + ', left or right', leftRight); freeRow($('top'), k + '_y', l + ', up or down', upDown); }
+$('free').onclick = () => {
+  let cut = false;
+  step(() => {
+    const l = state.layout; l.free = !l.free; if (l.free) return;
+    for (const k in S.free) { const n = k.slice(7), [, lo, hi] = num(k), v = Math.max(lo, Math.min(hi, l[n])); cut ||= v !== l[n]; l[n] = v; }      // back within the limits
+    cut ||= Object.keys(l.buttons).length > 0; l.buttons = {};
+  });
+  if (cut) toast('Parts outside the normal limits were moved back.', 'Undo', undo);
+};
+rows.push(() => $('free').setAttribute('aria-checked', isFree()));
 {
   const d = el('div', 'row pick'), b = el('button', 'pill'), l = el('span', '', 'Picture'), x = roundButton('trash', 'Remove the picture', () => { step(() => { state.picture.image = null; }); b.focus(); });
   l.append(el('small', '', 'HOME only')); b.type = 'button'; b.onclick = () => $('picture-file').click(); d.dataset.part = 'picture-image'; d.append(l, b, x); $('picture').append(d);
@@ -607,19 +643,41 @@ $('picture-file').onchange = async () => {
 };
 
 // ---- button bar icons: an own shape, a colour (patches/custom_icon.py) ----
+const SETS = { 'From a console': { standard: 'Console', ns2: 'New Gen' }, 'Icon sets': { modern: 'Modern', geometric: 'Geometric', formal: 'Formal', glass: 'Glass', everyday: 'Everyday', cute: 'Cute', monsters: 'Monsters', cozy: 'Cozy town', retro: 'Retro', arcade: 'Arcade' }, 'Classic icons, by style': { rounded: 'Rounded', thin: 'Thin', bold: 'Bold', solid: 'Solid', duotone: 'Two-tone', sharp: 'Sharp', pixel: 'Pixel' } };
 const BUTTONS = { online: 'Online', news: 'News', shop: 'eShop', album: 'Album', share: 'GameShare', controllers: 'Controllers', cards: 'Virtual cards', settings: 'Settings', power: 'Power' };
 const KEYS = Object.keys(S.icons.dark); let choosing = null;
+const MOVES = { beat: 'Heartbeat', hop: 'Hop', swing: 'Swing', shutter: 'Shutter', throw: 'Flick', shake: 'Shake', flip: 'Flip', turn: 'Full turn', push: 'Push', bounce: 'Bounce', none: 'None' };
+const drawnBy = (k, t = state) => t.icons[k].image ? 'own' : S.icon_sets[t.icons[k].set || t.icon_set] ? 'set' : null;      // null: the console's own icon
+function iconOptions(k, label) { // under a button's row: which icon, how it moves, how large, where
+  const box = el('div', 'options'), i = () => state.icons[k]; box.hidden = true; box.id = 'options-' + k;
+  const pick = (name, list, change) => { const d = el('label', 'row choose'), s = el('select', 'pickone'); s.setAttribute('aria-label', `${label}: ${name}`); s.append(...list); s.onchange = () => step(() => change(s.value)); d.append(el('span', '', name), s); box.append(d); return s; };
+  const option = (v, text) => { const o = el('option', '', text); o.value = v; return o; };
+  const groups = Object.entries(SETS).map(([g, sets]) => { const o = el('optgroup'); o.label = g; o.append(...Object.entries(sets).filter(([v]) => v !== 'ns2').map(([v, t]) => option(v, t))); return o; }), mine = option('own', 'Your own picture'); mine.hidden = mine.disabled = true;
+  const set = pick('Icon', [option('', 'Like the others'), mine, ...groups], v => { i().image = null; i().set = v || null; });
+  const file = el('button', 'pill', 'Use your own picture…'); file.type = 'button'; file.onclick = () => { choosing = k; $('icon-file').click(); }; box.append(file);
+  const move = pick('On press', Object.entries(MOVES).map(([v, t]) => option(v, t + (v === S.press[k] ? ' (standard)' : ''))), v => { i().press = v === S.press[k] ? null : v; });
+  move.addEventListener('change', () => playPress($('nav').children[KEYS.indexOf(k)]));
+  const note = el('p', 'hint', 'The console’s own icon keeps its movement and size. Choose another icon to change them.');
+  sliderRow(box, 'size-' + k, 'Size', '', S.icon_size[0], () => S.icon_size.slice(1), () => i().size, v => { i().size = v; }, v => v + ' px', 1); const size = box.lastChild; box.append(note);
+  ['Left or right', 'Up or down'].forEach((t, n) => {
+    sliderRow(box, `button-${k}-${n}`, t, 'Free placement', 0, () => S.free_button, () => state.layout.buttons[k]?.[n] || 0, v => { moveButton(k, n, v); }, n ? upDown : leftRight, 1);
+    const d = box.lastChild; rows.push(() => { d.hidden = !isFree(); });
+  });
+  rows.push(() => { const by = drawnBy(k); set.value = by === 'own' ? 'own' : i().set || ''; move.value = i().press || S.press[k]; move.disabled = !by; size.hidden = !by; note.hidden = !!by; });
+  return box;
+}
+function moveButton(k, n, v) { const xy = [...(state.layout.buttons[k] || [0, 0])]; xy[n] = v; if (xy[0] || xy[1]) state.layout.buttons[k] = xy; else delete state.layout.buttons[k]; }
 for (const k of KEYS) {
   const label = BUTTONS[k], own = () => state.icons[k], std = () => S.icons[mode][k];
   const d = el('div', 'row icon'), face = el('span', 'face-icon'), l = el('span', '', label), hex = hexInput(label, () => 'icon' + mode + k, () => own().color[mode] || std(), v => { own().color[mode] = v; }); l.append(hex); d.dataset.part = 'icons-' + k;
-  const reset = roundButton('reset', label + ': back to standard', () => step(() => { state.icons[k] = { image: null, color: { ...own().color, [mode]: null } }; })); reset.classList.add('reset');
-  const file = roundButton('upload', `${label}: choose an icon`, () => { choosing = k; $('icon-file').click(); });
+  const reset = roundButton('reset', label + ': back to standard', () => step(() => { state.icons[k] = { image: null, color: { ...own().color, [mode]: null }, set: null, press: null, size: S.icon_size[0] }; })); reset.classList.add('reset');
+  const more = roundButton('tune', label + ': options', () => { options.hidden = !options.hidden; more.setAttribute('aria-expanded', !options.hidden); }), options = iconOptions(k, label); more.setAttribute('aria-expanded', false);
   const ink = el('label', 'own'), pick = el('input'); pick.type = 'color'; pick.setAttribute('aria-label', label + ' colour'); ink.append(pick);
   pick.oninput = () => edit('icon' + mode + k, () => { own().color[mode] = pick.value; }); pick.onchange = () => { lastKey = ''; };
-  d.append(face, l, reset, file, ink); $('icons').append(d);
+  d.append(face, l, reset, more, ink); $('icons').append(d, options);
   rows.push(() => {
     const i = own(), color = i.color[mode] || std();
-    d.classList.toggle('set', !!(i.image || color !== std())); face.style.background = state[mode].plate; face.innerHTML = art(k);
+    d.classList.toggle('set', !!(i.image || i.set || i.press || i.size !== S.icon_size[0] || color !== std())); face.style.background = state[mode].plate; face.innerHTML = art(k);
     pick.value = ink.style.background = color; ink.title = `${label}: colour in the ${mode} theme`;
   });
 }
@@ -640,20 +698,26 @@ $('icon-file').onchange = async () => {
 };
 function place(l) {              // where the HOME parts are on the screen, y down
   const pitch = l.tile_size + l.tile_gap, rowY = 322 - l.row_y, titleLow = rowY - l.tile_size / 2 - 13 - l.title_y, titleH = Math.max(42, l.title_size * 1.5);
-  const fullW = 844 + 8 * (l.bar_spacing - 92.5), room = Math.max(0, 620 - fullW / 2), barW = fullW, barX = Math.max(-room, Math.min(room, l.bar_x));
-  return { pitch, first: 100 + pitch / 2, rowY, titleLow, titleH, barW, room, barX, barY: 561 - l.bar_y, topY: 65 - l.top_y };
+  const fullW = 844 + 8 * (l.bar_spacing - 92.5), room = Math.max(0, 620 - fullW / 2), barW = fullW, barX = l.free ? l.bar_x : Math.max(-room, Math.min(room, l.bar_x));
+  const x = 100 + l.row_x + pitch / 2;
+  return { pitch, first: x, titleX: x + l.title_x, rowY, titleLow, titleH, barW, room, barX, barY: 561 - l.bar_y, topY: 65 - l.top_y };
 }
 function arrange() {
   const l = state.layout, p = place(l), at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; };
   document.querySelectorAll('#screen .tile').forEach((e, i) => at(e, { left: p.first + i * p.pitch - l.tile_size / 2, top: p.rowY - l.tile_size / 2, width: l.tile_size, height: l.tile_size }));
-  at($('title'), { left: p.first, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: l.title_size }); $('title').style.translate = '-50%';
+  at($('title'), { left: p.titleX, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: l.title_size });
   at($('nav'), { left: 640 + p.barX - p.barW / 2, top: p.barY - 50, width: p.barW }); $('nav').style.setProperty('--bar', l.bar_opacity);
-  [...$('nav').children].forEach((e, i) => at(e, { left: p.barW / 2 + (i - 4) * l.bar_spacing - 32 }));
-  at($('faces'), { left: 60 + l.top_inset, top: p.topY - 30, width: 132, height: 60 }); at($('hud'), { right: 56 + l.top_inset, top: p.topY - 13 });
+  [...$('nav').children].forEach((e, i) => { const [x, y] = l.buttons[KEYS[i]] || [0, 0]; at(e, { left: p.barW / 2 + (i - 4) * l.bar_spacing - 32 + x, top: 18 - y }); });
+  at($('faces'), { left: 60 + l.top_inset + l.faces_x, top: p.topY - 30 - l.faces_y, width: 132, height: 60 }); at($('hud'), { right: 56 + l.top_inset - l.hud_x, top: p.topY - 13 - l.hud_y });
   const pic = $('picture-view').firstChild.style, b = state.background === 'gradient' ? { image: true, blur: 0, strength: 100 } : state.picture; $('picture-view').hidden = state.background === 'solid' || !b.image; pic.inset = -2 * b.blur + 'px'; pic.filter = b.blur ? `blur(${b.blur}px)` : 'none'; pic.opacity = b.strength / 100;
 }
 function clashes() {
-  const l = state.layout, p = place(l), out = []; if (!Object.entries(l).some(([k, v]) => v !== num('layout.' + k)[0])) return out;
+  const l = state.layout, p = place(l), out = []; if (!slim(state).layout) return out;
+  if (l.free) {
+    const off = (x, y) => x < 0 || x > 1280 || y < 0 || y > 720, gone = [['the first game', p.first, p.rowY], ['the game title', p.titleX, p.titleLow - p.titleH / 2], ['the profiles', 90 + l.top_inset + l.faces_x, p.topY - l.faces_y], ['the clock', 1150 - l.top_inset + l.hud_x, p.topY - l.hud_y],
+      ...KEYS.map((k, i) => { const [x, y] = l.buttons[k] || [0, 0]; return [BUTTONS[k], 640 + p.barX + (i - 4) * l.bar_spacing + x, p.barY - y]; })].filter(([, x, y]) => off(x, y)).map(([n]) => n);
+    return gone.length ? [`Off the screen: ${gone.slice(0, 3).join(', ')}${gone.length > 3 ? ` and ${gone.length - 3} more` : ''}.`] : out;
+  }
   if (p.titleLow - p.titleH < p.topY + 38) out.push('The game title touches the top bar.');
   const low = p.rowY + l.tile_size / 2, bar = p.barY - 50;
   if (low + 8 > bar) out.push('The button bar covers the games.'); else if (low + 48 > bar) out.push('The button bar touches the user line under the games.');
@@ -706,8 +770,8 @@ function miniature(t) {          // HOME in small: the arrangement, icons and pi
   const thumb = el('span', 'thumb'), l = t.layout, p = place(l), k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';');
   paint(thumb.style, t, mode); thumb.style.setProperty('--tiles', t.corners.tiles * k + 'px'); thumb.style.setProperty('--bar', l.bar_opacity);
   const games = Array.from({ length: Math.ceil(1280 / p.pitch) }, (_, i) => `<i class="game" style="${box({ left: p.first + i * p.pitch - l.tile_size / 2, top: p.rowY - l.tile_size / 2, width: l.tile_size, height: l.tile_size })}">${i ? '' : '<i class="ring"></i>'}</i>`);
-  const nav = KEYS.map((b, i) => art(b, t).replace('class="art"', `class="art" style="left:${(p.barW / 2 + (i - 4) * l.bar_spacing) * k * 4}px"`));      // 4: .art is zoomed to a quarter
-  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.first, top: p.titleLow - 54 })}"></i>${games.join('')}<i class="bar" style="${box({ left: 640 + p.barX - p.barW / 2, top: p.barY - 64, width: p.barW })}">${nav.join('')}</i>`;
+  const nav = KEYS.map((b, i) => art(b, t).replace('class="art"', `class="art" style="left:${(p.barW / 2 + (i - 4) * l.bar_spacing + (l.buttons[b]?.[0] || 0)) * k * 4}px;translate:-50% ${-(l.buttons[b]?.[1] || 0) * k * 4}px"`));      // 4: .art is zoomed to a quarter
+  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - 54 })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}<i class="bar" style="${box({ left: 640 + p.barX - p.barW / 2, top: p.barY - 64, width: p.barW })}">${nav.join('')}</i>`;
   return thumb;
 }
 function presetCard(p) {
@@ -781,17 +845,28 @@ const KEY = { a: 'M23 42.500 32 21 41 42.500M26 36H38', b: 'M25 21.500V42.500H33
 const keyMask = d => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><mask id="m"><circle cx="32" cy="32" r="32" fill="#fff"/><path d="${d}" transform="translate(-11.200 -11.200) scale(1.350)" fill="none" stroke="#000" stroke-width="4.800"/></mask><rect width="64" height="64" mask="url(#m)"/></svg>`)}")`;
 let icons = null, iconsFrom = null, navMode;
 function art(k, t = state) {     // one button of the bar as it is drawn on the console
-  const { image } = t.icons[k], color = t.icons[k].color[mode], n = KEYS.indexOf(k), shape = (url, ink, kind) => `<u class="${kind || ''}" style="--ink:${ink};--shape:url('${encodeURI(url)}')"></u>`;
-  const ink = color || S.icons[mode][k], set = own(t), base = k === 'online' && (icons || ns2Icons || image || color || set) ? `<s style="--ink:${ink}"></s>` : '', on = base ? '#fff' : ink;
+  const { image, size } = t.icons[k], color = t.icons[k].color[mode], n = KEYS.indexOf(k), shape = (url, ink, kind) => `<u class="${kind || ''}" style="--ink:${ink};--shape:url('${encodeURI(url)}')${kind && kind !== 'ns2' && size !== S.icon_size[0] ? `;scale:${size / S.icon_size[0]}` : ''}"></u>`;
+  const ink = color || S.icons[mode][k], set = S.icon_sets[t.icons[k].set || t.icon_set], base = k === 'online' && (icons || ns2Icons || image || color || set) ? `<s style="--ink:${ink}"></s>` : '', on = base ? '#fff' : ink;
   const pic = image ? shape(image, on, 'mine') : set ? shape(set[k], on, 'set') : ns2Icons ? shape(ns2Icons.shapes[n], on, 'ns2') : icons ? base ? shape(icons.logo, on) : color ? shape(icons.nav[mode][n], on) : `<img alt="" draggable="false" src="${icons.nav[mode][n]}">`
     : `<svg viewBox="0 0 24 24" style="--ink:${base ? on : color || t[mode].text}">${NAV[n]}</svg>`;
   return `<b class="art">${base}${pic}</b>`;
+}
+// what pressing a button does to its icon (patches/custom_icon.py MOVES); the console's own icons keep their own animation, not drawn here
+function playPress(button) {
+  const icon = button.querySelector('.set, .mine'), k = button.dataset.icon, move = S.moves[state.icons[k].press || S.press[k]]; if (!icon || !move || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const curves = Object.fromEntries(move), last = Math.max(...Object.values(curves).map(k => k.at(-1)[0]));
+  const at = (target, f, rest) => {                // the console's hermite curve with slopes 0
+    const k = curves[target]; if (!k) return rest; const i = k.findIndex(([t]) => t > f); if (i < 0) return k.at(-1)[1];
+    const [f0, a] = k[i - 1], [f1, b] = k[i], t = (f - f0) / (f1 - f0); return a + (b - a) * t * t * (3 - 2 * t);
+  };
+  const frames = Array.from({ length: last + 1 }, (_, f) => ({ transform: `translate(${at(0, f, 0)}px, ${-at(1, f, 0)}px) rotate(${-at(5, f, 0)}deg) scale(${at(6, f, 1)}, ${at(7, f, 1)})` }));
+  icon.getAnimations().forEach(a => a.cancel()); icon.animate(frames, last * 1000 / 60);
 }
 const HUD = '12:30\u2003' + '85%';
 // centre from the right edge and size of each part, from the console's HudTime and HudBatteryNum; without its battery and signal icons
 const HUD_AT = [['1', 142], ['2', 126], [':', 111], ['3', 96], ['0', 80], ['8', 38, .95], ['5', 24, .95], ['%', 8]];
 let hudDigits;
-const SETS = { 'From a console': { standard: 'Console', ns2: 'New Gen' }, 'Icon sets': { modern: 'Modern', geometric: 'Geometric', formal: 'Formal', glass: 'Glass', everyday: 'Everyday', cute: 'Cute', monsters: 'Monsters', cozy: 'Cozy town', retro: 'Retro', arcade: 'Arcade' }, 'Classic icons, by style': { rounded: 'Rounded', thin: 'Thin', bold: 'Bold', solid: 'Solid', duotone: 'Two-tone', sharp: 'Sharp', pixel: 'Pixel' } }, own = (t = state) => S.icon_sets[t.icon_set];
+const own = (t = state) => S.icon_sets[t.icon_set];
 const NOTES = { 'From a console': ' · “Console” uses the default Switch icons' };
 for (const g in SETS) { $('sets').append(el('small', '', g + (NOTES[g] || ''))); for (const v in SETS[g]) { const b = el('button'), face = el('span', 'art'); b.type = 'button'; b.dataset.v = v; b.append(face, SETS[g][v]); $('sets').append(b); } }
 function showStyles() {          // the controllers icon of every set
@@ -869,15 +944,18 @@ function partOf(e) {
 let dragged = false;
 $('screen').onpointerdown = e => {
   dragged = false; const part = tab === 'layout' && e.button === 0 && e.target.closest('[data-drag]'); if (!part) return;
-  const keys = part.dataset.drag.split(' '), from = { ...state.layout, bar_x: place(state.layout).barX }, scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
+  const one = isFree() && e.target.closest('[data-icon]')?.dataset.icon, keys = (isFree() && part.dataset.free || part.dataset.drag).split(' '), from = { ...state.layout, bar_x: place(state.layout).barX }, start = state.layout.buttons[one] || [0, 0], scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
   $('screen').onpointermove = m => {
     const dx = (m.clientX - x) * scale, dy = (y - m.clientY) * scale; if (!dragged) { if (Math.hypot(dx, dy) < 4) return; dragged = true; $('screen').setPointerCapture(e.pointerId); }
-    edit('drag', () => { for (const k of keys) { const [, lo, hi] = num('layout.' + k); state.layout[k] = Math.max(lo, Math.min(hi, Math.round(from[k] + (k === 'bar_x' ? dx : dy)))); } });
+    edit('drag', () => {
+      if (one) return [dx, dy].forEach((d, n) => moveButton(one, n, Math.round(Math.max(S.free_button[0], Math.min(S.free_button[1], start[n] + d)))));
+      for (const k of keys) { const [lo, hi] = limits('layout.' + k); state.layout[k] = Math.max(lo, Math.min(hi, Math.round(from[k] + (k.endsWith('_x') ? dx : dy)))); } });
   };
   $('screen').onpointerup = $('screen').onpointercancel = () => { $('screen').onpointermove = $('screen').onpointerup = $('screen').onpointercancel = null; lastKey = ''; };
 };
 $('screen').onclick = e => {
   if (dragged) { dragged = false; return; }
+  const button = e.target.closest('[data-icon]'); if (button) playPress(button);
   const part = partOf(e.target); if (tab === 'icons' && part !== 'digits' && !part.startsWith('icons-')) return;
   const d = document.querySelector(`[data-part="${part}"]`); d.scrollIntoView({ block: 'nearest' });
   d.classList.remove('found'); void d.offsetWidth; d.classList.add('found'); const i = d.querySelector('input:not([type=color]), button:not(.reset)'); i.focus({ preventScroll: true }); i.select?.();

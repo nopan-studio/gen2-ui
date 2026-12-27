@@ -567,6 +567,9 @@ def theme_colours(t):
             out[block, H.BLACK_ID], out[block, H.WHITE_ID] = (
                 (th.shown(block, 'background'), th.gradient_colours[block]) if th.gradient_colours else
                 H.mix(th.shown(block, 'background'), th.picture_strength))
+        if th.title_colours:
+            from ..patches.home_layout import TITLE_ID
+            out[block, TITLE_ID] = th.title_colours[block]
         for k, icon in th.icons.items():
             if icon.colours:
                 from ..patches.custom_icon import COLOUR_IDS

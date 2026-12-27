@@ -66,6 +66,8 @@ static bool flvc_ok(const uint8_t *d) {
 static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
     static const double LOW[TL_COUNT] = {200, 8, -20, 18, 0, -200, -20, 90, 0, -20, -30};
     static const double HIGH[TL_COUNT] = {280, 60, 30, 36, 40, 200, 60, 130, 100, 20, 30};
+    static const double FREE_LOW[TL_COUNT] = {120, 0, -400, 10, -600, -1000, -200, 50, 0, -680, -60};      // theme.py FREE_LIMITS
+    static const double FREE_HIGH[TL_COUNT] = {400, 200, 400, 72, 400, 1000, 650, 200, 100, 60, 500};
     if (!memcmp(id, "NAME", 4)) return text(t->name, sizeof t->name, d, n);
     if (!memcmp(id, "AUTH", 4)) return text(t->author, sizeof t->author, d, n);
     if (!memcmp(id, "LOOK", 4)) {
@@ -103,7 +105,33 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
     if (!memcmp(id, "LAYO", 4)) {
         if (n != 8 * TL_COUNT) return false;
         t->has_layout = true;
-        for (int i = 0; i < TL_COUNT; i++) if (!range(t->layout[i] = rdd(d + 8 * i), LOW[i], HIGH[i])) return false;
+        for (int i = 0; i < TL_COUNT; i++)
+            if (!range(t->layout[i] = rdd(d + 8 * i), t->free ? FREE_LOW[i] : LOW[i], t->free ? FREE_HIGH[i] : HIGH[i])) return false;
+        return true;
+    }
+    if (!memcmp(id, "FREE", 4)) {                // comes before LAYO
+        if (n != 8 * (TP_COUNT + 2 * THEME_BUTTONS)) return false;
+        t->free = true;
+        for (int i = 0; i < TP_COUNT + 2 * THEME_BUTTONS; i++) {
+            double v = rdd(d + 8 * i);
+            if (!range(v, -1200, 1200)) return false;
+            if (i < TP_COUNT) t->places[i] = v; else t->moved[(i - TP_COUNT) / 2][(i - TP_COUNT) % 2] = v;
+        }
+        return true;
+    }
+    if (!memcmp(id, "TITL", 4)) {
+        if (n != 8 || d[0] >= TS_COUNT || d[1] > 1) return false;
+        t->title_style = d[0]; t->title_colour = d[1];
+        memcpy(t->title_rgb, d + 2, 6);
+        return true;
+    }
+    if (!memcmp(id, "BTNS", 4)) {
+        if (n != 9 * THEME_BUTTONS) return false;
+        t->has_buttons = true;
+        for (int i = 0; i < THEME_BUTTONS; i++) {
+            t->press[i] = d[9 * i];
+            if ((t->press[i] >= THEME_MOVES && t->press[i] != 255) || !range(t->icon_size[i] = rdd(d + 9 * i + 1), 24, 60)) return false;
+        }
         return true;
     }
     if (!memcmp(id, "PICT", 4)) {
@@ -129,7 +157,7 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
 bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
     memset(t, 0, sizeof *t);
     if (n < 16 || n > THEME_MAX_SIZE || memcmp(d, "G2TH", 4)) return fail(why, "not a theme file");
-    if (rd16le(d + 4) != 1) return fail(why, "the theme needs a newer version of this app");
+    if (rd16le(d + 4) != 1 && rd16le(d + 4) != 2) return fail(why, "the theme needs a newer version of this app");
     if (rd32le(d + 8) != n - 16 || crc32(crc32(0, NULL, 0), d + 16, (uInt)(n - 16)) != rd32le(d + 12)) return fail(why, "the theme file is damaged");
     size_t o = 16;
     bool look = false;
@@ -686,13 +714,55 @@ static const char *pane_texture(const Layout *l, const Part *p) {
     return e ? texture_name(l, rd16le(e + 44)) : "";
 }
 
-static void curve(uint8_t *p, int target) {      // the icon's bounce: patches/custom_icon.py BOUNCE
-    static const float K[4][2] = {{0, 1.0f}, {3, 0.8f}, {9, 1.1f}, {15, 1.0f}};
-    p[1] = target; wr16(p + 2, 2); wr16(p + 4, 4); wr32le(p + 8, 12);
-    for (int i = 0; i < 4; i++) { wrf(p + 12 + 12 * i, K[i][0]); wrf(p + 16 + 12 * i, K[i][1]); }
+// the ways an icon can move when its button is pressed: patches/custom_icon.py MOVES (tests/test_units.py compares them);
+// the first nine are the buttons' own
+typedef struct { int target, n; float keys[6][2]; } Curve;
+static const Curve MOVES[THEME_MOVES][2] = {
+    {{6, 6, {{0, 1}, {3, 0.84f}, {8, 1.14f}, {13, 0.95f}, {17, 1.06f}, {22, 1}}},
+     {7, 6, {{0, 1}, {3, 0.84f}, {8, 1.14f}, {13, 0.95f}, {17, 1.06f}, {22, 1}}}},   // beat
+    {{1, 6, {{0, 0}, {3, -2}, {9, 7}, {15, 0}, {18, 1.5f}, {21, 0}}},
+     {7, 5, {{0, 1}, {3, 0.84f}, {9, 1.06f}, {15, 0.92f}, {21, 1}}}},   // hop
+    {{5, 5, {{0, 0}, {4, -14}, {10, 10}, {16, -5}, {22, 0}}},
+     {0, 5, {{0, 0}, {4, -4.1f}, {10, 3}, {16, -1.5f}, {22, 0}}}},   // swing
+    {{6, 4, {{0, 1}, {3, 0.76f}, {9, 1.12f}, {15, 1}}},
+     {7, 4, {{0, 1}, {3, 0.76f}, {9, 1.12f}, {15, 1}}}},   // shutter
+    {{0, 5, {{0, 0}, {4, -4}, {10, 8}, {16, -2}, {21, 0}}},
+     {6, 4, {{0, 1}, {4, 0.9f}, {8, 1.12f}, {16, 1}}}},   // throw
+    {{5, 6, {{0, 0}, {3, 18}, {8, -15}, {13, 9}, {18, -4}, {22, 0}}}},   // shake
+    {{6, 4, {{0, 1}, {6, 0.06f}, {13, 1.08f}, {19, 1}}}},   // flip
+    {{5, 2, {{0, 0}, {20, -360}}}},   // turn
+    {{6, 4, {{0, 1}, {4, 0.74f}, {9, 0.74f}, {19, 1}}},
+     {7, 4, {{0, 1}, {4, 0.74f}, {9, 0.74f}, {19, 1}}}},   // push
+    {{6, 4, {{0, 1}, {3, 0.8f}, {9, 1.1f}, {15, 1}}},
+     {7, 4, {{0, 1}, {3, 0.8f}, {9, 1.1f}, {15, 1}}}},   // bounce
+};
+
+// a table value as the decimal it was written as, in double, as Python has it
+#define DEC(f) (rint((double)(f) * 1000) / 1000)
+
+// the animation entry of the icon's pane with those curves (hermite keys, slopes 0) -> its size
+static uint32_t press_entry(uint8_t e[256], int move, double size) {
+    int tags = MOVES[move][1].n ? 2 : 1;
+    uint32_t at = 8 + 4 * tags;                  // from the tag
+    memset(e, 0, 256);
+    strcpy((char *)e, OWN_PANE);
+    e[28] = 1; wr32le(e + 32, 36);
+    memcpy(e + 36, "FLPA", 4); e[40] = tags;
+    for (int c = 0; c < tags; c++) {
+        const Curve *v = &MOVES[move][c];
+        uint8_t *p = e + 36 + at;
+        wr32le(e + 44 + 4 * c, at);
+        p[1] = v->target; wr16(p + 2, 2); wr16(p + 4, v->n); wr32le(p + 8, 12);
+        for (int i = 0; i < v->n; i++) {         // 0, 1: a way in px, larger with the icon
+            wrf(p + 12 + 12 * i, v->keys[i][0]);
+            wrf(p + 16 + 12 * i, v->target < 2 ? DEC(v->keys[i][1]) * (size / 40) : v->keys[i][1]);
+        }
+        at += 12 + 12 * v->n;
+    }
+    return 36 + at;
 }
 
-static bool icon_pane(Layout *l, const char *texture) {
+static bool icon_pane(Layout *l, const char *texture, double size) {
     int src = -1, base = lyt_find(l, "pic1", "P_PictBase"), grp = -1;
     for (int i = 0; i < l->n && src < 0; i++) if (!memcmp(l->s[i].tag, "pic1", 4) && !strcmp(pane_texture(l, &l->s[i]), texture)) src = i;
     for (int i = 0; i < l->n && grp < 0; i++)
@@ -713,7 +783,7 @@ static bool icon_pane(Layout *l, const char *texture) {
     p[0] = l->s[base].p[0] | 1; p[1] = l->s[base].p[1]; p[2] = 255;
     static const float UV[8] = {0, 0, 1, 0, 0, 1, 1, 1};
     memset(p + POS, 0, 24);                      // position and rotation
-    wrf(p + SCALE, 1); wrf(p + SCALE + 4, 1); wrf(p + SIZE, 40); wrf(p + SIZE + 4, 40);
+    wrf(p + SCALE, 1); wrf(p + SCALE + 4, 1); wrf(p + SIZE, size); wrf(p + SIZE + 4, size);
     for (int k = 0; k < 8; k++) wrf(p + UVS + 4 * k, UV[k]);
     int at = !memcmp(l->s[base + 1].tag, "usd1", 4) ? base + 2 : base + 1;
     bool has = !memcmp(l->s[src + 1].tag, "usd1", 4);
@@ -730,22 +800,22 @@ static bool set_icon(const Theme *t, Members *m, int k) {
     snprintf(anim, sizeof anim, "anim/%s_Effect.bflan", BUTTONS[k].layout);
     Layout l;
     NEED(lyt_open(&l, m, lyt));
-    bool ok = icon_pane(&l, BUTTONS[k].texture) && lyt_save(&l, m, lyt);
+    double size = t->has_buttons ? t->icon_size[k] : 40;
+    int press = t->has_buttons ? t->press[k] : k;
+    bool ok = icon_pane(&l, BUTTONS[k].texture, size) && lyt_save(&l, m, lyt);
     lyt_free(&l);
     NEED(ok);
-    // the press animation: only the flash and the news glow stay, and the icon gets a bounce
+    // the press animation: only the flash and the news glow stay, and the icon gets its movement
     size_t n;
     uint8_t *d = edit(m, anim, &n);
     Anim a;
     NEED(d && anim_open(&a, d, n));
-    uint8_t own[36 + 16 + 2 * 60] = OWN_PANE;
-    own[28] = 1; wr32le(own + 32, 36);
-    memcpy(own + 36, "FLPA", 4); own[40] = 2; wr32le(own + 44, 16); wr32le(own + 48, 76);
-    curve(own + 52, 6); curve(own + 112, 7);
+    uint8_t own[256];                            // 36 + 16 + 2 curves of up to 84
+    uint32_t own_n = press < THEME_MOVES ? press_entry(own, press, size) : 0, last = a.count + (own_n > 0);
     Buf b = {0}, body = {0};
     uint32_t kept = 0, offs[64];
-    for (uint32_t i = 0; ok && i <= a.count; i++) {
-        uint32_t en = sizeof own;
+    for (uint32_t i = 0; ok && i < last; i++) {
+        uint32_t en = own_n;
         uint8_t *e = i < a.count ? anim_entry(&a, i, &en) : own;
         ok = e != NULL;
         if (!ok || (i < a.count && strncmp((char *)e, "P_Effect", 28) && strncmp((char *)e, "N_ActiveEffect", 28))) continue;
@@ -825,24 +895,25 @@ static bool arrange(const Theme *t, Members *m) {
     NEED((p = pane(d, n, "L_BtnChangeUser", PANES)));
     move(p, 0, -(v[TL_TILE_SIZE] - TILE) / 2);
     static const char *const ROWS[] = {"N_ScrollArea", "N_ScrollWindow", "T_Blank", "N_GameRoot"};
-    for (int i = 0; i < 4; i++) { NEED((p = pane(d, n, ROWS[i], PANES))); move(p, 0, v[TL_ROW_Y]); }
+    for (int i = 0; i < 4; i++) { NEED((p = pane(d, n, ROWS[i], PANES))); move(p, t->places[TP_ROW_X], v[TL_ROW_Y]); }
     double bar = 844.0 + 8 * (v[TL_BAR_SPACING] - 92.5), room = 620.0 - bar / 2, x = v[TL_BAR_X];
     if (room < 0) room = 0;
-    x = x > room ? room : x < -room ? -room : x;
+    if (!t->free) x = x > room ? room : x < -room ? -room : x;
     NEED((p = pane(d, n, "N_System", PANES)));
     move(p, x, v[TL_BAR_Y]);
     static const char *const NAV[] = {"L_BtnLR", "L_BtnNoti", "L_BtnShop", "L_BtnPvr", "L_BtnSplay", "L_BtnCtrl", "L_BtnVgc", "L_BtnSet", "L_BtnPow"};
-    for (int i = 0; i < 9; i++) { NEED((p = pane(d, n, NAV[i], PANES))); wrf(p + POS, (i - 4) * v[TL_BAR_SPACING]); }
+    for (int i = 0; i < 9; i++) { NEED((p = pane(d, n, NAV[i], PANES))); wrf(p + POS, (i - 4) * v[TL_BAR_SPACING] + t->moved[i][0]); wrf(p + POS + 4, rdf(p + POS + 4) + t->moved[i][1]); }
     NEED((p = pane(d, n, "P_NavPill", PANES)));
     wrf(p + SIZE, bar);
     p[2] = (uint8_t)rint(255 * v[TL_BAR_OPACITY] / 100);
-    NEED((p = pane(d, n, "N_MyPage", PANES))); move(p, v[TL_TOP_INSET], v[TL_TOP_Y]);
-    NEED((p = pane(d, n, "L_ChildLock", PANES))); move(p, v[TL_TOP_INSET], v[TL_TOP_Y]);
-    NEED((p = pane(d, n, "L_Hud", PANES))); move(p, -v[TL_TOP_INSET], v[TL_TOP_Y]);
+    double faces = v[TL_TOP_INSET] + t->places[TP_FACES_X];
+    NEED((p = pane(d, n, "N_MyPage", PANES))); move(p, faces, v[TL_TOP_Y] + t->places[TP_FACES_Y]);
+    NEED((p = pane(d, n, "L_ChildLock", PANES))); move(p, faces, v[TL_TOP_Y] + t->places[TP_FACES_Y]);
+    NEED((p = pane(d, n, "L_Hud", PANES))); move(p, -v[TL_TOP_INSET] + t->places[TP_HUD_X], v[TL_TOP_Y] + t->places[TP_HUD_Y]);
 
     double ratio = pitch / (TILE + GAP);
     if (ratio != 1) NEED(scaled_keys(m, "anim/RdtBase_BtnChangeUserPos.bflan", "N_BtnChangeUser", ratio, 0));
-    if (v[TL_TOP_INSET] != 0) NEED(scaled_keys(m, "anim/RdtBase_MyPage.bflan", "L_ChildLock", 1, v[TL_TOP_INSET]));
+    if (faces != 0) NEED(scaled_keys(m, "anim/RdtBase_MyPage.bflan", "L_ChildLock", 1, faces));
 
     NEED((d = edit(m, "blyt/RdtBtnIconGame.bflyt", &n)));
     double k = v[TL_TILE_SIZE] / TILE;
@@ -851,7 +922,7 @@ static bool arrange(const Theme *t, Members *m) {
     NEED((p = pane(d, n, "B_Hit", "bnd1")));
     wrf(p + SIZE, rdf(p + SIZE) * k); wrf(p + SIZE + 4, rdf(p + SIZE + 4) * k);
     NEED((p = pane(d, n, "N_Tip", "pan1")));
-    move(p, 0, (v[TL_TILE_SIZE] - TILE) / 2 + v[TL_TITLE_Y]);
+    move(p, t->places[TP_TITLE_X], (v[TL_TILE_SIZE] - TILE) / 2 + v[TL_TITLE_Y]);
 
     NEED((d = edit(m, "blyt/RdtBalloon.bflyt", &n)));
     double font = v[TL_TITLE_SIZE], h = font * 1.5 > 42.0 ? font * 1.5 : 42.0;
@@ -870,6 +941,54 @@ static bool arrange(const Theme *t, Members *m) {
     return true;
 }
 
+// patches/home_layout.py title_look
+static bool title_look(const Theme *t, Members *m) {
+    size_t n;
+    uint8_t *d, *p;
+    if (t->title_style == TS_HIDDEN) {
+        NEED((d = edit(m, "blyt/RdtBtnIconGame.bflyt", &n)) && (p = pane(d, n, "N_Tip", "pan1")));
+        p[0] &= ~1;
+    }
+    const char *file = "blyt/RdtBalloon.bflyt";
+    Layout l;
+    NEED(lyt_open(&l, m, file));
+    static const char *const TEXT[] = {"T_Main", "T_Sub"};
+    int s = t->title_style, mat = lyt_find(&l, "mat1", NULL), fill = lyt_find(&l, "pic1", "P_Color");
+    bool ok = mat >= 0 && fill >= 0 && fill + 1 < l.n && !memcmp(l.s[fill + 1].tag, "usd1", 4);
+    for (int i = 0; ok && i < 2; i++) {
+        int k = lyt_find(&l, "txt1", TEXT[i]);
+        if (!(ok = k >= 0 && l.s[k].n >= 148)) break;
+        p = l.s[k].p;
+        double w = rdf(p + 104);
+        if (s == TS_WIDE || s == TS_NARROW) wrf(p + 104, w * (s == TS_WIDE ? 1.2 : 0.82));
+        if (s == TS_SPACED) wrf(p + 112, w * 0.12);
+        if (s == TS_SLANTED) wrf(p + 88, 0.2);
+        if (s == TS_BOLD) {
+            p[86] |= 1;
+            wrf(p + 124, w * (1.0 / 24)); wrf(p + 128, 0); wrf(p + 132, 1); wrf(p + 136, 1);
+            memset(p + 140, 255, 8);
+        }
+        if (s != TS_BOLD && s != TS_SLANTED) continue;
+        ok = false;                              // the material of the same name: its mask adds up, does not replace
+        for (uint32_t j = 0; !ok && j < rd16le(l.s[mat].p); j++) {
+            uint32_t mn;
+            uint8_t *e = (uint8_t *)material(&l, j, &mn);
+            if (!e || mn < 52 || strncmp((char *)e, TEXT[i], 28) || memcmp(e + 48, "\1\1\0", 4)) continue;
+            e[50] = 1;
+            ok = true;
+        }
+    }
+    if (ok && t->title_colour) {
+        Usd u;
+        Buf b = {0};
+        ok = usd_parse(&u, l.s[fill + 1].p, l.s[fill + 1].n) && usd_bind(&u, 15, 0) && usd_build(&u, &b) && lyt_set(&l, fill + 1, &b);
+        buf_free(&b);
+    }
+    ok = ok && lyt_save(&l, m, file);
+    lyt_free(&l);
+    return ok;
+}
+
 // ---- files -------------------------------------------------------------------------------------------
 
 bool theme_archive(const Theme *t, const char *path, Members *m, const char **why) {
@@ -881,6 +1000,7 @@ bool theme_archive(const Theme *t, const char *path, Members *m, const char **wh
         if (t->rainbow) NEED(turning_cursor(t, m));
         if (t->picture) NEED(picture(t, m));
         if (t->has_layout) NEED(arrange(t, m));
+        if (t->title_style || t->title_colour) NEED(title_look(t, m));
         for (int k = 0; k < THEME_BUTTONS; k++) {
             if (t->icon[k]) NEED(set_icon(t, m, k));
             if (t->icon_colour[k]) NEED(set_colour(m, k));

@@ -6,8 +6,11 @@
 
 #define THEME_MAX_SIZE (4u << 20)
 #define THEME_BUTTONS 9
+#define THEME_MOVES 10
 enum { TL_TILE_SIZE, TL_TILE_GAP, TL_ROW_Y, TL_TITLE_SIZE, TL_TITLE_Y, TL_BAR_X, TL_BAR_Y, TL_BAR_SPACING,
        TL_BAR_OPACITY, TL_TOP_Y, TL_TOP_INSET, TL_COUNT };
+enum { TP_ROW_X, TP_TITLE_X, TP_FACES_X, TP_FACES_Y, TP_HUD_X, TP_HUD_Y, TP_COUNT };                    // theme.FREE_PLACES
+enum { TS_REGULAR, TS_BOLD, TS_SLANTED, TS_WIDE, TS_NARROW, TS_SPACED, TS_HIDDEN, TS_COUNT };        // theme.TITLE_STYLES
 enum { TC_BACKGROUND, TC_PLATE, TC_DIALOG, TC_CARD, TC_SELECT, TC_TEXT, TC_SUBTEXT, TC_ACCENT, TC_LINE, TC_ONLINE, TC_COUNT };
 
 typedef struct {
@@ -25,6 +28,12 @@ typedef struct {
     const uint8_t *palette; uint32_t npalette;   // 5 bytes each: block, id, r, g, b
     bool has_tiles, has_dialog, has_layout;
     double tiles, dialog, layout[TL_COUNT];
+    bool free;                                   // free placement: x to the right, y up; all 0 without it
+    double places[TP_COUNT], moved[THEME_BUTTONS][2];
+    int title_style; bool title_colour;
+    uint8_t title_rgb[2][3];                     // [light, dark]
+    bool has_buttons;                            // else every icon has its button's own movement and is 40 wide
+    uint8_t press[THEME_BUTTONS]; double icon_size[THEME_BUTTONS];
     const uint8_t *still, *rainbow, *flvc;       // NULL: the standard cursor
     uint32_t flvc_n;
     int frames;

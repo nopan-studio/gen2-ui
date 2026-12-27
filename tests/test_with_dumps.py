@@ -172,6 +172,7 @@ class HomeLayout(unittest.TestCase):
                     self.assertEqual(bntx.raw(f[tex], t), bntx.raw(std[tex], old[t['name']]), t['name'])
             names = [flan.entry_name(e) for e in flan.entries(f[anim])[2]]
             self.assertEqual((names[-1], 'P_Pict' in names), (custom_icon.OWN, False), k)
+            self.assertLessEqual(max(keys[-1][0] for keys in custom_icon.MOVES[custom_icon.PRESS[k]].values()), flan.frame_count(f[anim]), k)
             shot = icons.button(f[lyt], f[tex], table, 1)
             px = shot.getpixel((108, 108) if k != 'online' else (108, 24))
             self.assertEqual(px[:3], (0x12, 0x34, 0x56), k)
@@ -196,8 +197,8 @@ class HomeLayout(unittest.TestCase):
         Image.linear_gradient('L').save(b, 'PNG')
         pic = {'image': 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode(), 'blur': 0}
         ids, users = custom_icon.COLOUR_IDS, {}
-        look = theme.Theme({'icons': {b: {'color': {'dark': '#123456'}} for b in ids}, 'picture': pic})
-        mine = {*ids.values(), home_layout.BLACK_ID, home_layout.WHITE_ID}
+        look = theme.Theme({'icons': {b: {'color': {'dark': '#123456'}} for b in ids}, 'picture': pic, 'title': {'color': {'dark': '#123456'}}})
+        mine = {*ids.values(), home_layout.BLACK_ID, home_layout.WHITE_ID, home_layout.TITLE_ID}
         with tempfile.TemporaryDirectory() as d:
             for rel in build.build(NS1, None, d, theme=look):
                 raw = _dec(open(os.path.join(d, rel), 'rb').read())
@@ -214,7 +215,8 @@ class HomeLayout(unittest.TestCase):
                                     users.setdefault(n, set()).add(k)
                         at = v.find(b'usd1', at + 4)
         self.assertEqual(users, {ids[b]: {'blyt/%s.bflyt' % v[0]} for b, v in custom_icon.BUTTONS.items()}
-                         | dict.fromkeys((home_layout.BLACK_ID, home_layout.WHITE_ID), {'blyt/BgNml.bflyt'}))
+                         | dict.fromkeys((home_layout.BLACK_ID, home_layout.WHITE_ID), {'blyt/BgNml.bflyt'})
+                         | {home_layout.TITLE_ID: {'blyt/RdtBalloon.bflyt'}})
 
     def test_rounded_set(self):
         """The rounded icons and digits in a whole build: only the archives with digits change, only as asked."""

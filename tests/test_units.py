@@ -243,6 +243,12 @@ class Themes(unittest.TestCase):
         return dict(more, image='data:image/png;base64,' + base64.b64encode(b.getvalue()).decode())
 
     def test_layout_values(self):
+        for bad in ({'row_x': 5}, {'buttons': {'shop': [1, 2]}}, {'free': 1}, {'free': True, 'row_x': 9999}, {'free': True, 'buttons': {'shop': [1]}},
+                    {'free': True, 'buttons': {'x': [1, 2]}}, {'title_y': -100}):
+            self.assertRaises(theme.ThemeError, theme.Theme, {'layout': bad})
+        self.assertIsNone(theme.Theme({'layout': {'free': True, 'row_x': 0, 'buttons': {'shop': [0, 0]}}}).layout)
+        v = theme.Theme({'layout': {'free': True, 'title_y': -100, 'buttons': {'shop': [3, -4]}}}).layout
+        self.assertEqual((v['title_y'], v['hud_x'], v['buttons']), (-100, 0, {'shop': (3, -4)}))
         self.assertIsNone(theme.Theme({'layout': {'tile_size': 256, 'bar_spacing': 92.5}}).layout)
         v = theme.Theme({'layout': {'bar_y': 12}}).layout
         self.assertEqual((v['bar_y'], v['tile_size'], v['title_size']), (12, 256, 24))
@@ -340,6 +346,48 @@ class Themes(unittest.TestCase):
         for bad in ({'shpo': {}}, {'shop': 'x'}, {'shop': {'color': 'red'}}, {'shop': {'color': {'dark': 'red'}}}, {'shop': {'color': {'night': '#010203'}}}, {'shop': {'color': None}}, {'shop': {'size': 1}}):
             with self.assertRaises(theme.ThemeError, msg=str(bad)):
                 theme.Theme({'icons': bad})
+
+    def test_icon_options(self):
+        t = {'icon_set': 'cute', 'icons': {'shop': {'set': 'thin', 'press': 'flip', 'size': 50}, 'news': {'set': 'standard', 'press': 'flip'},
+                                           'power': {'press': 'push', 'size': 40}}}
+        icons = theme.Theme(t).icons
+        self.assertEqual((icons['shop'].set, icons['shop'].press, icons['shop'].size), ('thin', 'flip', 50))
+        self.assertNotIn('news', icons)                                               # the console's own icon keeps its animation
+        self.assertEqual(icons['power'], theme.Icon(set='cute'))
+        for bad in ({'set': 'x'}, {'press': 'x'}, {'size': 90}, {'size': '40'}):
+            self.assertRaises(theme.ThemeError, theme.Theme, {'icons': {'shop': bad}})
+
+    def test_title(self):
+        from gen2ui import device
+        from gen2ui.patches import home_layout, palette
+        self.assertEqual(theme.Theme({'title': {'style': 'regular', 'color': {}}}).title_colours, None)
+        data = {'title': {'style': 'bold', 'color': {'dark': '#010203'}}, 'light': {'accent': '#040506'}}
+        self.assertEqual(theme.Theme(data).title_colours, ((4, 5, 6), (1, 2, 3)))      # else the theme's accent
+        table = self.colours(data)
+        self.assertEqual([palette.get(table, b, home_layout.TITLE_ID)[:3] for b in (0, 1)], [(4, 5, 6), (1, 2, 3)])
+        for bad in ({'style': 'x'}, {'color': {'dark': 'red'}}, {'size': 1}):
+            self.assertRaises(theme.ThemeError, theme.Theme, {'title': bad})
+        for t, version in ((data, 2), ({}, 1), ({'icon_set': 'cute', 'layout': {'row_y': 5}}, 1), ({'layout': {'free': True, 'row_x': 5}}, 2),
+                           ({'icon_set': 'cute', 'icons': {'shop': {'size': 50}}}, 2)):
+            self.assertEqual(device.compile_theme(t)[4], version, t)
+
+    def test_press_movements(self):
+        """Every button has one, at rest at both ends, and the installer's table is the same."""
+        import re
+        from gen2ui.formats import flan
+        from gen2ui.patches.custom_icon import MOVES, PRESS
+        self.assertEqual((list(PRESS), list(PRESS.values())), (list(theme.ICONS), list(MOVES)[:9]))
+        for k, curves in MOVES.items():
+            self.assertTrue(1 <= len(curves) <= 2, k)
+            for target, keys in curves.items():
+                frames, rest = [f for f, _ in keys], 1 if target in (flan.SX, flan.SY) else 0
+                self.assertEqual((frames[0], frames), (0, sorted(set(frames))), k)
+                self.assertTrue(frames[-1] < 28 and len(keys) <= 6, k)
+                self.assertEqual((keys[0][1], keys[-1][1] % 360), (rest, rest), k)
+        with open(os.path.join(os.path.dirname(__file__), '..', 'installer', 'source', 'core', 'theme.c'), encoding='utf8') as f:
+            table = f.read().split('MOVES[THEME_MOVES][2] = {\n')[1].split('\n};')[0]
+        numbers = [float(v) for v in re.findall(r'-?[0-9.]+', re.sub('//.*', '', table))]
+        self.assertEqual(numbers, [v for c in MOVES.values() for t, k in c.items() for v in (t, len(k), *sum(k, ()))])
 
     def test_icon_colours_per_theme(self):
         from gen2ui.patches import custom_icon
