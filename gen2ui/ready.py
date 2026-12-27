@@ -62,7 +62,7 @@ _THEMES = {
         '1e1e2e 313244 313244 45475a 45475a cdd6f4 a6adc8 cba6f7 6c7086 a6e3a1',
         'f5c2e7 cba6f7 fab387 89b4fa', 'cute', ('8839ef d20f39 fe640b 40a02b 179299 1e66f5 8839ef', '8839ef f38ba8 fab387 a6e3a1 94e2d5 89b4fa cba6f7'),
         corners={'tiles': 28, 'dialog': 20}, gradient=_gradient('mist', 'eff1f5 1e1e2e', 'f0d3ee 4a3c66', 140),
-        games={'size': 82, 'opacity': 85, 'tilt': 10, 'lean': True, 'move': 'bounce'},
+        games={'size': 82, 'opacity': 85, 'tilt': 10, 'move': 'bounce'},
         bar={'border': 3, 'border_color': _both('8839ef', 'cba6f7')}),
     'Dracula': _scheme(
         'vampire purple pink dark alucard',
@@ -70,7 +70,7 @@ _THEMES = {
         '282a36 343746 343746 424450 44475a f8f8f2 a9b2d6 bd93f9 6272a4 50fa7b',
         'ff79c6 bd93f9 8be9fd ff5555', 'solid', ('a3144d cb3a2a a34d14 846e15 14710a 036a96 644ac9', 'c43a8b ff5555 ffb86c f1fa8c 50fa7b 8be9fd bd93f9'),
         corners={'tiles': 16, 'dialog': 14}, gradient=_gradient('corner', 'fffbeb 282a36', 'e3dbf7 5a4587', 135),
-        games={'size': 80, 'opacity': 70, 'tilt': 14, 'lean': True, 'move': 'flip'},
+        games={'size': 80, 'opacity': 70, 'tilt': 14, 'move': 'flip'},
         bar={'border': 2, 'border_color': _both('a3144d', 'ff79c6')}),
     'Nord': _scheme(
         'arctic ice blue cold north snow',
@@ -106,7 +106,7 @@ _THEMES = {
         '2d353b 3d484d 3d484d 4a5459 475258 d3c6aa 9da9a0 a7c080 7a8478 83c092',
         'd3c6aa a7c080 dbbc7f 83c092', 'cozy', ('5d7500 5d7500 b8570f 2a8463 2b7ba6', '6d8a3c a7c080 e69875 83c092 7fbbb3 dbbc7f'),
         corners={'tiles': 20, 'dialog': 16}, gradient=_gradient('sweep', 'fdf6e3 2d353b', 'd9e2b4 425240', 200),
-        games={'size': 86, 'tilt': 8, 'lean': True, 'drop': 8, 'move': 'hop'}, bar={'thickness': 112}),
+        games={'size': 86, 'tilt': 8, 'drop': 8, 'move': 'hop'}, bar={'thickness': 112}),
     'Solarized': _scheme(
         'classic teal beige blue sun',
         'fdf6e3 eee8d5 eee8d5 fffcf2 eee8d5 073642 586e75 1f74b1 93a1a1 6b7a00',
@@ -138,14 +138,14 @@ _THEMES = {
         '011627 0b253a 0b253a 234d70 1d3b53 d6deeb 8ba0b8 82aaff 5f7e97 22da6e',
         '82aaff c792ea f78c6c 21c7a8', 'thin', ('994cc3 994cc3 288ed7 0c969b', '7e57c2 82aaff c792ea 21c7a8 f78c6c'),
         corners={'tiles': 26, 'dialog': 20}, gradient=_gradient('edges', 'fbfbfb 011627', 'd5e4f3 143c63'),
-        games={'size': 75, 'opacity': 55, 'tilt': 12, 'lean': True, 'drop': 10, 'move': 'spin'}, bar={'names': False}),
+        games={'size': 75, 'opacity': 55, 'tilt': 12, 'drop': 10, 'move': 'spin'}, bar={'names': False}),
     "SynthWave '84": _scheme(
         'synthwave neon retro eighties pink cyan arcade sunset',
         'f4eefb fbf8ff fbf8ff ffffff e9defa 2a2139 6a5d86 b0248c b3a2cf 128a5b',
         '262335 34294f 34294f 4d3d78 463465 ffffff b6b1d8 ff7edb 7a62a8 72f1b8',
         '36f9f6 ff7edb fede5d fe4450', 'arcade', ('b0248c b0248c 0a7f8c c2410c 7a3fc0', 'c23a9c ff7edb 36f9f6 fede5d 72f1b8 ff8b39'),
         corners={'tiles': 4, 'dialog': 4}, gradient=_gradient('straight', 'f4eefb 241b2f', 'f7c9e6 7a2f7d', 180),
-        games={'size': 85, 'width': 80, 'opacity': 70, 'tilt': 10, 'lean': True, 'move': 'flip'},
+        games={'size': 85, 'width': 80, 'opacity': 70, 'tilt': 10, 'move': 'flip'},
         bar={'back': 'screen', 'thickness': 92, 'border': 3, 'border_color': _both('0a9fae', '36f9f6')}),
     'Kanagawa': _scheme(
         'japan wave ink lotus blue sea',

@@ -393,7 +393,7 @@ function filled(t = {}) {        // theme file -> every value filled in, not yet
     cursor: { colors: [...(t.cursor?.colors || S.cursor)], turn_frames: t.cursor?.turn_frames ?? num('cursor.turn_frames')[0] },
     corners: { tiles: t.corners?.tiles ?? num('corners.tiles')[0], dialog: t.corners?.dialog ?? num('corners.dialog')[0] },
     layout: layoutOf(t.layout), title: { style: t.title?.style || 'regular', color: iconColour(t.title?.color) }, picture: { image: null, ...standard('picture'), ...t.picture },
-    games: known({ ...standard('games'), lean: false, move: 'none' }, t.games), bar: { ...known({ back: 'fitted', names: true, ...standard('bar') }, t.bar), border_color: iconColour(t.bar?.border_color) },
+    games: known({ ...standard('games'), move: 'none' }, t.games), bar: { ...known({ back: 'fitted', names: true, ...standard('bar') }, t.bar), border_color: iconColour(t.bar?.border_color) },
     gradient: { type: S.gradients[0], ...standard('gradient'), ...S.gradient, ...t.gradient, from: iconColour(t.gradient?.from) },
     background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
 }
@@ -421,7 +421,7 @@ function slim(s) {               // only what differs from the standard look
   if (Object.keys(c).length) o.cursor = c;
   const r = Object.entries(s.corners).filter(([k, v]) => v !== num('corners.' + k)[0]); if (r.length) o.corners = Object.fromEntries(r);
   const l = Object.entries(s.layout).filter(([k, v]) => v !== num('layout.' + k)[0]); if (l.length) o.layout = Object.fromEntries(l);
-  for (const [sect, rest] of [['games', { move: 'none', lean: false }], ['bar', { back: 'fitted', names: true }]]) { const d = Object.entries(s[sect]).filter(([k, v]) => k !== 'border_color' && (k !== 'lean' || s.games.tilt) && v !== (k in rest ? rest[k] : num(sect + '.' + k)[0])); if (d.length) o[sect] = Object.fromEntries(d); }
+  for (const [sect, rest] of [['games', { move: 'none' }], ['bar', { back: 'fitted', names: true }]]) { const d = Object.entries(s[sect]).filter(([k, v]) => k !== 'border_color' && v !== (k in rest ? rest[k] : num(sect + '.' + k)[0])); if (d.length) o[sect] = Object.fromEntries(d); }
   const some = c => Object.fromEntries(Object.entries(c).filter(([, v]) => v)), edge = some(s.bar.border_color); if (s.bar.border && Object.keys(edge).length) o.bar.border_color = edge;
   if (s.background === 'picture' && s.picture.image) o.picture = Object.fromEntries(Object.entries(s.picture).filter(([k, v]) => k === 'image' || v !== num('picture.' + k)[0]));
   if (s.background === 'gradient') { const { type, angle, light, dark } = s.gradient, from = some(s.gradient.from); o.gradient = { type, light, dark, ...(Object.keys(from).length && { from }), ...(S.gradient_turns.includes(type) && { angle }) }; }
@@ -510,14 +510,13 @@ numberRow($('games'), 'layout', 'tile_gap', 'Space between tiles', '', px, 2);
 numberRow($('games'), 'layout', 'row_y', 'Up or down', '', upDown, 1);
 // the look of games that are not selected (patches/home_layout.py pick)
 {
-  const plain = { size: 100, width: 100, opacity: 100, tilt: 0, lean: false, drop: 0, move: 'none' };
+  const plain = { size: 100, width: 100, opacity: 100, tilt: 0, drop: 0, move: 'none' };
   const WAYS = { 'Plain': {}, 'Spotlight': { size: 75, opacity: 70, move: 'bounce' }, 'Faded': { opacity: 35 },
-    'Lean in': { size: 85, tilt: 12, lean: true, move: 'bounce' }, 'Lean away': { size: 85, tilt: -12, lean: true }, 'Cover flow': { size: 88, width: 60, tilt: 7, lean: true, opacity: 85 },
-    'Tilted': { size: 85, tilt: 12 }, 'Slim': { size: 92, width: 60, move: 'stretch' }, 'Spines': { width: 30, opacity: 80, move: 'stretch' },
+    'Cover flow': { size: 88, width: 45, opacity: 85, move: 'flip' }, 'Tilted': { size: 85, tilt: 12 }, 'Slim': { size: 92, width: 60, move: 'stretch' }, 'Spines': { width: 30, opacity: 80, move: 'stretch' },
     'Lowered': { size: 90, drop: 24, move: 'hop' }, 'Small': { size: 60 }, 'Hidden': { opacity: 0, move: 'flip' } };
   // the picture is drawn from the style itself, with the middle game selected like in the drawing; only `drop` is exaggerated
-  const card = (x, g, passed) => { const h = .14 * g.size, w = h * g.width / 100, y = 15 + g.drop * .14; return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(2, w / 2)}" opacity="${x === 24 ? 1 : g.opacity / 200}" transform="rotate(${-tiltOf(g, passed)} ${x} ${y})"/>`; };
-  const picture = way => { const g = { ...plain, ...way }; return card(8.5, g, true) + card(24, plain) + card(39.5, g, false); };
+  const card = (x, g) => { const h = .14 * g.size, w = h * g.width / 100, y = 15 + g.drop * .14; return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(2, w / 2)}" opacity="${x === 24 ? 1 : g.opacity / 200}" transform="rotate(${-g.tilt} ${x} ${y})"/>`; };
+  const picture = way => { const g = { ...plain, ...way }; return card(8.5, g) + card(24, plain) + card(39.5, g); };
   for (const [name, way] of Object.entries(WAYS)) { const b = el('button'); b.type = 'button'; b.dataset.v = name; b.innerHTML = `<svg viewBox="0 0 48 30" aria-hidden="true">${picture(way)}</svg>`; b.append(name); $('scrolls').append(b); }
   $('scrolls').onclick = e => {
     const v = e.target.closest('button')?.dataset.v; if (!v) return; step(() => { state.games = { ...plain, ...WAYS[v] }; }); demo();
@@ -527,11 +526,7 @@ numberRow($('games'), 'layout', 'row_y', 'Up or down', '', upDown, 1);
   numberRow(host, 'games', 'size', 'Size', '', percent, 5);
   numberRow(host, 'games', 'width', 'Width', 'Of the height', percent, 5);
   numberRow(host, 'games', 'opacity', 'Visibility', '', v => v ? percent(v) : 'Hidden', 5);
-  numberRow(host, 'games', 'tilt', 'Tilt', '', v => v ? `${Math.abs(v)}° ${state.games.lean ? v > 0 ? 'in' : 'out' : v > 0 ? 'left' : 'right'}` : 'Straight', 1);
-  const lean = el('div', 'row switch'), toggle = el('button'), about = el('span', '', 'Lean on the selected game'); about.append(el('small', '', 'Both sides tilt towards it')); lean.dataset.part = 'games-lean'; toggle.type = 'button'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-label', 'Lean on the selected game');
-  toggle.onclick = () => { step(() => { const g = state.games; g.lean = !g.lean; if (g.lean && !g.tilt) g.tilt = 12; }); demo(); }; lean.append(about, toggle); host.append(lean);
-  const known = el('p', 'hint', 'The console does not tell a game which side it is on. It looks right as you move right. When you go back, games you have already passed keep leaning right. “Try scrolling” above the drawing shows it.'); host.append(known);
-  rows.push(() => { const on = state.games.lean && !!state.games.tilt; toggle.setAttribute('aria-checked', on); known.hidden = !on; });
+  numberRow(host, 'games', 'tilt', 'Tilt', '', v => v ? `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'Straight', 1);
   numberRow(host, 'games', 'drop', 'Up or down', '', v => v ? `${Math.abs(v)} px ${v > 0 ? 'lower' : 'higher'}` : 'Level', 2);
   const c = el('div', 'setting'), pick = el('select', 'pickone'), l = el('span', '', 'When a game is selected'); c.dataset.part = 'games-move'; pick.setAttribute('aria-label', 'When a game is selected');
   for (const m of S.game_moves) pick.append(new Option({ none: 'Nothing extra', flip: 'Flip sideways', tumble: 'Flip over', spin: 'Spin', bounce: 'Bounce', hop: 'Hop', swing: 'Swing', stretch: 'Stretch' }[m], m));
@@ -764,13 +759,10 @@ function place(t, sel = 0) {     // where the HOME parts are on the screen, y do
     bar: { x: 640 + l.bar_x, y: 561 - l.bar_y, w: 844 + 8 * (l.bar_spacing - 92.5), h: t.bar.thickness, screen: t.bar.back === 'screen' } };
 }
 const buttonAt = (t, i) => (i - 4) * t.layout.bar_spacing;      // from the middle of the bar
-// passed: it was selected before, so with `lean` it leans to the right (patches/home_layout.py pick_entry)
-function tiltOf(g, passed) { return g.lean && passed ? -g.tilt : g.tilt; }
-const otherGame = (g, passed, k = 1) => ({ scale: `${g.size * g.width / 1e4} ${g.size / 100}`, rotate: -tiltOf(g, passed) + 'deg', translate: `0 ${g.drop * k}px`, opacity: g.opacity / 100 });
-let passedGames = new Set();     // of the drawing
+const otherGame = (g, k = 1) => ({ scale: `${g.size * g.width / 1e4} ${g.size / 100}`, rotate: -g.tilt + 'deg', translate: `0 ${g.drop * k}px`, opacity: g.opacity / 100 });
 function arrange() {
   const l = state.layout, p = place(state, chosenGame), b = p.bar, at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; }, tiles = document.querySelectorAll('#screen .tile');
-  tiles.forEach((e, i) => { const { x, y } = p.tile(i); at(e, { left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size }); Object.assign(e.style, i === chosenGame ? { scale: 1, rotate: '0deg', translate: '0 0', opacity: 1 } : otherGame(state.games, passedGames.has(i))); });
+  tiles.forEach((e, i) => { const { x, y } = p.tile(i); at(e, { left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size }); Object.assign(e.style, i === chosenGame ? { scale: 1, rotate: '0deg', translate: '0 0', opacity: 1 } : otherGame(state.games)); });
   const ring = document.querySelector('#screen .tile .ring'); if (ring.parentElement !== tiles[chosenGame]) tiles[chosenGame].append(ring);
   at($('title'), { left: p.titleX, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: l.title_size });
   const nav = $('nav').style; at($('nav'), { left: b.x - b.w / 2, top: b.y - b.h / 2, width: b.w, height: b.h }); nav.setProperty('--bar', l.bar_opacity);
@@ -781,16 +773,14 @@ function arrange() {
   $('steps').style.visibility = view === 'home' ? '' : 'hidden'; $('before').disabled = !chosenGame; $('after').disabled = chosenGame === GAMES_DRAWN - 1;
 }
 function choose(by) {            // the next or previous game, moving as on the console
-  const to = Math.max(0, Math.min(GAMES_DRAWN - 1, chosenGame + by)); if (to === chosenGame || view !== 'home') return; passedGames.add(chosenGame); chosenGame = to;
+  const to = Math.max(0, Math.min(GAMES_DRAWN - 1, chosenGame + by)); if (to === chosenGame || view !== 'home') return; chosenGame = to;
   $('screen').classList.add('moving'); arrange(); clearTimeout(choose.timer); choose.timer = setTimeout(() => $('screen').classList.remove('moving'), 350);
   const g = state.games, tile = document.querySelectorAll('#screen .tile')[to], s = g.size / 100, on = S.game_curves[g.move], last = S.game_frames; if (g.move === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const way = (rest, chosen, k) => [[0, rest], ...(on[k] || []), [last, chosen]], wide = way(s * g.width / 100, 1, 'x'), high = way(s, 1, 'y'), up = way(-g.drop, 0, 'up'), turn = way(g.tilt + (g.move === 'spin' ? 360 : 0), 0, 'turn'), seen = way(g.opacity / 100, 1);
   const value = (keys, f) => { const i = Math.max(1, keys.findIndex(([t]) => t >= f)), [f0, a] = keys[i - 1], [f1, b] = keys[i], t = (f - f0) / (f1 - f0); return a + (b - a) * t * t * (3 - 2 * t); };
   tile.animate(Array.from({ length: last + 1 }, (_, f) => ({ scale: `${value(wide, f)} ${value(high, f)}`, rotate: -value(turn, f) + 'deg', translate: `0 ${-value(up, f)}px`, opacity: value(seen, f) })), 300);
 }
-function restart(sel = 0) {      // as if HOME was just opened, `sel` games to the right
-  clearTimeout(demo.timer); chosenGame = sel; passedGames = new Set(Array(sel).keys());
-}
+function restart() { clearTimeout(demo.timer); chosenGame = 0; }
 function demo() {                // from the first game to the second: games on both sides, as in the pictures of the styles
   if (view !== 'home') return; restart(); arrange(); demo.timer = setTimeout(() => choose(1), 350);
 }
@@ -841,13 +831,13 @@ const READY = S.ready;            // gen2ui/ready.py; `short`: in the side panel
 const labelOf = p => p.label || p.theme.name.trim() || p.id;
 function use(p) {
   const before = saved(), loose = before ? !same(state, full(tidy(before.theme))) : !READY.some(r => same(state, full(r.theme)));
-  restart(p.theme.games?.lean ? 1 : 0); step(() => { state = filled(tidy(p.theme)); active = p.id || null; });
+  restart(); step(() => { state = filled(tidy(p.theme)); active = p.id || null; });
   if (loose) toast('Your unsaved changes were replaced.', 'Undo', undo);
 }
 function miniature(t) {          // HOME in small: the arrangement, icons and picture of theme t
-  const thumb = el('span', 'thumb'), l = t.layout, sel = t.games.lean && t.games.tilt ? 1 : 0, p = place(t, sel), b = p.bar, k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';');
+  const thumb = el('span', 'thumb'), l = t.layout, p = place(t), b = p.bar, k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';');
   paint(thumb.style, t, mode); thumb.style.setProperty('--tiles', t.corners.tiles * k + 'px'); thumb.style.setProperty('--bar', l.bar_opacity); thumb.style.setProperty('--edge', t.bar.border && Math.max(1, t.bar.border * k) + 'px'); thumb.style.setProperty('--edge-ink', edgeOf(t, mode));
-  const games = Array.from({ length: Math.min(12, Math.ceil(1280 / p.pitch)) }, (_, i) => { const { x, y } = p.tile(i), other = otherGame(t.games, i < sel, k); return `<i class="game" style="${box({ left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size })}${i !== sel ? ';' + Object.entries(other).map(e => e.join(':')).join(';') : ''}">${i !== sel ? '' : '<i class="ring"></i>'}</i>`; });
+  const games = Array.from({ length: Math.min(12, Math.ceil(1280 / p.pitch)) }, (_, i) => { const { x, y } = p.tile(i), other = otherGame(t.games, k); return `<i class="game" style="${box({ left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size })}${i ? ';' + Object.entries(other).map(e => e.join(':')).join(';') : ''}">${i ? '' : '<i class="ring"></i>'}</i>`; });
   const high = b.h * 1.28, area = b.screen ? { left: -120, top: b.y - high / 2, width: 1520, height: high } : { left: b.x - b.w / 2, top: b.y - high / 2, width: b.w, height: high };
   const nav = KEYS.map((key, i) => { return art(key, t).replace('class="art"', `class="art" style="left:${(b.x + buttonAt(t, i) - area.left) * k * 4}px;top:${(b.y - area.top) * k * 4}px;translate:-50% -50%"`); });      // 4: .art is zoomed to a quarter
   thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - 54 })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}<i class="bar" style="${box(area)}${b.screen ? ';border-radius:0' : ''}">${nav.join('')}</i>`;
@@ -862,7 +852,7 @@ function presetCard(p) {
 }
 function about({ theme: t }) {   // what a ready-made theme sets besides colours
   const set = Object.values(SETS).find(g => g[t.icon_set])?.[t.icon_set];
-  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.games && 'Games: ' + (t.games.opacity === 0 ? 'hidden' : t.games.lean ? 'leaning in' : t.games.tilt ? 'tilted' : t.games.width ? 'slim' : t.games.drop ? t.games.drop > 0 ? 'lower' : 'higher' : t.games.size ? 'smaller' : 'faded'), t.bar?.back && 'Full-width bar', t.bar?.border && 'Bar border', t.layout && 'Own layout'].filter(Boolean).join(' · ') || 'The standard look';
+  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.games && 'Games: ' + (t.games.opacity === 0 ? 'hidden' : t.games.tilt ? 'tilted' : t.games.width ? 'slim' : t.games.drop ? t.games.drop > 0 ? 'lower' : 'higher' : t.games.size ? 'smaller' : 'faded'), t.bar?.back && 'Full-width bar', t.bar?.border && 'Bar border', t.layout && 'Own layout'].filter(Boolean).join(' · ') || 'The standard look';
 }
 function showGallery() {
   const words = $('ready-search').value.toLowerCase().split(/\s+/).filter(Boolean), found = READY.filter(p => { const text = `${p.label} ${p.words} ${about(p)}`.toLowerCase(); return words.every(w => text.includes(w)); });

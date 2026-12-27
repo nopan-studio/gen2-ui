@@ -328,16 +328,12 @@ static void draw_shot(const Theme *t, bool light, int x, int y) {
         for (int i = 0; i < 160 * 90 * 3; i++) mixed[i] = (from[i % 3] * (255 - t->preview[i]) + to[i % 3] * t->preview[i] + 127) / 255;
         ui_picture(x, y, SHOT_W, SHOT_H, mixed, 160, 90, 1);
     } else if (t->preview) ui_picture(x, y, SHOT_W, SHOT_H, t->preview, 160, 90, t->preview_strength / 100.0f);
-    // the others as the theme shows them; if they lean on the selected game, that is the second one, to show both sides
-    double tilt = t->has_games ? t->games[TG_TILT] : 0;
-    int sel = tilt && t->lean ? 1 : 0;
-    double mx = 100 + size / 2 + sel * (size + gap), my = 328 - row_y;
+    double mx = 100 + size / 2, my = 328 - row_y;
     int tiles_y = y + H(my - size / 2);
-    for (int i = 5; i >= 0; i--) {
-        if (i == sel) continue;
+    for (int i = 5; i; i--) {                    // the selected game is the first; the others as the theme shows them
         double s = t->has_games ? size * t->games[TG_SIZE] / 100 : size, w = t->has_games ? s * t->game_width / 100 : s;
         uint32_t a = t->has_games ? (uint32_t)(t->games[TG_OPACITY] * 2.55) : 255;
-        float cx = x + (mx + (i - sel) * (size + gap)) / 2, cy = y + (my + (t->has_games ? t->game_drop : 0)) / 2, turn = i < sel ? tilt : -tilt;
+        float cx = x + (mx + i * (size + gap)) / 2, cy = y + (my + (t->has_games ? t->game_drop : 0)) / 2, turn = t->has_games ? -t->games[TG_TILT] : 0;
         float r = t->shown_tiles * w / 512;
         ui_rect_turned(cx, cy, w / 2, s / 2, r, turn, (rgb3(c[TC_CARD]) & 0xffffff) | a << 24);
         ui_rect_turned(cx, cy, w / 6, s / 6, r < w / 12 ? r : w / 12, turn, (rgb3(c[TC_LINE]) & 0xffffff) | a << 24);

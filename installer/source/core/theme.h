@@ -30,7 +30,7 @@ typedef struct {
     bool has_tiles, has_dialog, has_layout;
     double tiles, dialog, layout[TL_COUNT];
     bool has_games;                              // how games look that are not selected; size and opacity 100 without it
-    double games[TG_COUNT], game_width, game_drop; int game_move; bool lean;     // width: % of the height
+    double games[TG_COUNT], game_width, game_drop; int game_move;     // width: % of the height
     bool bar_screen, no_names, unusable;         // unusable: from before gen2ui/reach.py had the limits of the D-pad
     double bar_thick, bar_border;                // border: 0 without one
     uint8_t border_rgb[2][3];                    // [light, dark]

@@ -77,7 +77,7 @@ def anything(seed):
     if rnd.random() < .7:
         t['title'] = {'style': rnd.choice(theme.TITLE_STYLES), **({'color': both(rnd)} if rnd.random() < .5 else {})}
     if rnd.random() < .5:
-        t.setdefault('games', {}).update(move=rnd.choice(theme.GAME_MOVES), lean=rnd.random() < .5)
+        t.setdefault('games', {}).update(move=rnd.choice(theme.GAME_MOVES))
     if rnd.random() < .5:
         t.setdefault('bar', {}).update(names=rnd.random() < .5, back=rnd.choice(theme.BAR_BACKS), border_color=both(rnd))
     for k in theme.ICONS:
@@ -112,8 +112,8 @@ def cases():
     for i, move in enumerate(theme.GAME_MOVES):
         yield 'games-' + move, {'games': {'size': 100 - 8 * i, 'opacity': 14 * i,
                                           'tilt': 9 * i - 20, 'move': move}, 'layout': {'tile_size': 220, 'tile_gap': 40, 'row_y': 7}}
-    yield 'games-lean', {'games': {'size': 83, 'tilt': 13, 'lean': True, 'width': 61.5, 'drop': 11.3, 'move': 'hop'}}
-    yield 'games-away', {'games': {'tilt': -9, 'lean': True, 'drop': -40}}
+    yield 'games-slim', {'games': {'size': 83, 'tilt': 13, 'width': 61.5, 'drop': 11.3, 'move': 'hop'}}
+    yield 'games-raised', {'games': {'tilt': -9, 'drop': -40}}
     yield 'games-width', {'games': {'width': 77}}
     yield 'bar-border', {'bar': {'border': 3.5, 'border_color': both(rnd)}}
     yield 'bar-border-thin', {'bar': {'border': 1, 'thickness': 90, 'back': 'screen'}, 'dark': {'line': colour(rnd)}}

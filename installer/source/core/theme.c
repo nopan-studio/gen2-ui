@@ -122,8 +122,7 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         return t->has_games = true;
     }
     if (!memcmp(id, "GAM2", 4)) {
-        if (n != 17 || d[16] > 1) return false;
-        t->lean = d[16];
+        if (n != 17 || d[16] > 1) return false;          // the last byte was: lean on the selected game
         return range(t->game_width = rdd(d), 30, 100) && range(t->game_drop = rdd(d + 8), -40, 40);
     }
     if (!memcmp(id, "BARB", 4)) {
@@ -934,14 +933,13 @@ static const Way GAME_CURVES[TM_COUNT][4] = {
     [TM_FLIP] = {[1] = OVER}, [TM_TUMBLE] = {[2] = OVER}, [TM_BOUNCE] = {[1] = BOUNCE, [2] = BOUNCE},
     [TM_HOP] = {[3] = {{{7, 26}, {13, -4}}}}, [TM_SWING] = {[0] = {{{5, -9}, {10, 6}, {14, -3}}}},
     [TM_STRETCH] = {[1] = {{{6, 0.84}, {12, 1.07}}}, [2] = {{{6, 1.16}, {12, 0.95}}}}};
-static bool pick_anim(const Theme *t, Members *m, const char *file, bool on, bool last, int alpha) {
+static bool pick_anim(const Theme *t, Members *m, const char *file, bool on, int alpha) {
     int move = on ? t->game_move : TM_NONE, frames = !on ? 6 : move ? 18 : 8;
     int curves = t->game_drop != 0 || GAME_CURVES[move][3].k[0][0] ? 4 : 3;
     uint8_t e[480] = PICK, *q = e + 40 + 8 + 4 * curves;     // the entry: two tags, the first with these curves
     e[28] = 2; wr32le(e + 32, 40); memcpy(e + 40, "FLPA", 4); e[44] = curves;
     const double high = t->games[TG_SIZE] / 100;
     double rest[4] = {t->games[TG_TILT] + (move == TM_SPIN ? 360 : 0), high * t->game_width / 100, high, 0 - t->game_drop};
-    if (t->lean && !on && !last) rest[0] = -rest[0];         // now on the left, as far as a game can tell
     for (int c = 0; c < curves; c++) {           // turn, width, height, up
         double k[5][2] = {{0, 0}}, chosen = c == 1 || c == 2 ? 1 : 0;
         int n = 0;
@@ -992,7 +990,7 @@ static bool pick(const Theme *t, Members *m) {
         }
         bool ok = q && wrap(&l, P[k][1], PICK, g[TG_TILT], g[TG_SIZE] / 100 * t->game_width / 100, g[TG_SIZE] / 100, alpha, 0 - t->game_drop) && lyt_save(&l, m, P[k][0]);
         lyt_free(&l);
-        NEED(ok && pick_anim(t, m, P[k][2], true, k, alpha) && pick_anim(t, m, P[k][3], false, k, alpha));
+        NEED(ok && pick_anim(t, m, P[k][2], true, alpha) && pick_anim(t, m, P[k][3], false, alpha));
     }
     return true;
 }

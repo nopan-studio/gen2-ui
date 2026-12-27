@@ -22,7 +22,7 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     LAYO        f64 for every name of theme.LAYOUT
     GAME        the game row: f64 0, f64 size, opacity and tilt, u8 0, u8 number in theme.GAME_MOVES (the zeros: settings that are gone)
     BARS        the button bar: u8 0, u8 flags (1 background over the whole width, 2 no names), f64 thickness
-    GAM2        more of it, after GAME: f64 width, f64 drop, u8 lean
+    GAM2        more of it, after GAME: f64 width, f64 drop, u8 0 (was: lean)
     BARB        the bar's border: f64 px, its colour (light, dark; 3 bytes each)
     TITL        game titles: u8 number in theme.TITLE_STYLES, u8 own colour, that colour (light, dark; 3 bytes each)
     BTNS        for each of the nine buttons: u8 number in custom_icon.MOVES (255: none), f64 icon size
@@ -144,8 +144,8 @@ def _compile(th, data):
         if th.games:
             chunks.append(_chunk('GAME', pack('<4dBB', 0, *(th.games[k] for k in ('size', 'opacity', 'tilt')), 0,
                                               theme.GAME_MOVES.index(th.games['move']))))
-            if th.games['width'] != 100 or th.games['drop'] or th.games['lean']:
-                chunks.append(_chunk('GAM2', pack('<2dB', th.games['width'], th.games['drop'], th.games['lean'])))
+            if th.games['width'] != 100 or th.games['drop']:
+                chunks.append(_chunk('GAM2', pack('<2dB', th.games['width'], th.games['drop'], 0)))
                 version = FORMAT_4
             if theme.GAME_MOVES.index(th.games['move']) > theme.GAME_MOVES.index('bounce'):
                 version = FORMAT_4

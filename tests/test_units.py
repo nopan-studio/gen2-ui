@@ -298,31 +298,15 @@ class Themes(unittest.TestCase):
     def test_games_and_bar(self):
         self.assertEqual((theme.Theme({}).games, theme.Theme({'games': {'move': 'none'}, 'bar': {'names': True}}).bar), (None, None))
         th = theme.Theme({'games': {'size': 80}, 'bar': {'names': False}})
-        self.assertEqual(th.games, {'size': 80, 'opacity': 100, 'tilt': 0, 'width': 100, 'drop': 0, 'lean': False, 'move': 'none'})
+        self.assertEqual(th.games, {'size': 80, 'opacity': 100, 'tilt': 0, 'width': 100, 'drop': 0, 'move': 'none'})
         self.assertEqual(th.bar, {'names': False, 'back': 'fitted', 'thickness': 100, 'border': 0, 'border_colours': None})
         self.assertEqual(th.layout, {k: theme.NUMBERS['layout', k][0] for k in theme.LAYOUT})
         gone = theme.Theme({'games': {'angle': 19, 'center': True}, 'bar': {'side': 'left'}})      # they broke the console's scrolling
         self.assertEqual((gone.games, gone.bar, gone.layout), (None, None, None))
         for bad in ({'games': {'size': 10}}, {'games': {'move': 'x'}}, {'bar': {'names': 1}}, {'bar': {'thickness': 20}},
-                    {'games': {'lean': 1}}, {'games': {'width': 10}}, {'bar': {'border': 9}}, {'bar': {'border_color': 'red'}}):
+                    {'games': {'width': 10}}, {'bar': {'border': 9}}, {'bar': {'border_color': 'red'}}):
             self.assertRaises(theme.ThemeError, theme.Theme, bad)
-        self.assertIsNone(theme.Theme({'games': {'lean': True}, 'bar': {'border_color': '#010203'}}).games)      # nothing to lean, no border
-
-    def test_lean(self):
-        """A game rests leaning left, is straight when selected and leans right after; All Software always leans left."""
-        from struct import unpack_from
-        from gen2ui.patches.home_layout import pick_entry
-
-        def turns(g, *how):                         # the first and last value of the first curve
-            e = pick_entry(theme.Theme({'games': g}).games, *how)[0]
-            at = e.index(b'FLPA') + 0
-            at += unpack_from('<I', e, at + 8)[0]
-            n = unpack_from('<H', e, at + 4)[0]
-            return [unpack_from('<f', e, at + 16 + 12 * i)[0] for i in (0, n - 1)]
-        self.assertEqual(turns({'tilt': 12, 'lean': True}, True), [12, 0])
-        self.assertEqual(turns({'tilt': 12, 'lean': True}, False), [0, -12])
-        self.assertEqual(turns({'tilt': 12, 'lean': True}, False, True), [0, 12])
-        self.assertEqual(turns({'tilt': 12}, False), [0, 12])
+        self.assertIsNone(theme.Theme({'games': {'lean': 1}, 'bar': {'border_color': '#010203'}}).games)      # a setting that is gone, no border
 
     def test_game_movements_in_the_installer(self):
         """Its table of movements is the same."""
@@ -490,7 +474,7 @@ class Themes(unittest.TestCase):
         self.assertEqual([palette.get(table, b, home_layout.TITLE_ID)[:3] for b in (0, 1)], [(4, 5, 6), (1, 2, 3)])
         for bad in ({'style': 'x'}, {'color': {'dark': 'red'}}, {'size': 1}):
             self.assertRaises(theme.ThemeError, theme.Theme, {'title': bad})
-        for t, version in ((data, 2), ({}, 1), ({'icon_set': 'cute', 'layout': {'row_y': 5}}, 1), ({'games': {'size': 80}}, 3), ({'bar': {'back': 'screen'}}, 3), ({'bar': {'border': 2}}, 4), ({'games': {'tilt': 5, 'lean': True}}, 4), ({'games': {'move': 'hop'}}, 4),
+        for t, version in ((data, 2), ({}, 1), ({'icon_set': 'cute', 'layout': {'row_y': 5}}, 1), ({'games': {'size': 80}}, 3), ({'bar': {'back': 'screen'}}, 3), ({'bar': {'border': 2}}, 4), ({'games': {'tilt': 5, 'drop': 3}}, 4), ({'games': {'move': 'hop'}}, 4),
 
                            ({'icon_set': 'cute', 'icons': {'shop': {'size': 50}}}, 2)):
             self.assertEqual(device.compile_theme(t)[4], version, t)

@@ -5,7 +5,7 @@
      "cursor": {"colors": ["#ccf7ff", "#8877ff", "#ffcccc", "#0066ff"], "turn_frames": 400},
      "corners": {"tiles": 12, "dialog": 10.7},
      "layout": {"tile_size": 280, "title_size": 30, "bar_y": 10, ...},
-     "games": {"size": 70, "width": 80, "opacity": 40, "tilt": 8, "lean": true, "drop": 12, "move": "flip"},
+     "games": {"size": 70, "width": 80, "opacity": 40, "tilt": 8, "drop": 12, "move": "flip"},
      "bar": {"back": "screen", "thickness": 120, "names": false, "border": 3, "border_color": {"light": "#c05000", "dark": "#ff8800"}},
      "title": {"style": "bold", "color": {"light": "#c05000", "dark": "#ff8800"}},
      "picture": {"image": "data:image/jpeg;base64,...", "blur": 30, "strength": 60},
@@ -29,15 +29,14 @@ our icons and own pictures: the build's own icons keep their animation and size.
 title is the style (TITLE_STYLES) and the colour of the game titles, by default the accent.
 
 Settings of older versions that are gone: a moving background ("motion"), hidden buttons (an icon's "hidden"), rounded
-digits ("digits") and free placement (layout "free" and its places). A theme file that still has them opens, and they do nothing.
+digits ("digits"), free placement (layout "free" and its places) and games leaning on the selected one (games "lean"). A theme file that still has them opens, and they do nothing.
 
 A picture's blur of 0 shows it sharp; the other values start at 12.
 
 A gradient (gen2ui.gradient) goes from its first colour ("from", by default the background colour) to its second
 ("light", "dark"), each set for the light and dark console theme. HOME's background is one colour, a gradient or a picture: a theme cannot have both of the last two.
 
-games is the look of games that are not selected (patches.home_layout.pick). With "lean" they lean towards the selected
-one instead of all to the same side. The bar's border is drawn on the bar, so it is as see-through as that; its colour is
+games is the look of games that are not selected (patches.home_layout.pick). The bar's border is drawn on the bar, so it is as see-through as that; its colour is
 by default the one of the divider lines.
 
 An icon's image is a PNG or WebP with a transparent background; only its shape counts
@@ -334,15 +333,12 @@ class Theme:
     def _games(data):
         """Every value of the games section filled in, or None for the standard row."""
         d = _section(data, 'games', (*GAMES, 'move', 'lean', 'angle', 'center'))
-        lean = d.get('lean', False)
-        if not isinstance(lean, bool):
-            raise ThemeError('games.lean: expected true or false')
         num = {k: _number(d, 'games', k) for k in GAMES}
         move = _chosen({'games.move': d.get('move', GAME_MOVES[0])}, 'games.move', GAME_MOVES)
         if not move and set(num.values()) == {None}:
             return None
         return {**{k: NUMBERS['games', k][0] if v is None else v for k, v in num.items()},
-                'move': move or GAME_MOVES[0], 'lean': lean and num['tilt'] is not None}
+                'move': move or GAME_MOVES[0]}
 
     def _bar(self, data):
         """Every value of the bar section filled in, or None for the standard bar."""

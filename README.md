@@ -51,7 +51,7 @@ test, with another font than the console's.
   in its button's own way when you press it: the gear turns, the shop swings, the controller shakes. For every button
   you can choose another icon, movement and size.
 - Gives the game titles another style (bold, slanted, wide, narrow, spaced or hidden) and colour.
-- Games you have not selected can be smaller, narrower, fainter, lower, tilted, leaning on the selected one or hidden,
+- Games you have not selected can be smaller, narrower, fainter, lower, tilted or hidden,
   and a game can flip, spin, hop or swing when you select it. The button bar can be thicker, span the whole width, have
   a border, or go without its button names.
 - Draw your own HOME background in the editor, with a mouse, a finger or a pen.

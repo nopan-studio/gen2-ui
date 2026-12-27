@@ -149,11 +149,9 @@ MOVE_CURVES = {'none': {}, 'flip': {'x': _OVER}, 'tumble': {'y': _OVER}, 'spin':
 
 
 # A game does not learn on which side of the selected one it is: its animations only say "selected" and "not any more".
-# So to lean towards the selected game (games `lean`), a game leans to the left until it was selected once, as if it
-# were on the right, and to the right after that. That is right all the way to the right; going back, the games on
-# the right that were selected before keep leaning to the right. All Software is always on the right.
-def pick_entry(g, on, last=False):
-    """(animation entry, frames) of the pane when a game is selected (`on`) or not any more. last: All Software."""
+# So all of them get the same look. (Leaning towards the selected game was tried: a game that was passed could not turn back.)
+def pick_entry(g, on):
+    """(animation entry, frames) of the pane when a game is selected (`on`) or not any more."""
     s, alpha, move = g['size'] / 100, round(255 * g['opacity'] / 100), g['move'] if on else 'none'
     keys = MOVE_CURVES[move]
     n = (PICK_FRAMES if move == 'none' else MOVE_FRAMES) if on else UNPICK_FRAMES
@@ -162,8 +160,6 @@ def pick_entry(g, on, last=False):
         ends = (rest, chosen) if on else (chosen, rest)
         return [(0.0, ends[0], 0.0), *((f, v, 0.0) for f, v in between), (float(n), ends[1], 0.0)]
     turn = g['tilt'] + (360.0 if move == 'spin' else 0.0)   # once around, so it starts as it was
-    if g['lean'] and not on and not last:
-        turn = -turn
     curves = [(flan.RZ, way(turn, 0.0, *keys.get('turn', ()))), (flan.SX, way(s * g['width'] / 100, 1.0, *keys.get('x', ()))),
               (flan.SY, way(s, 1.0, *keys.get('y', ())))]
     if g['drop'] or 'up' in keys:
@@ -185,7 +181,7 @@ def pick(files, g):
         files[k] = flyt.rebuild(files[k], ps)
         for name, on in ((focus, True), (unfocus, False)):
             k = 'anim/%s_%s.bflan' % (lyt, name)
-            new, frames = pick_entry(g, on, lyt == PICKS[1][0])
+            new, frames = pick_entry(g, on)
             pai, table, ents = flan.entries(files[k])
             files[k] = flan.set_frame_count(flan.with_entries(files[k], pai, table, [*ents, new]), frames)
 
