@@ -86,6 +86,11 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         memcpy(t->gradient, d, n);
         return t->has_gradient = true;
     }
+    if (!memcmp(id, "GRA0", 4)) {
+        if (n != sizeof t->from) return false;
+        memcpy(t->from, d, n);
+        return t->has_from = true;
+    }
     if (!memcmp(id, "PALT", 4)) {
         if (n % 5) return false;
         t->palette = d; t->npalette = n / 5;
@@ -115,6 +120,16 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         for (int i = 0; i < TG_COUNT; i++) if (!range(t->games[i] = rdd(d + 8 * i), GAME_LOW[i], GAME_HIGH[i])) return false;
         t->unusable |= t->games[TG_GONE] != 0 || d[n - 2]; t->game_move = d[n - 1];
         return t->has_games = true;
+    }
+    if (!memcmp(id, "GAM2", 4)) {
+        if (n != 17 || d[16] > 1) return false;
+        t->lean = d[16];
+        return range(t->game_width = rdd(d), 30, 100) && range(t->game_drop = rdd(d + 8), -40, 40);
+    }
+    if (!memcmp(id, "BARB", 4)) {
+        if (n != 14) return false;
+        memcpy(t->border_rgb, d + 8, 6);
+        return range(t->bar_border = rdd(d), 0, 8);
     }
     if (!memcmp(id, "BARS", 4)) {
         if (n != 10 || d[0] > 2 || d[1] > 3) return false;
@@ -153,9 +168,9 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
 
 bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
     memset(t, 0, sizeof *t);
-    t->games[TG_SIZE] = t->games[TG_OPACITY] = 100; t->bar_thick = 100;
+    t->games[TG_SIZE] = t->games[TG_OPACITY] = t->game_width = 100; t->bar_thick = 100;
     if (n < 16 || n > THEME_MAX_SIZE || memcmp(d, "G2TH", 4)) return fail(why, "not a theme file");
-    if (rd16le(d + 4) < 1 || rd16le(d + 4) > 3) return fail(why, "the theme needs a newer version of this app");
+    if (rd16le(d + 4) < 1 || rd16le(d + 4) > 4) return fail(why, "the theme needs a newer version of this app");
     if (rd32le(d + 8) != n - 16 || crc32(crc32(0, NULL, 0), d + 16, (uInt)(n - 16)) != rd32le(d + 12)) return fail(why, "the theme file is damaged");
     size_t o = 16;
     bool look = false;
@@ -431,14 +446,23 @@ static bool usd_parse(Usd *u, const uint8_t *p, uint32_t n) {
     return true;
 }
 
-static bool usd_ints(Usd *u, const char *name, int cnt, uint32_t first) {    // {first, 0, 0...}
+static Entry *usd_own(Usd *u, const char *name, int type, int cnt) {         // this entry, with cnt zeros of its own
     Entry *e = NULL;
     for (int i = 0; i < u->n && !e; i++) if (!strcmp(u->e[i].name, name)) e = &u->e[i];
-    if (!e) { if (u->n == USD_MAX) return false; e = &u->e[u->n++]; e->name = name; }
-    e->type = 1; e->cnt = cnt; e->n = 4 * cnt; e->is_own = true;
+    if (!e) { if (u->n == USD_MAX) return NULL; e = &u->e[u->n++]; e->name = name; }
+    e->type = type; e->cnt = cnt; e->n = 4 * cnt; e->is_own = true;
     memset(e->own, 0, sizeof e->own);
-    wr32le(e->own, first);
-    return true;
+    return e;
+}
+static bool usd_ints(Usd *u, const char *name, int cnt, uint32_t first) {    // {first, 0, 0...}
+    Entry *e = usd_own(u, name, 1, cnt);
+    if (e) wr32le(e->own, first);
+    return e;
+}
+static bool usd_floats(Usd *u, const char *name, int cnt, double all) {
+    Entry *e = usd_own(u, name, 2, cnt);
+    for (int i = 0; e && i < cnt; i++) wrf(e->own + 4 * i, all);
+    return e;
 }
 
 // Palette binding: C_W (white channel) and C_B (black channel).
@@ -884,14 +908,14 @@ static int any_pane(const Layout *l, const char *name) {
     for (int i = 0; i < l->n; i++) if (tag_is(l->s[i].tag, PANES) && named(l->s[i].p, l->s[i].n, name)) return i;
     return -1;
 }
-static bool wrap(Layout *l, const char *inside, const char *name, double turn, double scale, int alpha) {
+static bool wrap(Layout *l, const char *inside, const char *name, double turn, double wide, double high, int alpha, double up) {
     int i = any_pane(l, inside), j = i + 1, depth = 0;
     NEED(i >= 0);
     for (; j < l->n && (depth || tag_is(l->s[j].tag, "usd1pas1")); j++) depth += tag_is(l->s[j].tag, "pas1") - tag_is(l->s[j].tag, "pae1");
     uint8_t p[76] = {3, 0, (uint8_t)alpha};
     strcpy((char *)p + NAME, name);
     wrf(p + ROT + 8, turn);
-    wrf(p + SCALE, scale); wrf(p + SCALE + 4, scale); wrf(p + SIZE, 10); wrf(p + SIZE + 4, 10);
+    wrf(p + POS + 4, up); wrf(p + SCALE, wide); wrf(p + SCALE + 4, high); wrf(p + SIZE, 10); wrf(p + SIZE + 4, 10);
     return lyt_insert(l, j, "pae1", "", 0) && lyt_insert(l, i, "pas1", "", 0) && lyt_insert(l, i, "pan1", p, sizeof p);
 }
 
@@ -902,21 +926,30 @@ static uint8_t *pick_curve(uint8_t *p, int target, int n, const double (*keys)[2
     for (int i = 0; i < n; i++) { wrf(p + 12 + 12 * i, keys[i][0]); wrf(p + 16 + 12 * i, keys[i][1]); }
     return p + 12 + 12 * n;
 }
-static bool pick_anim(const Theme *t, Members *m, const char *file, bool on, int alpha) {
+// what a selected game does on its way, MOVE_CURVES there: turn, width, height, up; keys (frame, value), up to frame 0
+typedef struct { double k[3][2]; } Way;
+#define OVER {{{6, 0.05}, {13, 1.06}}}
+#define BOUNCE {{{8, 1.12}, {13, 0.97}}}
+static const Way GAME_CURVES[TM_COUNT][4] = {
+    [TM_FLIP] = {[1] = OVER}, [TM_TUMBLE] = {[2] = OVER}, [TM_BOUNCE] = {[1] = BOUNCE, [2] = BOUNCE},
+    [TM_HOP] = {[3] = {{{7, 26}, {13, -4}}}}, [TM_SWING] = {[0] = {{{5, -9}, {10, 6}, {14, -3}}}},
+    [TM_STRETCH] = {[1] = {{{6, 0.84}, {12, 1.07}}}, [2] = {{{6, 1.16}, {12, 0.95}}}}};
+static bool pick_anim(const Theme *t, Members *m, const char *file, bool on, bool last, int alpha) {
     int move = on ? t->game_move : TM_NONE, frames = !on ? 6 : move ? 18 : 8;
-    uint8_t e[320] = PICK, *q = e + 40 + 20;     // the entry: two tags, the first with three curves
-    e[28] = 2; wr32le(e + 32, 40); memcpy(e + 40, "FLPA", 4); e[44] = 3;
-    const double rest[3] = {t->games[TG_TILT] + (move == TM_SPIN ? 360 : 0), t->games[TG_SIZE] / 100, t->games[TG_SIZE] / 100};
-    for (int c = 0; c < 3; c++) {                // turn, width, height
-        double k[4][2] = {{0, 0}}, chosen = c ? 1 : 0;
-        bool over = (move == TM_FLIP && c == 1) || (move == TM_TUMBLE && c == 2), bounce = move == TM_BOUNCE && c;
+    int curves = t->game_drop != 0 || GAME_CURVES[move][3].k[0][0] ? 4 : 3;
+    uint8_t e[480] = PICK, *q = e + 40 + 8 + 4 * curves;     // the entry: two tags, the first with these curves
+    e[28] = 2; wr32le(e + 32, 40); memcpy(e + 40, "FLPA", 4); e[44] = curves;
+    const double high = t->games[TG_SIZE] / 100;
+    double rest[4] = {t->games[TG_TILT] + (move == TM_SPIN ? 360 : 0), high * t->game_width / 100, high, 0 - t->game_drop};
+    if (t->lean && !on && !last) rest[0] = -rest[0];         // now on the left, as far as a game can tell
+    for (int c = 0; c < curves; c++) {           // turn, width, height, up
+        double k[5][2] = {{0, 0}}, chosen = c == 1 || c == 2 ? 1 : 0;
         int n = 0;
         k[n++][1] = on ? rest[c] : chosen;
-        if (over) { k[n][0] = 6; k[n++][1] = 0.05; k[n][0] = 13; k[n++][1] = 1.06; }
-        if (bounce) { k[n][0] = 8; k[n++][1] = 1.12; k[n][0] = 13; k[n++][1] = 0.97; }
+        for (int i = 0; i < 3 && GAME_CURVES[move][c].k[i][0]; i++, n++) memcpy(k[n], GAME_CURVES[move][c].k[i], sizeof k[n]);
         k[n][0] = frames; k[n++][1] = on ? chosen : rest[c];
         wr32le(e + 48 + 4 * c, (uint32_t)(q - e) - 40);
-        q = pick_curve(q, 5 + c, n, k);
+        q = pick_curve(q, c == 3 ? 1 : 5 + c, n, k);
     }
     wr32le(e + 36, (uint32_t)(q - e));
     memcpy(q, "FLVC", 4); q[4] = 1; wr32le(q + 8, 12);
@@ -943,7 +976,7 @@ static bool pick(const Theme *t, Members *m) {
     static const char *const P[2][4] = {{"blyt/RdtBtnIconGame.bflyt", "N_Delete", "anim/RdtBtnIconGame_FocusKey.bflan", "anim/RdtBtnIconGame_UnfocusKey.bflan"},
         {"blyt/RdtBtnFullLauncher.bflyt", "N_DecideKey", "anim/RdtBtnFullLauncher_FocusKey.bflan", "anim/RdtBtnFullLauncher_UnFocusKey.bflan"}};
     const double *g = t->games;
-    if (g[TG_SIZE] == 100 && g[TG_OPACITY] == 100 && !g[TG_TILT] && !t->game_move) return true;
+    if (g[TG_SIZE] == 100 && g[TG_OPACITY] == 100 && !g[TG_TILT] && t->game_width == 100 && !t->game_drop && !t->game_move) return true;
     int alpha = (int)rint(255 * g[TG_OPACITY] / 100);
     for (int k = 0; k < 2; k++) {
         Layout l;
@@ -957,11 +990,27 @@ static bool pick(const Theme *t, Members *m) {
             l.s[grp].p = q; l.s[grp].n += 24;
             wr16(q + 34, rd16le(q + 34) + 1);
         }
-        bool ok = q && wrap(&l, P[k][1], PICK, g[TG_TILT], g[TG_SIZE] / 100, alpha) && lyt_save(&l, m, P[k][0]);
+        bool ok = q && wrap(&l, P[k][1], PICK, g[TG_TILT], g[TG_SIZE] / 100 * t->game_width / 100, g[TG_SIZE] / 100, alpha, 0 - t->game_drop) && lyt_save(&l, m, P[k][0]);
         lyt_free(&l);
-        NEED(ok && pick_anim(t, m, P[k][2], true, alpha) && pick_anim(t, m, P[k][3], false, alpha));
+        NEED(ok && pick_anim(t, m, P[k][2], true, k, alpha) && pick_anim(t, m, P[k][3], false, k, alpha));
     }
     return true;
+}
+
+// patches/home_layout.py border
+static bool bar_border(const Theme *t, Members *m) {
+    Layout l;
+    NEED(lyt_open(&l, m, "blyt/RdtBase.bflyt"));
+    int i = lyt_find(&l, "pic1", "P_NavPill");
+    Usd u;
+    Buf b = {0};
+    bool ok = i >= 0 && i + 1 < l.n && !memcmp(l.s[i + 1].tag, "usd1", 4) && usd_parse(&u, l.s[i + 1].p, l.s[i + 1].n) &&
+              usd_ints(&u, "S_BorderDrawMode", 1, 1) && usd_floats(&u, "S_BorderVolume", 1, 1) && usd_floats(&u, "S_BorderSize", 1, t->bar_border) &&
+              usd_ints(&u, "S_BorderColorSelect0", 1, 23) && usd_floats(&u, "S_BorderColor0", 4, 1) &&
+              usd_build(&u, &b) && lyt_set(&l, i + 1, &b) && lyt_save(&l, m, "blyt/RdtBase.bflyt");
+    buf_free(&b);
+    lyt_free(&l);
+    return ok;
 }
 
 static bool arrange(const Theme *t, Members *m) {
@@ -1025,6 +1074,7 @@ static bool arrange(const Theme *t, Members *m) {
         NEED((p = pane(d, n, "W_Fade", "wnd1")));
         wrf(p + SCALE + 4, h);
     }
+    if (t->bar_border) NEED(bar_border(t, m));
     if (t->has_games) NEED(pick(t, m));
     for (int i = 0; t->no_names && i < THEME_BUTTONS; i++) {
         snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);

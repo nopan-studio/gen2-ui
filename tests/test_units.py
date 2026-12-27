@@ -298,13 +298,80 @@ class Themes(unittest.TestCase):
     def test_games_and_bar(self):
         self.assertEqual((theme.Theme({}).games, theme.Theme({'games': {'move': 'none'}, 'bar': {'names': True}}).bar), (None, None))
         th = theme.Theme({'games': {'size': 80}, 'bar': {'names': False}})
-        self.assertEqual(th.games, {'size': 80, 'opacity': 100, 'tilt': 0, 'move': 'none'})
-        self.assertEqual(th.bar, {'names': False, 'back': 'fitted', 'thickness': 100})
+        self.assertEqual(th.games, {'size': 80, 'opacity': 100, 'tilt': 0, 'width': 100, 'drop': 0, 'lean': False, 'move': 'none'})
+        self.assertEqual(th.bar, {'names': False, 'back': 'fitted', 'thickness': 100, 'border': 0, 'border_colours': None})
         self.assertEqual(th.layout, {k: theme.NUMBERS['layout', k][0] for k in theme.LAYOUT})
         gone = theme.Theme({'games': {'angle': 19, 'center': True}, 'bar': {'side': 'left'}})      # they broke the console's scrolling
         self.assertEqual((gone.games, gone.bar, gone.layout), (None, None, None))
-        for bad in ({'games': {'size': 10}}, {'games': {'move': 'x'}}, {'bar': {'names': 1}}, {'bar': {'thickness': 20}}):
+        for bad in ({'games': {'size': 10}}, {'games': {'move': 'x'}}, {'bar': {'names': 1}}, {'bar': {'thickness': 20}},
+                    {'games': {'lean': 1}}, {'games': {'width': 10}}, {'bar': {'border': 9}}, {'bar': {'border_color': 'red'}}):
             self.assertRaises(theme.ThemeError, theme.Theme, bad)
+        self.assertIsNone(theme.Theme({'games': {'lean': True}, 'bar': {'border_color': '#010203'}}).games)      # nothing to lean, no border
+
+    def test_lean(self):
+        """A game rests leaning left, is straight when selected and leans right after; All Software always leans left."""
+        from struct import unpack_from
+        from gen2ui.patches.home_layout import pick_entry
+
+        def turns(g, *how):                         # the first and last value of the first curve
+            e = pick_entry(theme.Theme({'games': g}).games, *how)[0]
+            at = e.index(b'FLPA') + 0
+            at += unpack_from('<I', e, at + 8)[0]
+            n = unpack_from('<H', e, at + 4)[0]
+            return [unpack_from('<f', e, at + 16 + 12 * i)[0] for i in (0, n - 1)]
+        self.assertEqual(turns({'tilt': 12, 'lean': True}, True), [12, 0])
+        self.assertEqual(turns({'tilt': 12, 'lean': True}, False), [0, -12])
+        self.assertEqual(turns({'tilt': 12, 'lean': True}, False, True), [0, 12])
+        self.assertEqual(turns({'tilt': 12}, False), [0, 12])
+
+    def test_game_movements_in_the_installer(self):
+        """Its table of movements is the same."""
+        import re
+        from gen2ui.patches.home_layout import MOVE_CURVES
+        self.assertEqual(tuple(MOVE_CURVES), theme.GAME_MOVES)
+        source = open(os.path.join(os.path.dirname(__file__), '..', 'installer', 'source', 'core', 'theme.c'), encoding='utf-8').read()
+        keys = lambda text: tuple((float(a), float(b)) for a, b in re.findall(r'\{(-?[\d.]+), (-?[\d.]+)\}', text))
+        named = {n: keys(v) for n, v in re.findall(r'#define (OVER|BOUNCE) (.+)', source)}
+        table = re.search(r'GAME_CURVES\[TM_COUNT\]\[4\] = \{(.*?)\};', source, re.S)[1]
+        found = {}
+        for name, body in re.findall(r'\[TM_(\w+)\] = (.*?)(?=\[TM_|\Z)', table, re.S):
+            found[name.lower()] = {('turn', 'x', 'y', 'up')[int(i)]: named.get(v.strip(' ,{}\n')) or keys(v)
+                                   for i, v in re.findall(r'\[(\d)\] = (.*?)(?=, \[\d\]|\Z)', body, re.S)}
+        self.assertEqual(found, {k: v for k, v in MOVE_CURVES.items() if v})
+
+    def test_bar_border(self):
+        from gen2ui.patches import home_layout, palette
+        data = {'bar': {'border': 3, 'border_color': {'dark': '#010203'}}, 'light': {'line': '#040506'}}
+        self.assertEqual(theme.Theme(data).bar['border_colours'], ((4, 5, 6), (1, 2, 3)))        # else the divider lines'
+        table = self.colours(data)
+        self.assertEqual([palette.get(table, b, home_layout.BORDER_ID)[:3] for b in (0, 1)], [(4, 5, 6), (1, 2, 3)])
+
+    def test_ready_themes(self):
+        """Every ready-made theme is right, and can be read in both console themes."""
+        from gen2ui import ready
+
+        def light(rgb):
+            r, g, b = (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in (c / 255 for c in rgb))
+            return .2126 * r + .7152 * g + .0722 * b
+
+        def contrast(a, b):
+            low, high = sorted((light(a), light(b)))
+            return (high + .05) / (low + .05)
+        names = [t['label'] for t in ready.themes()]
+        self.assertEqual(len(ready.built_in()), 5)
+        self.assertLessEqual({*ready.SHORT, *ready.CREDITS}, {*names})
+        for t in ready.themes():
+            th = theme.Theme(t['theme'])
+            for b in (0, 1):
+                behind = {k: th.shown(b, k) for k in ('background', 'plate', 'dialog', 'card', 'select')}
+                if th.gradient_colours:
+                    behind.update(first=th.gradient_from[b], second=th.gradient_colours[b])
+                for k, rgb in behind.items():
+                    self.assertGreaterEqual(contrast(th.shown(b, 'text'), rgb), 4.5, (t['label'], b, k))
+                    if k in ('background', 'first', 'second'):
+                        self.assertGreaterEqual(contrast(th.shown(b, 'subtext'), rgb), 3, (t['label'], b, k))
+                    if k != 'plate' and k != 'card':
+                        self.assertGreaterEqual(contrast(th.shown(b, 'accent'), rgb), 3, (t['label'], b, k))
 
     @staticmethod
     def _arrangements(count):
@@ -423,7 +490,8 @@ class Themes(unittest.TestCase):
         self.assertEqual([palette.get(table, b, home_layout.TITLE_ID)[:3] for b in (0, 1)], [(4, 5, 6), (1, 2, 3)])
         for bad in ({'style': 'x'}, {'color': {'dark': 'red'}}, {'size': 1}):
             self.assertRaises(theme.ThemeError, theme.Theme, {'title': bad})
-        for t, version in ((data, 2), ({}, 1), ({'icon_set': 'cute', 'layout': {'row_y': 5}}, 1), ({'games': {'size': 80}}, 3), ({'bar': {'back': 'screen'}}, 3),
+        for t, version in ((data, 2), ({}, 1), ({'icon_set': 'cute', 'layout': {'row_y': 5}}, 1), ({'games': {'size': 80}}, 3), ({'bar': {'back': 'screen'}}, 3), ({'bar': {'border': 2}}, 4), ({'games': {'tilt': 5, 'lean': True}}, 4), ({'games': {'move': 'hop'}}, 4),
+
                            ({'icon_set': 'cute', 'icons': {'shop': {'size': 50}}}, 2)):
             self.assertEqual(device.compile_theme(t)[4], version, t)
 
@@ -510,7 +578,10 @@ class Gradient(unittest.TestCase):
         self.assertEqual((c[1, H.BLACK_ID], c[1, H.WHITE_ID]), ((1, 2, 3), (16, 32, 48)))
         self.assertEqual(c[0, H.WHITE_ID], theme._rgb(theme.GRADIENT_COLOURS[0], ''))
         self.assertIn(b'GRAD\x06\0\0\0', device.compile_theme({'gradient': {}}))
-        for bad in ({'type': 'spiral'}, {'type': []}, {'angle': 361}, {'dark': 'red'}, {'x': 1}, 3):
+        own = theme.Theme({'gradient': {'from': {'dark': '#040506'}}, 'light': {'background': '#070809'}})
+        self.assertEqual(own.gradient_from, ((7, 8, 9), (4, 5, 6)))                  # else the background colour
+        self.assertIn(b'GRA0\x06\0\0\0\7\x08\x09\4\5\6', device.compile_theme({'gradient': {'from': {'light': '#070809', 'dark': '#040506'}}}))
+        for bad in ({'type': 'spiral'}, {'from': {'dark': 'red'}}, {'type': []}, {'angle': 361}, {'dark': 'red'}, {'x': 1}, 3):
             with self.assertRaises(theme.ThemeError, msg=bad):
                 theme.Theme({'gradient': bad})
 

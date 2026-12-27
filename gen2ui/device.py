@@ -14,19 +14,23 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
                 colours (light, dark), 3 bytes each; f64 tile corner radius
     PREV        the picture, 160 x 90 RGB, then u8 strength
     GRAD        the picture is a gradient's greys: the colour white stands for (light, dark), 3 bytes each
+    GRA0        the colour black stands for, the same way; the background colour without it
     PALT        palette entries: u8 block, u8 id, r, g, b
     RADT RADD   f64 corner radius of the tiles / the dialogs
     CURS        u16 frames of a turn, u8 own colours, the eight still colours (RGBA), the rainbow texture
                 (64 x 64 BC3), the FLVC block of the overlay's cursors
     LAYO        f64 for every name of theme.LAYOUT
-    GAME        the game row: f64 0, f64 for every name of theme.GAMES, u8 0, u8 number in theme.GAME_MOVES (the zeros: settings that are gone)
+    GAME        the game row: f64 0, f64 size, opacity and tilt, u8 0, u8 number in theme.GAME_MOVES (the zeros: settings that are gone)
     BARS        the button bar: u8 0, u8 flags (1 background over the whole width, 2 no names), f64 thickness
+    GAM2        more of it, after GAME: f64 width, f64 drop, u8 lean
+    BARB        the bar's border: f64 px, its colour (light, dark; 3 bytes each)
     TITL        game titles: u8 number in theme.TITLE_STYLES, u8 own colour, that colour (light, dark; 3 bytes each)
     BTNS        for each of the nine buttons: u8 number in custom_icon.MOVES (255: none), f64 icon size
     PICT        u16 width, u16 height, u8 format (0 RGBA8, 1 BC1), pixels
     ICON        u8 button, u8 flags (1 picture, 2 colour), 60 x 60 BC4 when it has a picture
 
-A file with TITL or BTNS has format 2, one with GAME or BARS format 3, so that an app that does not know them says that it is too old.
+A file with TITL or BTNS has format 2, one with GAME or BARS format 3, one with GAM2, BARB
+or a movement after "bounce" format 4, so that an app that does not know them says that it is too old.
 Textures are linear here (not block-linear): the console knows each texture's block height.
 """
 import json
@@ -43,7 +47,7 @@ from .patches import cursor, custom_icon, home_layout, min_cursor
 from .recipe import colours
 from .recipe.common import LOCK_TEXEL
 
-MAGIC, FORMAT, FORMAT_2, FORMAT_3 = b'G2TH', 1, 2, 3
+MAGIC, FORMAT, FORMAT_2, FORMAT_3, FORMAT_4 = b'G2TH', 1, 2, 3, 4
 SUFFIX = '.g2t'
 CONSOLE_FOLDER = 'switch/gen2/themes'      # on the SD card (THEMES_DIR in installer/source/core/library.h)
 PREVIEW = (160, 90)
@@ -138,13 +142,21 @@ def _compile(th, data):
             chunks.append(_chunk('BTNS', b''.join(_button(k, th.icons.get(k)) for k in theme.ICONS)))
         version = FORMAT if len(chunks) == plain else FORMAT_2
         if th.games:
-            chunks.append(_chunk('GAME', pack('<%ddBB' % (1 + len(theme.GAMES)), 0, *(th.games[k] for k in theme.GAMES), 0,
+            chunks.append(_chunk('GAME', pack('<4dBB', 0, *(th.games[k] for k in ('size', 'opacity', 'tilt')), 0,
                                               theme.GAME_MOVES.index(th.games['move']))))
+            if th.games['width'] != 100 or th.games['drop'] or th.games['lean']:
+                chunks.append(_chunk('GAM2', pack('<2dB', th.games['width'], th.games['drop'], th.games['lean'])))
+                version = FORMAT_4
+            if theme.GAME_MOVES.index(th.games['move']) > theme.GAME_MOVES.index('bounce'):
+                version = FORMAT_4
         if th.bar:
             chunks.append(_chunk('BARS', pack('<BBd', 0, (th.bar['back'] == 'screen') | (not th.bar['names']) << 1,
                                               th.bar['thickness'])))
+            if th.bar['border']:
+                chunks.append(_chunk('BARB', pack('<d', th.bar['border']) + b''.join(bytes(c) for c in th.bar['border_colours'])))
+                version = FORMAT_4
         if th.games or th.bar:
-            version = FORMAT_3
+            version = max(version, FORMAT_3)
         if th.layout:
             chunks.append(_chunk('LAYO', pack('<%dd' % len(theme.LAYOUT), *(th.layout[k] for k in theme.LAYOUT))))
         if th.picture:
@@ -152,6 +164,8 @@ def _compile(th, data):
             chunks += [_chunk('PREV', small.tobytes() + bytes([round(th.picture_strength)])), _chunk('PICT', _picture(th))]
         if th.gradient_colours:
             chunks.append(_chunk('GRAD', b''.join(bytes(c) for c in th.gradient_colours)))
+            if th.gradient_from != (th.shown(0, 'background'), th.shown(1, 'background')):
+                chunks.append(_chunk('GRA0', b''.join(bytes(c) for c in th.gradient_from)))
         chunks += [_chunk('ICON', _icon(n, k, th.icons[k])) for n, k in enumerate(theme.ICONS) if k in th.icons]
     finally:
         theme.use(before)

@@ -1,5 +1,5 @@
 // Render every installer screen to PNG on a PC (the console uses its shared system font; pass any
-// TrueType font here). usage: host_ui <font.ttf/ttc> <out dir> [Chinese font | -] [SD folder with switch/gen2/themes]
+// TrueType font here). usage: host_ui <font.ttf/ttc> <out dir> [Chinese font | -] [SD folder with switch/gen2/themes] [folder with the app's own themes]
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +55,7 @@ int main(int argc, char **argv) {
     static const char backups[3][32] = {"20261205-031544", "20261205-020207", "20261204-231010"};
     static const char backup_fw[3][16] = {"23.5.0", "23.1.0", ""};
     static Library lib, none;
+    library_built_in = argc > 5 ? argv[5] : NULL;
     if (argc > 4) library_load(&lib, argv[4]);
     static Ns2Report ok, bad;
     for (int f = 0; f < NS2_NFILES; f++) ok.state[f] = NS2_OK;

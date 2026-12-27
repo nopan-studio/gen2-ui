@@ -22,9 +22,9 @@ look of its successor, in your own colours, icons and HOME layout.
 
 ## Screenshots
 
-**The theme editor**: 29 ready-made themes, or change every colour yourself.
+**The theme editor**: 19 ready-made themes in popular colour schemes, or change every colour yourself.
 
-![Theme editor with the Aurora theme](docs/screenshots/editor.png)
+![Theme editor with the Catppuccin theme](docs/screenshots/editor.png)
 
 | HOME layout and background | Icons |
 | --- | --- |
@@ -51,8 +51,9 @@ test, with another font than the console's.
   in its button's own way when you press it: the gear turns, the shop swings, the controller shakes. For every button
   you can choose another icon, movement and size.
 - Gives the game titles another style (bold, slanted, wide, narrow, spaced or hidden) and colour.
-- Games you have not selected can be smaller, fainter, tilted or hidden, and a game can flip, spin or bounce when you
-  select it. The button bar can be thicker, span the whole width, or go without its button names.
+- Games you have not selected can be smaller, narrower, fainter, lower, tilted, leaning on the selected one or hidden,
+  and a game can flip, spin, hop or swing when you select it. The button bar can be thicker, span the whole width, have
+  a border, or go without its button names.
 - Draw your own HOME background in the editor, with a mouse, a finger or a pen.
 - Changes **no system file**. Everything goes on the SD card in `atmosphere/contents`, and Atmosphère loads it at boot.
 
@@ -235,6 +236,7 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
 | `gen2ui/theme.py`, `gen2ui/editor.py` | Custom theme files and the browser editor for them (`gen2ui/icons.py`: the console's icons for its preview) |
 | `gen2ui/rounded.py`, `gen2ui/icon_sets.py`, `gen2ui/icon_looks.py`, `gen2ui/icon_themes.py`, `gen2ui/icon_art.py` | Our own classic icons in seven styles; the other icon sets, all drawn from code |
 | `gen2ui/lan.py` | Finds Gen2 Installer on the local network and sends themes to it |
+| `gen2ui/ready.py` | The ready-made themes, and which of them are inside Gen2 Installer |
 | `gen2ui/gradient.py` | The gradients for the HOME background |
 | `gen2ui/device.py` | Compiles a theme for Gen2 Installer (`.g2t`) |
 | `gen2ui/mtp.py`, `gen2ui/assets/mtp.ps1`, `gen2ui/assets/wpd.cs` | Sends themes to, or installs a build on, a Switch connected over MTP |
@@ -265,6 +267,8 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
   [2on1 UI](https://github.com/natsumecy/2on1-ui).** Gen2 UI exists because of that work: the file format
   code, the patches, the original artwork and the measurements it is built on all come from 2on1 UI,
   shared under the MIT License.
+- The ready-made themes use the colours of Catppuccin, Dracula, Nord, Gruvbox, Tokyo Night, Rosé Pine, Everforest,
+  Solarized, One Dark, GitHub, Monokai, Night Owl, SynthWave '84, Kanagawa and Flexoki; `gen2ui/ready.py` links to each
 - Thanks to 761699368 (moderator, tekqart forum) and haydn213 for their help
   with testing 2on1 UI.
 - The anchor colours of the rotating cursor gradient follow the Switch 2 cursor

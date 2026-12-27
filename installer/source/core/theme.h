@@ -10,8 +10,8 @@
 enum { TL_TILE_SIZE, TL_TILE_GAP, TL_ROW_Y, TL_TITLE_SIZE, TL_TITLE_Y, TL_BAR_X, TL_BAR_Y, TL_BAR_SPACING,
        TL_BAR_OPACITY, TL_TOP_Y, TL_TOP_INSET, TL_COUNT };
 enum { TS_REGULAR, TS_BOLD, TS_SLANTED, TS_WIDE, TS_NARROW, TS_SPACED, TS_HIDDEN, TS_COUNT };        // theme.TITLE_STYLES
-enum { TG_GONE, TG_SIZE, TG_OPACITY, TG_TILT, TG_COUNT };                                              // 0, theme.GAMES
-enum { TM_NONE, TM_FLIP, TM_TUMBLE, TM_SPIN, TM_BOUNCE, TM_COUNT };                                     // theme.GAME_MOVES
+enum { TG_GONE, TG_SIZE, TG_OPACITY, TG_TILT, TG_COUNT };                                              // 0, then of theme.GAMES
+enum { TM_NONE, TM_FLIP, TM_TUMBLE, TM_SPIN, TM_BOUNCE, TM_HOP, TM_SWING, TM_STRETCH, TM_COUNT };                                     // theme.GAME_MOVES
 enum { TC_BACKGROUND, TC_PLATE, TC_DIALOG, TC_CARD, TC_SELECT, TC_TEXT, TC_SUBTEXT, TC_ACCENT, TC_LINE, TC_ONLINE, TC_COUNT };
 
 typedef struct {
@@ -23,16 +23,17 @@ typedef struct {
     double shown_tiles;                          // tile corner radius, also when it is the standard one
     const uint8_t *preview;                      // 160 x 90 RGB picture, or NULL
     int preview_strength;                        // %
-    bool has_gradient;                           // the picture is grey: background colour .. gradient[light, dark]
-    uint8_t gradient[2][3];
+    bool has_gradient, has_from;                 // the picture is grey: from (or the background colour) .. gradient[light, dark]
+    uint8_t gradient[2][3], from[2][3];
     // what is built; the pointers point into the file's data
     const uint8_t *palette; uint32_t npalette;   // 5 bytes each: block, id, r, g, b
     bool has_tiles, has_dialog, has_layout;
     double tiles, dialog, layout[TL_COUNT];
     bool has_games;                              // how games look that are not selected; size and opacity 100 without it
-    double games[TG_COUNT]; int game_move;
+    double games[TG_COUNT], game_width, game_drop; int game_move; bool lean;     // width: % of the height
     bool bar_screen, no_names, unusable;         // unusable: from before gen2ui/reach.py had the limits of the D-pad
-    double bar_thick;
+    double bar_thick, bar_border;                // border: 0 without one
+    uint8_t border_rgb[2][3];                    // [light, dark]
     int title_style; bool title_colour;
     uint8_t title_rgb[2][3];                     // [light, dark]
     bool has_buttons;                            // else every icon has its button's own movement and is 40 wide

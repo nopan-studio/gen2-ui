@@ -565,8 +565,11 @@ def theme_colours(t):
         if th.picture:
             from ..patches import home_layout as H
             out[block, H.BLACK_ID], out[block, H.WHITE_ID] = (
-                (th.shown(block, 'background'), th.gradient_colours[block]) if th.gradient_colours else
+                (th.gradient_from[block], th.gradient_colours[block]) if th.gradient_colours else
                 H.mix(th.shown(block, 'background'), th.picture_strength))
+        if th.bar and th.bar['border']:
+            from ..patches.home_layout import BORDER_ID
+            out[block, BORDER_ID] = th.bar['border_colours'][block]
         if th.title_colours:
             from ..patches.home_layout import TITLE_ID
             out[block, TITLE_ID] = th.title_colours[block]

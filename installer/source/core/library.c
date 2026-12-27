@@ -7,6 +7,7 @@
 #include "library.h"
 
 #define MAX_THEMES 500
+const char *library_built_in = "romfs:/themes";
 static bool fail(const char **why, const char *w) { *why = w; return false; }
 
 bool theme_file_ok(const char *s) {
@@ -25,6 +26,10 @@ bool library_read(const char *root, const char *file, Theme *t, uint8_t **data, 
     if (!theme_file_ok(file)) return fail(why, "the theme file cannot be read");
     path_of(root, file, path, sizeof path);
     FILE *f = fopen(path, "rb");
+    if (!f && library_built_in) {
+        snprintf(path, sizeof path, "%s/%s", library_built_in, file);
+        f = fopen(path, "rb");
+    }
     if (!f) return fail(why, "the theme file cannot be read");
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *d = n > 0 && n <= THEME_MAX_SIZE ? malloc(n) : NULL;
@@ -49,19 +54,17 @@ void library_free(Library *l) {
     l->e = NULL; l->n = 0;
 }
 
-void library_load(Library *l, const char *root) {
-    char dir[512];
-    library_free(l);
-    snprintf(dir, sizeof dir, "%s/" THEMES_DIR, root);
+static void load_folder(Library *l, const char *root, const char *dir, bool built_in) {
     DIR *d = opendir(dir);
     if (!d) return;
     for (struct dirent *de; l->n < MAX_THEMES && (de = readdir(d));) {
-        if (!theme_file_ok(de->d_name)) continue;
+        if (!theme_file_ok(de->d_name) || (built_in && library_find(l, de->d_name) >= 0)) continue;
         LibTheme *e = realloc(l->e, (l->n + 1) * sizeof *e);
         if (!e) break;
         l->e = e; e += l->n++;
         memset(e, 0, sizeof *e);
         snprintf(e->file, sizeof e->file, "%s", de->d_name);
+        e->built_in = built_in;
         Theme t;
         uint8_t *data;
         if (library_read(root, e->file, &t, &data, &e->why)) {
@@ -80,17 +83,35 @@ void library_load(Library *l, const char *root) {
             memcpy(e->t.layout, t.layout, sizeof t.layout);
             e->t.has_games = t.has_games;
             memcpy(e->t.games, t.games, sizeof t.games);
-            e->t.bar_screen = t.bar_screen; e->t.bar_thick = t.bar_thick;
+            e->t.game_width = t.game_width; e->t.game_drop = t.game_drop;
+            e->t.bar_screen = t.bar_screen; e->t.bar_thick = t.bar_thick; e->t.bar_border = t.bar_border;
+            memcpy(e->t.border_rgb, t.border_rgb, sizeof t.border_rgb);
             e->t.preview = own; e->t.preview_strength = t.preview_strength;
             e->t.has_gradient = t.has_gradient;
             memcpy(e->t.gradient, t.gradient, sizeof t.gradient);
+            e->t.has_from = t.has_from;
+            memcpy(e->t.from, t.from, sizeof t.from);
             e->why = NULL;
             free(data);
         }
         if (!e->t.name[0]) snprintf(e->t.name, sizeof e->t.name, "%.*s", (int)strlen(e->file) - 4, e->file);
     }
     closedir(d);
-    qsort(l->e, l->n, sizeof *l->e, by_name);
+}
+
+void library_load(Library *l, const char *root) {
+    char dir[512];
+    library_free(l);
+    snprintf(dir, sizeof dir, "%s/" THEMES_DIR, root);
+    load_folder(l, root, dir, false);
+    if (library_built_in) load_folder(l, root, library_built_in, true);
+    if (l->n) qsort(l->e, l->n, sizeof *l->e, by_name);
+}
+
+int library_saved(const Library *l) {
+    int n = 0;
+    for (int i = 0; i < l->n; i++) n += !l->e[i].built_in;
+    return n;
 }
 
 int library_find(const Library *l, const char *file) {

@@ -9,13 +9,14 @@ import io
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
-from gen2ui import build, device, gradient, icon_sets, theme  # noqa: E402
+from gen2ui import build, device, gradient, icon_sets, ready, theme  # noqa: E402
 from gen2ui.patches import custom_icon  # noqa: E402
 
 PACK = os.path.join(HERE, '..', 'packs', 'basic.pack')
@@ -70,15 +71,15 @@ def anything(seed):
     if rnd.random() < .6:
         t['picture'] = {'image': photo(rnd), 'blur': rnd.choice([0, 12, 45.5]), 'strength': rnd.randrange(10, 101)}
     elif rnd.random() < .6:
-        t['gradient'] = {'type': rnd.choice(gradient.TYPES), 'angle': rnd.randrange(361), **both(rnd)}
+        t['gradient'] = {'type': rnd.choice(gradient.TYPES), 'angle': rnd.randrange(361), **both(rnd), 'from': both(rnd)}
     if rnd.random() < .5:
         t['icon_set'] = rnd.choice(icon_sets.NAMES)
     if rnd.random() < .7:
         t['title'] = {'style': rnd.choice(theme.TITLE_STYLES), **({'color': both(rnd)} if rnd.random() < .5 else {})}
     if rnd.random() < .5:
-        t.setdefault('games', {}).update(move=rnd.choice(theme.GAME_MOVES))
+        t.setdefault('games', {}).update(move=rnd.choice(theme.GAME_MOVES), lean=rnd.random() < .5)
     if rnd.random() < .5:
-        t.setdefault('bar', {}).update(names=rnd.random() < .5, back=rnd.choice(theme.BAR_BACKS))
+        t.setdefault('bar', {}).update(names=rnd.random() < .5, back=rnd.choice(theme.BAR_BACKS), border_color=both(rnd))
     for k in theme.ICONS:
         if rnd.random() < .5:
             i = t.setdefault('icons', {}).setdefault(k, {})
@@ -103,13 +104,22 @@ def cases():
     yield 'sharp', {'picture': {'image': photo(rnd), 'blur': 0, 'strength': 100}}
     yield 'gradient', {'gradient': {}}
     yield 'gradient-colours', {'gradient': {'type': 'mist', 'angle': 33, **both(rnd)}, 'dark': {'background': colour(rnd)}}
+    yield 'gradient-from', {'gradient': {'type': 'glow', **both(rnd), 'from': both(rnd)}}
     yield 'icons', {'icons': {k: {'image': drawing(rnd), 'color': both(rnd)} for k in theme.ICONS}}
     yield 'icon-colours', {'icons': {k: {'color': both(rnd)} for k in theme.ICONS}}
     for style in theme.TITLE_STYLES[1:]:
         yield 'title-' + style, {'title': {'style': style, **({'color': both(rnd)} if style != 'hidden' else {})}, 'layout': {'title_size': 31}}
     for i, move in enumerate(theme.GAME_MOVES):
-        yield 'games-' + move, {'games': {'size': 100 - 13 * i, 'opacity': 25 * i,
-                                          'tilt': 11 * i - 20, 'move': move}, 'layout': {'tile_size': 220, 'tile_gap': 40, 'row_y': 7}}
+        yield 'games-' + move, {'games': {'size': 100 - 8 * i, 'opacity': 14 * i,
+                                          'tilt': 9 * i - 20, 'move': move}, 'layout': {'tile_size': 220, 'tile_gap': 40, 'row_y': 7}}
+    yield 'games-lean', {'games': {'size': 83, 'tilt': 13, 'lean': True, 'width': 61.5, 'drop': 11.3, 'move': 'hop'}}
+    yield 'games-away', {'games': {'tilt': -9, 'lean': True, 'drop': -40}}
+    yield 'games-width', {'games': {'width': 77}}
+    yield 'bar-border', {'bar': {'border': 3.5, 'border_color': both(rnd)}}
+    yield 'bar-border-thin', {'bar': {'border': 1, 'thickness': 90, 'back': 'screen'}, 'dark': {'line': colour(rnd)}}
+    for t in ready.themes():
+        if t['label'] != 'Standard':
+            yield 'ready-' + re.sub('[^a-z0-9]+', '-', t['label'].lower()), t['theme']
     for back in theme.BAR_BACKS:
         yield 'bar-' + back, {'bar': {'back': back, 'names': back == 'screen', 'thickness': 84 if back == 'screen' else 131},
                               'layout': {'bar_x': 23, 'bar_y': 9, 'bar_spacing': 101, 'bar_opacity': 70}}

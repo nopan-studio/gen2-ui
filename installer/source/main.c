@@ -711,7 +711,7 @@ int main(int argc, char *argv[]) {
         if (dialog && (k & HidNpadButton_AnyLeft)) { if (g_v.dsel != 0) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 0; }
         if (dialog && (k & HidNpadButton_AnyRight)) { if (g_v.dsel != 1) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 1; }
         if ((k & HidNpadButton_Plus) && g_v.screen != S_RESTART) break;
-        if ((k & HidNpadButton_X) && g_v.screen == S_THEMES && g_v.tsel) {
+        if ((k & HidNpadButton_X) && g_v.screen == S_THEMES && g_v.tsel && !g_lib.e[g_v.tsel - 1].built_in) {
             show(S_CONFIRM_THEME_DELETE, tr(T_CF_THEME_DELETE), screens_theme_name(&g_v));
             audio_play(SND_DIALOG);
             k &= ~(u64)HidNpadButton_A;

@@ -137,7 +137,7 @@ static void status_rows(const View *v, int y) {
     const char *labels[3] = {tr(T_ST_SYSTEM), tr(T_ST_GEN2), tr(T_ST_THEMES)};
     char fw[64], nb[16];
     snprintf(fw, sizeof fw, "%s%s", v->fw ? v->fw : "?", v->fw_ok ? "" : tr(T_ST_UNTESTED));
-    snprintf(nb, sizeof nb, "%d", v->lib ? v->lib->n : 0);
+    snprintf(nb, sizeof nb, "%d", v->lib ? library_saved(v->lib) : 0);
     const char *vals[3] = {fw, STATE[v->state], nb};
     Color cols[3] = {v->fw_ok ? SUB : WARN, v->state ? ACCENT : SUB, SUB};
     table(PANE_X, y, PANE_R, 3, labels, vals, cols);
@@ -324,7 +324,7 @@ static void draw_shot(const Theme *t, bool light, int x, int y) {
     ui_rect(x, y, SHOT_W, SHOT_H, 0, rgb3(c[TC_BACKGROUND]));
     if (t->preview && t->has_gradient) {
         static uint8_t mixed[160 * 90 * 3];
-        const uint8_t *from = c[TC_BACKGROUND], *to = t->gradient[light ? 0 : 1];
+        const uint8_t *from = t->has_from ? t->from[light ? 0 : 1] : c[TC_BACKGROUND], *to = t->gradient[light ? 0 : 1];
         for (int i = 0; i < 160 * 90 * 3; i++) mixed[i] = (from[i % 3] * (255 - t->preview[i]) + to[i % 3] * t->preview[i] + 127) / 255;
         ui_picture(x, y, SHOT_W, SHOT_H, mixed, 160, 90, 1);
     } else if (t->preview) ui_picture(x, y, SHOT_W, SHOT_H, t->preview, 160, 90, t->preview_strength / 100.0f);
@@ -333,9 +333,10 @@ static void draw_shot(const Theme *t, bool light, int x, int y) {
     for (int i = 5; i >= 0; i--) {               // the selected game is the first; the others as the theme shows them
         double s = i && t->has_games ? size * t->games[TG_SIZE] / 100 : size;
         uint32_t a = i && t->has_games ? (uint32_t)(t->games[TG_OPACITY] * 2.55) : 255;
-        int tx = x + H(mx + i * (size + gap) - s / 2), ty = y + H(my - s / 2), r = H(t->shown_tiles * s / 256);
-        ui_rect(tx, ty, H(s), H(s), r, (rgb3(c[TC_CARD]) & 0xffffff) | a << 24);
-        ui_rect(tx + H(s) / 3, ty + H(s) / 3, H(s) / 3, H(s) / 3, H(s) / 6 < r ? H(s) / 6 : r, (rgb3(c[i ? TC_LINE : TC_ACCENT]) & 0xffffff) | a << 24);
+        double w = i && t->has_games ? s * t->game_width / 100 : s, low = i && t->has_games ? t->game_drop : 0;
+        int tx = x + H(mx + i * (size + gap) - w / 2), ty = y + H(my + low - s / 2), r = H(t->shown_tiles * w / 256);
+        ui_rect(tx, ty, H(w), H(s), r, (rgb3(c[TC_CARD]) & 0xffffff) | a << 24);
+        ui_rect(tx + H(w) / 3, ty + H(s) / 3, H(w) / 3, H(s) / 3, H(w) / 6 < r ? H(w) / 6 : r, (rgb3(c[i ? TC_LINE : TC_ACCENT]) & 0xffffff) | a << 24);
         if (!i) ui_ring(tx - 5, tiles_y - 5, H(size) + 10, H(size) + 10, r + 5, 3, 0, t->cursor);
     }
     if (t->title_style != TS_HIDDEN)
@@ -348,6 +349,14 @@ static void draw_shot(const Theme *t, bool light, int x, int y) {
     int pr = H(bh / 2) < 23 ? H(bh / 2) : 23;
     if (t->bar_screen) { px = 0; bw = 1280; pr = 0; }
     ui_rect(x + H(px), y + H(py), H(bw), H(bh), pr, (plate & 0xffffff) | (uint32_t)(opacity * 2.55) << 24);
+    if (t->bar_border) {                         // on the bar, as see-through as it is
+        const uint8_t *e = t->border_rgb[light ? 0 : 1];
+        const uint8_t all[4][3] = {{e[0], e[1], e[2]}, {e[0], e[1], e[2]}, {e[0], e[1], e[2]}, {e[0], e[1], e[2]}};
+        int th = t->bar_border > 2 ? (int)(t->bar_border / 2 + .5) : 1;
+        if (opacity < 20) th = 0;
+        if (t->bar_screen && th) { ui_rect(x, y + H(py), SHOT_W, th, 0, rgb3(e)); ui_rect(x, y + H(py) + H(bh) - th, SHOT_W, th, 0, rgb3(e)); }
+        else if (th) ui_ring(x + H(px), y + H(py), H(bw), H(bh), pr, th, 0, all);
+    }
     for (int i = 0; i < THEME_BUTTONS; i++) {
         int bx = x + H(mid + (i - 4) * spacing);
         ui_rect(bx - 9, by - 9, 18, 18, 6, rgb3(t->icon_colours[light ? 0 : 1][i]));
@@ -411,13 +420,14 @@ static void themes_screen(const View *v, bool focus) {
         ui_text_right(x + SHOT_W, y + SHOT_H + 50, 22, ACCENT, now);
         char by[160] = "";
         if (!e && v->lib->n) snprintf(by, sizeof by, "%s", tr(T_TH_STANDARD_ABOUT));
+        else if (e && e->built_in) snprintf(by, sizeof by, "%s", tr(T_TH_BUILT_IN));
         else if (e && e->t.author[0]) snprintf(by, sizeof by, tr(T_TH_BY), e->t.author);
         ui_text_fit(x, y + SHOT_H + 88, 22, SUB, by, SHOT_W);
         if (!v->lib->n) pane_text(x, y + SHOT_H + 90, SUB, tr(T_TH_EMPTY), SHOT_W);
     }
     Hint h[4];
     int k = 0;
-    if (e) h[k++] = (Hint){'X', tr(T_HINT_DELETE)};
+    if (e && !e->built_in) h[k++] = (Hint){'X', tr(T_HINT_DELETE)};
     if (good) { h[k++] = (Hint){'Y', tr(T_HINT_SCREENS)}; h[k++] = (Hint){'A', tr(T_HINT_INSTALL)}; }
     h[k++] = (Hint){'B', tr(T_HINT_BACK)};
     footer(h, k, NULL);

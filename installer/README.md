@@ -23,8 +23,9 @@ Atmosphère loads it at boot. Remove Gen2 UI and the console is stock again. Do 
 2. Open **Receive themes**, on the same network as the computer or with a USB cable, and choose **Send to Switch**
    in the Gen2 UI app (or `python -m gen2ui send my-theme.json`). If the app does not find the console, type the
    address the screen shows.
-3. **Themes**: choose one, press A, and restart when asked. Y picks the screens it applies to, X deletes the
-   theme from the console. "Standard" is Gen2 UI without a theme.
+3. **Themes**: choose one, press A, and restart when asked. Five themes come with the app (Catppuccin, Dracula, Gruvbox,
+   Nord, Tokyo Night). Y picks the screens it applies to, X deletes a theme you added; the
+   built-in ones stay. "Standard" is Gen2 UI without a theme.
 
 Without either: put `.g2t` files into `sdmc:/switch/gen2/themes/` in any way (the app's download is a ZIP
 to unpack on the SD card).
@@ -70,6 +71,7 @@ python -m gen2ui build --ns1 <dump> --out <standard build>          # from the r
 cd installer
 python tools/mkpack.py .. <dump> <standard build> packs/basic.pack
 python tools/zpack.py packs/basic.pack romfs/basic.pack.z
+python tools/ready_themes.py .. romfs/themes      # the themes that come with the app
 docker run --rm -u $(id -u):$(id -g) -v $PWD:/w -w /w devkitpro/devkita64 make    # or make with switch-dev
 ```
 

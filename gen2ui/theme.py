@@ -5,11 +5,12 @@
      "cursor": {"colors": ["#ccf7ff", "#8877ff", "#ffcccc", "#0066ff"], "turn_frames": 400},
      "corners": {"tiles": 12, "dialog": 10.7},
      "layout": {"tile_size": 280, "title_size": 30, "bar_y": 10, ...},
-     "games": {"size": 70, "opacity": 40, "tilt": 8, "move": "flip"},
-     "bar": {"back": "screen", "thickness": 120, "names": false},
+     "games": {"size": 70, "width": 80, "opacity": 40, "tilt": 8, "lean": true, "drop": 12, "move": "flip"},
+     "bar": {"back": "screen", "thickness": 120, "names": false, "border": 3, "border_color": {"light": "#c05000", "dark": "#ff8800"}},
      "title": {"style": "bold", "color": {"light": "#c05000", "dark": "#ff8800"}},
      "picture": {"image": "data:image/jpeg;base64,...", "blur": 30, "strength": 60},
-     (or "gradient": {"type": "straight", "angle": 160, "light": "#b4d2f0", "dark": "#25507d"},)
+     (or "gradient": {"type": "straight", "angle": 160, "light": "#b4d2f0", "dark": "#25507d",
+                  "from": {"light": "#f0e0ff", "dark": "#101820"}},)
      "icon_set": "rounded",
      "icons": {"shop": {"image": "data:image/png;base64,...", "color": {"light": "#c05000", "dark": "#ff8800"}},
                "news": {"set": "cute", "press": "swing", "size": 46}}}
@@ -32,8 +33,12 @@ digits ("digits") and free placement (layout "free" and its places). A theme fil
 
 A picture's blur of 0 shows it sharp; the other values start at 12.
 
-A gradient (gen2ui.gradient) goes from the background colour to its own colour, set for the light and dark console
-theme. HOME's background is one colour, a gradient or a picture: a theme cannot have both of the last two.
+A gradient (gen2ui.gradient) goes from its first colour ("from", by default the background colour) to its second
+("light", "dark"), each set for the light and dark console theme. HOME's background is one colour, a gradient or a picture: a theme cannot have both of the last two.
+
+games is the look of games that are not selected (patches.home_layout.pick). With "lean" they lean towards the selected
+one instead of all to the same side. The bar's border is drawn on the bar, so it is as see-through as that; its colour is
+by default the one of the divider lines.
 
 An icon's image is a PNG or WebP with a transparent background; only its shape counts
 (patches.custom_icon). In a theme file read with `load` it can also be a file name, relative to the theme file.
@@ -88,14 +93,17 @@ NUMBERS = {                                # (section, key): (default, lowest, h
     ('games', 'size'): (100.0, 40.0, 100.0),
     ('games', 'opacity'): (100.0, 0.0, 100.0),
     ('games', 'tilt'): (0.0, -45.0, 45.0),
+    ('games', 'width'): (100.0, 30.0, 100.0),               # of the height
+    ('games', 'drop'): (0.0, -40.0, 40.0),                  # px lower than the selected one
     ('bar', 'thickness'): (100.0, 84.0, 300.0),
+    ('bar', 'border'): (0.0, 0.0, 8.0),
     ('gradient', 'angle'): (160.0, 0.0, 360.0),
     ('picture', 'blur'): (30.0, 12.0, 80.0),
     ('picture', 'strength'): (60.0, 10.0, 100.0),
 }
 LAYOUT = tuple(k for s, k in NUMBERS if s == 'layout')
 GAMES = tuple(k for s, k in NUMBERS if s == 'games')
-GAME_MOVES = ('none', 'flip', 'tumble', 'spin', 'bounce')      # of a game when it is selected
+GAME_MOVES = ('none', 'flip', 'tumble', 'spin', 'bounce', 'hop', 'swing', 'stretch')      # of a game when it is selected
 BAR_BACKS = ('fitted', 'screen')
 GONE_LAYOUT = ('free', 'buttons', 'row_x', 'title_x', 'faces_x', 'faces_y', 'hud_x', 'hud_y')      # of free placement
 TITLE_STYLES = ('regular', 'bold', 'slanted', 'wide', 'narrow', 'spaced', 'hidden')
@@ -290,14 +298,16 @@ class Theme:
             NUMBERS['picture', k][0] if v is None else v for k, v in num.items())
         if sharp:
             self.picture_blur = 0
-        self.gradient_colours = None
+        self.gradient_colours = self.gradient_from = None
         if 'gradient' in data:
             if self.picture:
                 raise ThemeError('gradient: a theme has a gradient or a picture, not both')
-            g = _section(data, 'gradient', ('type', 'angle', *MODES))
+            g = _section(data, 'gradient', ('type', 'angle', 'from', *MODES))
             _chosen({'gradient.type': g.get('type', gradient.TYPES[0])}, 'gradient.type', gradient.TYPES)
             angle = _number(g, 'gradient', 'angle')
             self.gradient_colours = tuple(_rgb(g.get(m, c), 'gradient.' + m) for m, c in zip(MODES, GRADIENT_COLOURS))
+            first = _section({'gradient.from': g.get('from', {})}, 'gradient.from', MODES)
+            self.gradient_from = tuple(_rgb(first[m], 'gradient.from.' + m) if m in first else self.shown(b, 'background') for b, m in enumerate(MODES))
             self.picture = gradient.picture(g.get('type', gradient.TYPES[0]),
                                             NUMBERS['gradient', 'angle'][0] if angle is None else angle)
             self.picture_blur, self.picture_strength = None, 100   # as it is; its greys stand for the two colours
@@ -323,27 +333,32 @@ class Theme:
     @staticmethod
     def _games(data):
         """Every value of the games section filled in, or None for the standard row."""
-        d = _section(data, 'games', (*GAMES, 'move', 'angle', 'center'))
+        d = _section(data, 'games', (*GAMES, 'move', 'lean', 'angle', 'center'))
+        lean = d.get('lean', False)
+        if not isinstance(lean, bool):
+            raise ThemeError('games.lean: expected true or false')
         num = {k: _number(d, 'games', k) for k in GAMES}
         move = _chosen({'games.move': d.get('move', GAME_MOVES[0])}, 'games.move', GAME_MOVES)
         if not move and set(num.values()) == {None}:
             return None
         return {**{k: NUMBERS['games', k][0] if v is None else v for k, v in num.items()},
-                'move': move or GAME_MOVES[0]}
+                'move': move or GAME_MOVES[0], 'lean': lean and num['tilt'] is not None}
 
-    @staticmethod
-    def _bar(data):
+    def _bar(self, data):
         """Every value of the bar section filled in, or None for the standard bar."""
-        d = _section(data, 'bar', ('back', 'thickness', 'names', 'side'))
+        d = _section(data, 'bar', ('back', 'thickness', 'names', 'side', 'border', 'border_color'))
         names = d.get('names', True)
         if not isinstance(names, bool):
             raise ThemeError('bar.names: expected true or false')
         back = _chosen({'bar.back': d.get('back', BAR_BACKS[0])}, 'bar.back', BAR_BACKS)
-        thickness = _number(d, 'bar', 'thickness')
-        if names and not back and thickness is None:
+        thickness, border = _number(d, 'bar', 'thickness'), _number(d, 'bar', 'border')
+        line = tuple(self.shown(b, 'line') for b in (0, 1))
+        colours = _two_colours({'color': d.get('border_color', {})}, 'bar.border_color', line) or line
+        if names and not back and thickness is None and border is None:
             return None
         return {'names': names, 'back': back or BAR_BACKS[0],
-                'thickness': NUMBERS['bar', 'thickness'][0] if thickness is None else thickness}
+                'thickness': NUMBERS['bar', 'thickness'][0] if thickness is None else thickness,
+                'border': border or 0, 'border_colours': colours if border else None}
 
     def colour(self, block, name):
         """(r, g, b) the theme sets for palette block 0 (light) / 1 (dark), or None."""
@@ -399,7 +414,8 @@ def _mask(coverage):
 
 def schema():
     """Defaults and limits for the editor."""
-    from .patches import custom_icon
+    from . import ready
+    from .patches import custom_icon, home_layout
     return {'format': FORMAT,
             'colours': {m: {k: v[i] for k, v in COLOURS.items()} for i, m in enumerate(MODES)},
             'cursor': list(CURSOR_COLOURS),
@@ -409,6 +425,7 @@ def schema():
             'icon_sets': {s: {k: _mask(icon_sets.icon(k, 90, s)) for k in ICONS} for s in icon_sets.NAMES},
             'moves': {m: [[t, k] for t, k in c.items()] for m, c in custom_icon.MOVES.items()}, 'press': custom_icon.PRESS,
             'icon_size': ICON_SIZE, 'titles': list(TITLE_STYLES), 'game_moves': list(GAME_MOVES),
+            'game_curves': home_layout.MOVE_CURVES, 'game_frames': home_layout.MOVE_FRAMES, 'ready': ready.themes(),
             'numbers': {'%s.%s' % k: v for k, v in NUMBERS.items()}}
 
 

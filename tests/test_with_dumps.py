@@ -239,8 +239,8 @@ class HomeLayout(unittest.TestCase):
         Image.linear_gradient('L').save(b, 'PNG')
         pic = {'image': 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode(), 'blur': 0}
         ids, users = custom_icon.COLOUR_IDS, {}
-        look = theme.Theme({'icons': {b: {'color': {'dark': '#123456'}} for b in ids}, 'picture': pic, 'title': {'color': {'dark': '#123456'}}})
-        mine = {*ids.values(), home_layout.BLACK_ID, home_layout.WHITE_ID, home_layout.TITLE_ID}
+        look = theme.Theme({'icons': {b: {'color': {'dark': '#123456'}} for b in ids}, 'picture': pic, 'title': {'color': {'dark': '#123456'}}, 'bar': {'border': 2}})
+        mine = {*ids.values(), home_layout.BLACK_ID, home_layout.WHITE_ID, home_layout.TITLE_ID, home_layout.BORDER_ID}
         with tempfile.TemporaryDirectory() as d:
             for rel in build.build(NS1, None, d, theme=look):
                 raw = _dec(open(os.path.join(d, rel), 'rb').read())
@@ -258,7 +258,7 @@ class HomeLayout(unittest.TestCase):
                         at = v.find(b'usd1', at + 4)
         self.assertEqual(users, {ids[b]: {'blyt/%s.bflyt' % v[0]} for b, v in custom_icon.BUTTONS.items()}
                          | dict.fromkeys((home_layout.BLACK_ID, home_layout.WHITE_ID), {'blyt/BgNml.bflyt'})
-                         | {home_layout.TITLE_ID: {'blyt/RdtBalloon.bflyt'}})
+                         | {home_layout.TITLE_ID: {'blyt/RdtBalloon.bflyt'}, home_layout.BORDER_ID: {'blyt/RdtBase.bflyt'}})
 
     def test_rounded_set(self):
         """The rounded icons in a whole build: only HOME changes, only as asked."""

@@ -62,14 +62,15 @@ def _end(ps, i):
     return i
 
 
-def _wrap(ps, inside, name, turn, scale, alpha):
+def _wrap(ps, inside, name, turn, scale, alpha, up):
     """Puts the pane `inside` into a new one."""
     i = next(n for n, (t, p) in enumerate(ps) if t in flyt.PANE_TAGS and flyt.pane_name(p) == inside)
     p = bytearray(76)
     p[0], p[2] = 3, alpha                                   # visible, its alpha counts for the children
     flyt.set_name(p, name)
     pack_into('<f', p, flyt.ROTATE + 8, turn)
-    pack_into('<2f', p, flyt.SCALE, scale, scale)
+    pack_into('<2f', p, flyt.SCALE, *scale)
+    flyt.set_translate(p, 0.0, up, 0.0)
     flyt.set_size(p, 10.0, 10.0)
     j = _end(ps, i)
     ps[j:j] = [('pae1', bytearray())]
@@ -113,7 +114,22 @@ def base(lyt, v, bar=None):
     lyt = flyt.rebuild(lyt, ps)
     if thick < PILL:                                        # a radius over half the height is not drawn round
         lyt = usd.edit_layout(lyt, {'P_NavPill': usd.round_radius(thick / 2)})
+    if bar and bar['border']:
+        lyt = usd.edit_layout(lyt, {'P_NavPill': border(bar['border'])})
     return lyt
+
+
+BORDER_ID = 23                              # palette entry of the bar's border; no layout uses it
+
+
+def border(size):
+    """The system's own border on a filled shape, with the keys and values stock panes have (IconNew P_Base_00)."""
+    def fn(e):
+        for key, typ, v in (('S_BorderDrawMode', usd.INT, [1]), ('S_BorderVolume', usd.FLOAT, [1.0]), ('S_BorderSize', usd.FLOAT, [size]),
+                            ('S_BorderColorSelect0', usd.INT, [BORDER_ID]), ('S_BorderColor0', usd.FLOAT, [1.0] * 4)):
+            e = usd.setkey(e, key, typ, v)
+        return e
+    return fn
 
 
 # the pane around a tile with the look of a game that is not selected, and the tiles that get it:
@@ -123,38 +139,53 @@ PICKS = (('RdtBtnIconGame', 'N_Delete', 'FocusKey', 'UnfocusKey'),
          ('RdtBtnFullLauncher', 'N_DecideKey', 'FocusKey', 'UnFocusKey'))
 PICK_FRAMES, MOVE_FRAMES, UNPICK_FRAMES = 8, 18, 6
 PICK_GROUP = 'G_BtnKey'
-MOVE_KEYS = {'over': ((6.0, 0.05), (13.0, 1.06)), 'bounce': ((8.0, 1.12), (13.0, 0.97))}      # of the size, on the way
+_OVER, _BOUNCE = ((6.0, 0.05), (13.0, 1.06)), ((8.0, 1.12), (13.0, 0.97))
+# what a selected game does on its way: {curve: (frame, value)}; x, y of its size, turn in degrees, up in px
+# (GAME_CURVES in installer/source/core/theme.c is the same table)
+MOVE_CURVES = {'none': {}, 'flip': {'x': _OVER}, 'tumble': {'y': _OVER}, 'spin': {}, 'bounce': {'x': _BOUNCE, 'y': _BOUNCE},
+               'hop': {'up': ((7.0, 26.0), (13.0, -4.0))},
+               'swing': {'turn': ((5.0, -9.0), (10.0, 6.0), (14.0, -3.0))},
+               'stretch': {'x': ((6.0, 0.84), (12.0, 1.07)), 'y': ((6.0, 1.16), (12.0, 0.95))}}
 
 
-def pick_entry(g, on):
-    """(animation entry, frames) of the pane when a game is selected (`on`) or not any more."""
+# A game does not learn on which side of the selected one it is: its animations only say "selected" and "not any more".
+# So to lean towards the selected game (games `lean`), a game leans to the left until it was selected once, as if it
+# were on the right, and to the right after that. That is right all the way to the right; going back, the games on
+# the right that were selected before keep leaning to the right. All Software is always on the right.
+def pick_entry(g, on, last=False):
+    """(animation entry, frames) of the pane when a game is selected (`on`) or not any more. last: All Software."""
     s, alpha, move = g['size'] / 100, round(255 * g['opacity'] / 100), g['move'] if on else 'none'
+    keys = MOVE_CURVES[move]
     n = (PICK_FRAMES if move == 'none' else MOVE_FRAMES) if on else UNPICK_FRAMES
 
     def way(rest, chosen=0.0, *between):
         ends = (rest, chosen) if on else (chosen, rest)
         return [(0.0, ends[0], 0.0), *((f, v, 0.0) for f, v in between), (float(n), ends[1], 0.0)]
     turn = g['tilt'] + (360.0 if move == 'spin' else 0.0)   # once around, so it starts as it was
-    curves = [(flan.RZ, way(turn))]
-    for target, over in ((flan.SX, 'flip'), (flan.SY, 'tumble')):      # turned over: thin, then open again
-        curves.append((target, way(s, 1.0, *MOVE_KEYS.get('over' if move == over else move, ()))))
+    if g['lean'] and not on and not last:
+        turn = -turn
+    curves = [(flan.RZ, way(turn, 0.0, *keys.get('turn', ()))), (flan.SX, way(s * g['width'] / 100, 1.0, *keys.get('x', ()))),
+              (flan.SY, way(s, 1.0, *keys.get('y', ())))]
+    if g['drop'] or 'up' in keys:
+        curves.append((flan.TY, way(0.0 - g['drop'], 0.0, *keys.get('up', ()))))
     fade = flan.hermite_curve(flan.ALPHA, way(float(alpha), 255.0))
     return flan.entry(PICK, [flan.tag(b'FLPA', [flan.hermite_curve(*c) for c in curves]), flan.tag(b'FLVC', [fade])]), n
 
 
 def pick(files, g):
-    """The HOME archive (edited in place): games that are not selected smaller, fainter or tilted."""
-    if (g['size'], g['opacity'], g['tilt'], g['move']) == (100, 100, 0, 'none'):
+    """The HOME archive (edited in place): games that are not selected smaller, narrower, fainter, lower or tilted."""
+    if (g['size'], g['opacity'], g['tilt'], g['width'], g['drop'], g['move']) == (100, 100, 0, 100, 0, 'none'):
         return
     for lyt, inside, focus, unfocus in PICKS:
         k = 'blyt/%s.bflyt' % lyt
         ps = flyt.parts(files[k])
-        _wrap(ps, inside, PICK, g['tilt'], g['size'] / 100, round(255 * g['opacity'] / 100))
+        high = g['size'] / 100
+        _wrap(ps, inside, PICK, g['tilt'], (high * g['width'] / 100, high), round(255 * g['opacity'] / 100), 0.0 - g['drop'])
         flyt.group_add(ps, PICK_GROUP, [PICK])
         files[k] = flyt.rebuild(files[k], ps)
         for name, on in ((focus, True), (unfocus, False)):
             k = 'anim/%s_%s.bflan' % (lyt, name)
-            new, frames = pick_entry(g, on)
+            new, frames = pick_entry(g, on, lyt == PICKS[1][0])
             pai, table, ents = flan.entries(files[k])
             files[k] = flan.set_frame_count(flan.with_entries(files[k], pai, table, [*ents, new]), frames)
 
