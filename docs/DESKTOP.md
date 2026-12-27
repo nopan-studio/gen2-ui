@@ -45,5 +45,7 @@ files named in `tauri.conf.json`.
 - One instance only: starting the app again brings its window to the front.
 - The window stays open until the helper has exited, and its title says so when an installation is being finished.
 - The page gets no Tauri permissions and cannot leave the helper's address.
+- WebView2 shows nothing of a download here, so the window calls the page's `downloaded(file, ok)`, which says where the
+  file is. Its "Show in folder" goes to the address `gen2ui:show`, which the window answers itself.
 - Installed, the output folder is filled in with `Documents\Gen2 UI`. The page's own storage is in `%LOCALAPPDATA%\gen2ui.desktop`;
   presets are shared with the browser editor (`%APPDATA%\gen2ui\presets`).

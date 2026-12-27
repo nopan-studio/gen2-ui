@@ -1091,6 +1091,12 @@ function download(t) {
   const a = el('a'), url = URL.createObjectURL(new Blob([JSON.stringify(slim(t), null, 2) + '\n'], { type: 'application/json' }));
   a.href = url; a.download = (t.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'my-theme') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+// The desktop app calls this when a download has ended (src-tauri/src/main.rs): its window shows nothing of it. A browser has its own display.
+function downloaded(file, ok) {
+  const say_ = $('build-dialog').open ? (t, bad) => say(t, bad) : t => ok && file ? toast(t, 'Show in folder', () => { location.href = 'gen2ui:show'; }) : toast(t);
+  if (!ok) return say_('The file could not be saved.', true);
+  const [, folder, name] = /^(.*)[\\/]([^\\/]+)$/.exec(file || '') || []; say_(name ? `Saved “${name}” in ${folder}` + ($('build-dialog').open ? '. Unpack it on the root of the SD card. The themes are then in Gen2 Installer.' : '') : 'Saved in your Downloads folder.');
+}
 $('save').onclick = () => download(state);
 $('open').onclick = () => $('file').click();
 $('file').onchange = async () => {

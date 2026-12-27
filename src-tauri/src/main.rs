@@ -3,12 +3,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::webview::PageLoadEvent;
+use tauri::webview::{DownloadEvent, PageLoadEvent};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
@@ -20,6 +20,10 @@ struct Helper {
     process: Mutex<Option<Child>>,
     stdin: Mutex<Option<ChildStdin>>,
 }
+
+/// The file downloaded last, for the page's "Show in folder".
+#[derive(Default)]
+struct Saved(Mutex<Option<PathBuf>>);
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -58,9 +62,20 @@ fn start(app: &AppHandle) -> Result<Url, Failure> {
     Ok(hello["url"].as_str().ok_or("The editor's helper gave no address.")?.parse()?)
 }
 
+/// Open the file's folder with the file selected.
+fn show_in_folder(file: &Path) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", file.display())).spawn();
+    }
+    #[cfg(not(windows))]
+    let _ = file;
+}
+
 fn open(app: &AppHandle) -> Result<(), Failure> {
     let url = start(app)?;
-    let home = url.origin();
+    let (home, shown) = (url.origin(), app.clone());
     let mut window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(url))
         .title("Gen2 UI")
         .inner_size(1360.0, 860.0)
@@ -73,7 +88,24 @@ fn open(app: &AppHandle) -> Result<(), Failure> {
             }
         })
         .disable_drag_drop_handler() // the page handles its own dragging
-        .on_navigation(move |to| to.scheme() == "blob" || to.origin() == home); // blob: theme file downloads
+        .on_download(|page, event| {
+            // The window shows nothing of a download by itself, so the page tells where the file is.
+            if let DownloadEvent::Finished { path, success, .. } = event {
+                let file = path.as_ref().map(|p| p.display().to_string());
+                *page.state::<Saved>().0.lock().unwrap() = path;
+                let _ = page.eval(format!("downloaded({}, {success})", serde_json::json!(file)));
+            }
+            true
+        })
+        .on_navigation(move |to| {
+            if to.as_str() == "gen2ui:show" {
+                if let Some(file) = shown.state::<Saved>().0.lock().unwrap().as_deref() {
+                    show_in_folder(file); // only ever the last download, whatever the page asks for
+                }
+                return false;
+            }
+            to.scheme() == "blob" || to.origin() == home // blob: theme file downloads
+        });
     if let Some(folder) = portable() {
         window = window.data_directory(folder.join("data").join("window"));
     }
@@ -114,6 +146,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .manage(Helper::default())
+        .manage(Saved::default())
         .setup(|app| {
             let app = app.handle().clone();
             std::thread::spawn(move || {
