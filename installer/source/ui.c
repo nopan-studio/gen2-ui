@@ -125,6 +125,15 @@ void ui_rect(int x, int y, int w, int h, int r, Color c) {
     }
 }
 
+void ui_rect_turned(float cx, float cy, float w, float h, float r, float deg, Color c) {
+    float s = sinf(deg / 57.29578f), k = cosf(deg / 57.29578f);
+    float reach = sqrtf(w * w + h * h) / 2 + 1;
+    for (int py = (int)(cy - reach); py <= (int)(cy + reach); py++) for (int px = (int)(cx - reach); px <= (int)(cx + reach); px++) {
+        float dx = px + 0.5f - cx, dy = py + 0.5f - cy;
+        blend(px, py, c, cover(dx * k + dy * s, dy * k - dx * s, -w / 2, -h / 2, w, h, r));
+    }
+}
+
 void ui_frame(int x, int y, int w, int h, int r, int t, Color c) {
     for (int py = y; py < y + h; py++) for (int px = x; px < x + w; px++) {
         if (px > x + t + r + 1 && px < x + w - t - r - 2 && py > y + t + 1 && py < y + h - t - 2) continue;

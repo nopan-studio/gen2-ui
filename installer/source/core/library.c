@@ -83,7 +83,7 @@ static void load_folder(Library *l, const char *root, const char *dir, bool buil
             memcpy(e->t.layout, t.layout, sizeof t.layout);
             e->t.has_games = t.has_games;
             memcpy(e->t.games, t.games, sizeof t.games);
-            e->t.game_width = t.game_width; e->t.game_drop = t.game_drop;
+            e->t.game_width = t.game_width; e->t.game_drop = t.game_drop; e->t.lean = t.lean;
             e->t.bar_screen = t.bar_screen; e->t.bar_thick = t.bar_thick; e->t.bar_border = t.bar_border;
             memcpy(e->t.border_rgb, t.border_rgb, sizeof t.border_rgb);
             e->t.preview = own; e->t.preview_strength = t.preview_strength;

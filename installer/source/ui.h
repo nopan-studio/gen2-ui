@@ -26,6 +26,7 @@ void ui_clear(Color c);
 void ui_dim(float a);                                                       // darken everything drawn so far
 
 void ui_rect(int x, int y, int w, int h, int r, Color c);                  // rounded, anti-aliased
+void ui_rect_turned(float cx, float cy, float w, float h, float r, float deg, Color c);  // around its middle, clockwise
 void ui_frame(int x, int y, int w, int h, int r, int t, Color c);          // rounded outline, width t
 void ui_rainbow(int x, int y, int w, int h, int r, int t, float phase);    // successor cursor ring
 // the same ring in other colours: right, bottom, left, top

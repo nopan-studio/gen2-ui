@@ -510,25 +510,26 @@ numberRow($('games'), 'layout', 'tile_gap', 'Space between tiles', '', px, 2);
 numberRow($('games'), 'layout', 'row_y', 'Up or down', '', upDown, 1);
 // the look of games that are not selected (patches/home_layout.py pick)
 {
-  const card = (x, y, w, o = 1, turn = 0, h = w) => `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="2" opacity="${o}" transform="rotate(${turn} ${x} ${y})"/>`, plain = { size: 100, width: 100, opacity: 100, tilt: 0, lean: false, drop: 0, move: 'none' };
-  const row3 = (first, ...rest) => card(8, 15, first) + rest.map(([w, o = .5, turn = 0, h = w, y = 15], i) => card(24 + 16 * i, y, w, o, turn, h)).join(''), twice = c => row3(14, c, c), sides = (w, turn, h = w) => card(9, 15, w, .5, turn, h) + card(24, 15, 14) + card(39, 15, w, .5, -turn, h);
-  const WAYS = { 'Plain': [{}, twice([13])], 'Spotlight': [{ size: 75, opacity: 70, move: 'bounce' }, twice([10])], 'Faded': [{ opacity: 35 }, twice([13, .25])],
-    'Lean in': [{ size: 85, tilt: 12, lean: true, move: 'bounce' }, sides(11, 14)], 'Lean away': [{ size: 85, tilt: -12, lean: true }, sides(11, -14)], 'Cover flow': [{ size: 88, width: 60, tilt: 7, lean: true, opacity: 85 }, sides(7, 9, 12)],
-    'Tilted': [{ size: 85, tilt: 12 }, twice([11, .5, -12])], 'Slim': [{ size: 92, width: 60, move: 'stretch' }, twice([8, .5, 0, 13])], 'Spines': [{ width: 30, opacity: 80, move: 'stretch' }, twice([4, .5, 0, 13])],
-    'Lowered': [{ size: 90, drop: 24, move: 'hop' }, twice([12, .5, 0, 12, 19])], 'Small': [{ size: 60 }, twice([8])], 'Hidden': [{ opacity: 0, move: 'flip' }, row3(15)] };
-  for (const [name, [, art]] of Object.entries(WAYS)) { const b = el('button'); b.type = 'button'; b.dataset.v = name; b.innerHTML = `<svg viewBox="0 0 48 30" aria-hidden="true">${art}</svg>`; b.append(name); $('scrolls').append(b); }
+  const plain = { size: 100, width: 100, opacity: 100, tilt: 0, lean: false, drop: 0, move: 'none' };
+  const WAYS = { 'Plain': {}, 'Spotlight': { size: 75, opacity: 70, move: 'bounce' }, 'Faded': { opacity: 35 },
+    'Lean in': { size: 85, tilt: 12, lean: true, move: 'bounce' }, 'Lean away': { size: 85, tilt: -12, lean: true }, 'Cover flow': { size: 88, width: 60, tilt: 7, lean: true, opacity: 85 },
+    'Tilted': { size: 85, tilt: 12 }, 'Slim': { size: 92, width: 60, move: 'stretch' }, 'Spines': { width: 30, opacity: 80, move: 'stretch' },
+    'Lowered': { size: 90, drop: 24, move: 'hop' }, 'Small': { size: 60 }, 'Hidden': { opacity: 0, move: 'flip' } };
+  // the picture is drawn from the style itself, with the middle game selected like in the drawing; only `drop` is exaggerated
+  const card = (x, g, passed) => { const h = .14 * g.size, w = h * g.width / 100, y = 15 + g.drop * .14; return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(2, w / 2)}" opacity="${x === 24 ? 1 : g.opacity / 200}" transform="rotate(${-tiltOf(g, passed)} ${x} ${y})"/>`; };
+  const picture = way => { const g = { ...plain, ...way }; return card(8.5, g, true) + card(24, plain) + card(39.5, g, false); };
+  for (const [name, way] of Object.entries(WAYS)) { const b = el('button'); b.type = 'button'; b.dataset.v = name; b.innerHTML = `<svg viewBox="0 0 48 30" aria-hidden="true">${picture(way)}</svg>`; b.append(name); $('scrolls').append(b); }
   $('scrolls').onclick = e => {
-    const v = e.target.closest('button')?.dataset.v; if (!v) return; step(() => { state.games = { ...plain, ...WAYS[v][0] }; });
-    if (v !== 'Plain') setTimeout(() => choose(1), 350);      // shows what it does
+    const v = e.target.closest('button')?.dataset.v; if (!v) return; step(() => { state.games = { ...plain, ...WAYS[v] }; }); demo();
   };
-  rows.push(() => { for (const b of $('scrolls').children) b.setAttribute('aria-pressed', Object.entries({ ...plain, ...WAYS[b.dataset.v][0] }).every(([k, v]) => state.games[k] === v)); });
+  rows.push(() => { for (const b of $('scrolls').children) b.setAttribute('aria-pressed', Object.entries({ ...plain, ...WAYS[b.dataset.v] }).every(([k, v]) => state.games[k] === v)); });
   const percent = v => v + ' %', host = $('scrolling');
   numberRow(host, 'games', 'size', 'Size', '', percent, 5);
   numberRow(host, 'games', 'width', 'Width', 'Of the height', percent, 5);
   numberRow(host, 'games', 'opacity', 'Visibility', '', v => v ? percent(v) : 'Hidden', 5);
   numberRow(host, 'games', 'tilt', 'Tilt', '', v => v ? `${Math.abs(v)}° ${state.games.lean ? v > 0 ? 'in' : 'out' : v > 0 ? 'left' : 'right'}` : 'Straight', 1);
   const lean = el('div', 'row switch'), toggle = el('button'), about = el('span', '', 'Lean on the selected game'); about.append(el('small', '', 'Both sides tilt towards it')); lean.dataset.part = 'games-lean'; toggle.type = 'button'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-label', 'Lean on the selected game');
-  toggle.onclick = () => { step(() => { const g = state.games; g.lean = !g.lean; if (g.lean && !g.tilt) g.tilt = 12; }); if (state.games.lean) choose(1); }; lean.append(about, toggle); host.append(lean);
+  toggle.onclick = () => { step(() => { const g = state.games; g.lean = !g.lean; if (g.lean && !g.tilt) g.tilt = 12; }); demo(); }; lean.append(about, toggle); host.append(lean);
   const known = el('p', 'hint', 'The console does not tell a game which side it is on. It looks right as you move right. When you go back, games you have already passed keep leaning right. “Try scrolling” above the drawing shows it.'); host.append(known);
   rows.push(() => { const on = state.games.lean && !!state.games.tilt; toggle.setAttribute('aria-checked', on); known.hidden = !on; });
   numberRow(host, 'games', 'drop', 'Up or down', '', v => v ? `${Math.abs(v)} px ${v > 0 ? 'lower' : 'higher'}` : 'Level', 2);
@@ -764,7 +765,7 @@ function place(t, sel = 0) {     // where the HOME parts are on the screen, y do
 }
 const buttonAt = (t, i) => (i - 4) * t.layout.bar_spacing;      // from the middle of the bar
 // passed: it was selected before, so with `lean` it leans to the right (patches/home_layout.py pick_entry)
-const tiltOf = (g, passed) => g.lean && passed ? -g.tilt : g.tilt;
+function tiltOf(g, passed) { return g.lean && passed ? -g.tilt : g.tilt; }
 const otherGame = (g, passed, k = 1) => ({ scale: `${g.size * g.width / 1e4} ${g.size / 100}`, rotate: -tiltOf(g, passed) + 'deg', translate: `0 ${g.drop * k}px`, opacity: g.opacity / 100 });
 let passedGames = new Set();     // of the drawing
 function arrange() {
@@ -786,6 +787,12 @@ function choose(by) {            // the next or previous game, moving as on the 
   const way = (rest, chosen, k) => [[0, rest], ...(on[k] || []), [last, chosen]], wide = way(s * g.width / 100, 1, 'x'), high = way(s, 1, 'y'), up = way(-g.drop, 0, 'up'), turn = way(g.tilt + (g.move === 'spin' ? 360 : 0), 0, 'turn'), seen = way(g.opacity / 100, 1);
   const value = (keys, f) => { const i = Math.max(1, keys.findIndex(([t]) => t >= f)), [f0, a] = keys[i - 1], [f1, b] = keys[i], t = (f - f0) / (f1 - f0); return a + (b - a) * t * t * (3 - 2 * t); };
   tile.animate(Array.from({ length: last + 1 }, (_, f) => ({ scale: `${value(wide, f)} ${value(high, f)}`, rotate: -value(turn, f) + 'deg', translate: `0 ${-value(up, f)}px`, opacity: value(seen, f) })), 300);
+}
+function restart(sel = 0) {      // as if HOME was just opened, `sel` games to the right
+  clearTimeout(demo.timer); chosenGame = sel; passedGames = new Set(Array(sel).keys());
+}
+function demo() {                // from the first game to the second: games on both sides, as in the pictures of the styles
+  if (view !== 'home') return; restart(); arrange(); demo.timer = setTimeout(() => choose(1), 350);
 }
 $('before').onclick = () => choose(-1); $('after').onclick = () => choose(1);
 function clashes() {
@@ -834,7 +841,7 @@ const READY = S.ready;            // gen2ui/ready.py; `short`: in the side panel
 const labelOf = p => p.label || p.theme.name.trim() || p.id;
 function use(p) {
   const before = saved(), loose = before ? !same(state, full(tidy(before.theme))) : !READY.some(r => same(state, full(r.theme)));
-  step(() => { state = filled(tidy(p.theme)); active = p.id || null; });
+  restart(p.theme.games?.lean ? 1 : 0); step(() => { state = filled(tidy(p.theme)); active = p.id || null; });
   if (loose) toast('Your unsaved changes were replaced.', 'Undo', undo);
 }
 function miniature(t) {          // HOME in small: the arrangement, icons and picture of theme t
