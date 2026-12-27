@@ -71,9 +71,6 @@ void library_load(Library *l, const char *root) {
             memcpy(e->t.colours, t.colours, sizeof t.colours);
             memcpy(e->t.cursor, t.cursor, sizeof t.cursor);
             memcpy(e->t.icon_colours, t.icon_colours, sizeof t.icon_colours);
-            e->t.free = t.free;
-            memcpy(e->t.places, t.places, sizeof t.places);
-            memcpy(e->t.moved, t.moved, sizeof t.moved);
             e->t.title_style = t.title_style; e->t.title_colour = t.title_colour;
             memcpy(e->t.title_rgb, t.title_rgb, sizeof t.title_rgb);
             memcpy(e->t.name, t.name, sizeof t.name);
@@ -81,6 +78,9 @@ void library_load(Library *l, const char *root) {
             e->t.shown_tiles = t.shown_tiles;
             e->t.has_layout = t.has_layout;
             memcpy(e->t.layout, t.layout, sizeof t.layout);
+            e->t.has_games = t.has_games;
+            memcpy(e->t.games, t.games, sizeof t.games);
+            e->t.bar_screen = t.bar_screen; e->t.bar_thick = t.bar_thick;
             e->t.preview = own; e->t.preview_strength = t.preview_strength;
             e->t.has_gradient = t.has_gradient;
             memcpy(e->t.gradient, t.gradient, sizeof t.gradient);

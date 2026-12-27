@@ -51,8 +51,9 @@ test, with another font than the console's.
   in its button's own way when you press it: the gear turns, the shop swings, the controller shakes. For every button
   you can choose another icon, movement and size.
 - Gives the game titles another style (bold, slanted, wide, narrow, spaced or hidden) and colour.
-- Experimental: "Free placement" in "HOME layout" takes away the limits, so every part, also single buttons, can go
-  anywhere, even off the screen.
+- Games you have not selected can be smaller, fainter, tilted or hidden, and a game can flip, spin or bounce when you
+  select it. The button bar can be thicker, span the whole width, or go without its button names.
+- Draw your own HOME background in the editor, with a mouse, a finger or a pen.
 - Changes **no system file**. Everything goes on the SD card in `atmosphere/contents`, and Atmosphère loads it at boot.
 
 > Status: early development. **For firmware 23.5.0 and 23.6.0** (their system files are identical). Other versions are
@@ -89,21 +90,21 @@ python -m gen2ui editor
 ```
 
 The editor opens in your browser and runs on your computer only. Next time, activate `.venv` again and run the last line.
-On Windows it can also be built as a desktop app: [docs/DESKTOP.md](docs/DESKTOP.md).
+On Windows you can use the desktop app instead: get the portable zip or the setup from the [releases](https://github.com/nopan-studio/gen2-ui/releases),
+or [build it](docs/DESKTOP.md). It is not signed, so Windows SmartScreen warns about it.
 
 ### 2. A way to put themes on the console
 
-Choose one. Both need a [dump of your console's system files](#your-consoles-files) once.
+Choose one.
 
 | | Gen2 Installer | Build on the computer |
 | --- | --- | --- |
 | What it is | an app on the console that keeps your themes and builds them there | the computer builds the files and you copy them |
-| Dump needed | once, to build the app | for every build |
+| [Dump](#your-consoles-files) needed | no | for every build |
 | Switch theme later | on the console, without a computer | build and copy again |
 
-**Gen2 Installer.** There is no ready-made download yet: build `gen2-installer.nro` as described in
-[installer/README.md](installer/README.md#build) (needs Docker or devkitPro), copy it to `sdmc:/switch/` and open it from
-the Homebrew Menu.
+**Gen2 Installer.** Download `gen2-installer.nro` from the [releases](https://github.com/nopan-studio/gen2-ui/releases)
+(or [build it](installer/README.md#build)), copy it to `sdmc:/switch/` and open it from the Homebrew Menu.
 
 **Build on the computer.** Nothing more to install.
 
@@ -232,7 +233,7 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
 | `gen2ui/recipe/` | The look as an ordered list of steps over all archives |
 | `gen2ui/ns2inputs.py` | Finds and decodes the successor files the build uses |
 | `gen2ui/theme.py`, `gen2ui/editor.py` | Custom theme files and the browser editor for them (`gen2ui/icons.py`: the console's icons for its preview) |
-| `gen2ui/rounded.py`, `gen2ui/icon_sets.py`, `gen2ui/icon_looks.py`, `gen2ui/icon_themes.py`, `gen2ui/icon_art.py` | Our own classic icons in seven styles and rounded digits; the other icon sets, all drawn from code |
+| `gen2ui/rounded.py`, `gen2ui/icon_sets.py`, `gen2ui/icon_looks.py`, `gen2ui/icon_themes.py`, `gen2ui/icon_art.py` | Our own classic icons in seven styles; the other icon sets, all drawn from code |
 | `gen2ui/lan.py` | Finds Gen2 Installer on the local network and sends themes to it |
 | `gen2ui/gradient.py` | The gradients for the HOME background |
 | `gen2ui/device.py` | Compiles a theme for Gen2 Installer (`.g2t`) |
@@ -250,7 +251,7 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
   inside Gen2 Installer.
 - It does **not** contain, and must never contain, any firmware, system files,
   fonts, textures, layouts, sounds or other content owned by Nintendo or by
-  third-party theme authors. The icon sets and rounded digits are our own drawings. The successor's HUD digits are drawn at build time from the
+  third-party theme authors. The icon sets are our own drawings. The successor's HUD digits are drawn at build time from the
   successor font in your dump; the repository keeps only our per-pixel
   adjustments to them.
 - The tools read files you supply from devices you own and write the patched

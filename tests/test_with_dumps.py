@@ -137,6 +137,48 @@ class HomeLayout(unittest.TestCase):
         self.assertEqual(got, home_layout.picture_pixels(look.picture, look.picture_blur).tobytes())
         self.assertIn(home_layout.PICTURE_TEX, flyt.texture_names(flyt.parts(f['blyt/BgNml.bflyt'])))
 
+    def test_games_and_bar(self):
+        """Where the parts end up on the screen, through all the panes around them."""
+        from math import cos, radians, sin
+        from struct import unpack_from
+        from gen2ui.patches import home_layout as H
+
+        def places(lyt):
+            out, stack, last = {}, [], (0.0, 0.0, 0.0, 1.0)
+            for t, p in flyt.parts(lyt):
+                if t == 'pas1':
+                    stack.append(last)
+                elif t == 'pae1':
+                    stack.pop()
+                elif t in flyt.PANE_TAGS:
+                    X, Y, R, S = stack[-1] if stack else (0.0, 0.0, 0.0, 1.0)
+                    (x, y, _), c, s = flyt.translate(p), cos(radians(R)), sin(radians(R))
+                    last = (X + S * (x * c - y * s), Y + S * (x * s + y * c), R + unpack_from('<f', p, flyt.ROTATE + 8)[0],
+                            S * unpack_from('<f', p, flyt.SCALE)[0])
+                    out[flyt.pane_name(p)] = last
+            self.assertEqual(stack, [])
+            return out
+        std = self.home()
+
+        def home(data):
+            th, f = theme.Theme(data), dict(std)
+            H.arrange(f, th.layout, th.games, th.bar)
+            return f, places(f['blyt/RdtBase.bflyt'])
+        f, at = home({'games': {'opacity': 0, 'tilt': 10, 'size': 50, 'move': 'spin'}, 'bar': {'names': False, 'back': 'screen'}, 'layout': {'bar_x': 30}})
+        for lyt, _, focus, unfocus in H.PICKS:
+            ps = flyt.parts(f['blyt/%s.bflyt' % lyt])
+            self.assertEqual(flyt.pane(ps, H.PICK)[2], 0)
+            for a in (focus, unfocus):
+                a = f['anim/%s_%s.bflan' % (lyt, a)]
+                self.assertEqual(flan.entry_name(flan.entries(a)[2][-1]), H.PICK)
+                self.assertIn(b'G_BtnKey', a)
+        self.assertEqual(flan.frame_count(f['anim/RdtBtnIconGame_FocusKey.bflan']), H.MOVE_FRAMES)
+        std_at = places(std['blyt/RdtBase.bflyt'])
+        self.assertEqual(at['N_Icon_01'], std_at['N_Icon_01'])
+        self.assertEqual(at['N_ScrollWindow'], std_at['N_ScrollWindow'])               # the program's scrolling hangs on it
+        self.assertEqual((at['L_BtnSplay'][0], at['P_NavPill'][0]), (30, 0))
+        self.assertFalse(flyt.pane(flyt.parts(f['blyt/RdtBtnShop.bflyt']), 'N_Tip')[0] & 1)
+
     def test_icons(self):
         """Every button with an own icon and colour, on the built archive."""
         import base64
@@ -219,29 +261,22 @@ class HomeLayout(unittest.TestCase):
                          | {home_layout.TITLE_ID: {'blyt/RdtBalloon.bflyt'}})
 
     def test_rounded_set(self):
-        """The rounded icons and digits in a whole build: only the archives with digits change, only as asked."""
-        import numpy as np
+        """The rounded icons in a whole build: only HOME changes, only as asked."""
         from gen2ui import rounded
-        from gen2ui.patches import custom_icon, digits
+        from gen2ui.patches import custom_icon
         tex = 'timg/__Combined.bntx'
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             std = build.build(NS1, None, a, compress=False)
-            self.assertEqual(set(build.build(NS1, None, b, compress=False, theme=theme.Theme({'icon_set': 'rounded', 'digits': 'rounded'}))), set(std))
+            self.assertEqual(set(build.build(NS1, None, b, compress=False, theme=theme.Theme({'icon_set': 'rounded'}))), set(std))
             read = lambda d, rel: open(os.path.join(d, rel), 'rb').read()
             changed = {r for r in std if read(a, r) != read(b, r)}
-            self.assertEqual({r.rsplit('/', 1)[-1] for r in changed}, {'ResidentMenu.szs', 'Entrance.szs', 'Controller.szs', 'MiniSet.szs'})
+            self.assertEqual({r.rsplit('/', 1)[-1] for r in changed}, {'ResidentMenu.szs'})
             for r in changed:
                 old, new = (sarc.read(_dec(read(d, r))) for d in (a, b))
-                t = bntx.texture(new[tex], digits.TEX)
-                self.assertEqual((t['w'], t['h'], t['fmt']), (28, 480, bntx.texture(old[tex], digits.TEX)['fmt']), r)
-                px = np.frombuffer(bntx.deswizzle(bntx.raw(new[tex], t), 28, 480, 1, 1 << (t['layout'] & 7)), np.uint8)
-                self.assertEqual(px[:28 * 480].tobytes(), rounded.digit_atlas().tobytes(), r)
-                icon_tex = {v[2] for v in custom_icon.BUTTONS.values()} if r.endswith('/ResidentMenu.szs') else set()
+                icon_tex = {v[2] for v in custom_icon.BUTTONS.values()}
                 for t in bntx.textures(old[tex]):
-                    if t['name'] not in icon_tex | {digits.TEX}:
+                    if t['name'] not in icon_tex:
                         self.assertEqual(bntx.raw(old[tex], t), bntx.raw(new[tex], bntx.texture(new[tex], t['name'])), t['name'])
-                if not icon_tex:
-                    self.assertEqual({k for k in new if new[k] != old[k]}, {tex}, r)
             home = sarc.read(_dec(read(b, next(r for r in changed if r.endswith('/ResidentMenu.szs')))))
             for k, (_, _, texture) in custom_icon.BUTTONS.items():
                 got = icons._texture(home[tex], texture).astype(int)

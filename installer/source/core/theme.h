@@ -9,8 +9,9 @@
 #define THEME_MOVES 10
 enum { TL_TILE_SIZE, TL_TILE_GAP, TL_ROW_Y, TL_TITLE_SIZE, TL_TITLE_Y, TL_BAR_X, TL_BAR_Y, TL_BAR_SPACING,
        TL_BAR_OPACITY, TL_TOP_Y, TL_TOP_INSET, TL_COUNT };
-enum { TP_ROW_X, TP_TITLE_X, TP_FACES_X, TP_FACES_Y, TP_HUD_X, TP_HUD_Y, TP_COUNT };                    // theme.FREE_PLACES
 enum { TS_REGULAR, TS_BOLD, TS_SLANTED, TS_WIDE, TS_NARROW, TS_SPACED, TS_HIDDEN, TS_COUNT };        // theme.TITLE_STYLES
+enum { TG_GONE, TG_SIZE, TG_OPACITY, TG_TILT, TG_COUNT };                                              // 0, theme.GAMES
+enum { TM_NONE, TM_FLIP, TM_TUMBLE, TM_SPIN, TM_BOUNCE, TM_COUNT };                                     // theme.GAME_MOVES
 enum { TC_BACKGROUND, TC_PLATE, TC_DIALOG, TC_CARD, TC_SELECT, TC_TEXT, TC_SUBTEXT, TC_ACCENT, TC_LINE, TC_ONLINE, TC_COUNT };
 
 typedef struct {
@@ -28,8 +29,10 @@ typedef struct {
     const uint8_t *palette; uint32_t npalette;   // 5 bytes each: block, id, r, g, b
     bool has_tiles, has_dialog, has_layout;
     double tiles, dialog, layout[TL_COUNT];
-    bool free;                                   // free placement: x to the right, y up; all 0 without it
-    double places[TP_COUNT], moved[THEME_BUTTONS][2];
+    bool has_games;                              // how games look that are not selected; size and opacity 100 without it
+    double games[TG_COUNT]; int game_move;
+    bool bar_screen, no_names, unusable;         // unusable: from before gen2ui/reach.py had the limits of the D-pad
+    double bar_thick;
     int title_style; bool title_colour;
     uint8_t title_rgb[2][3];                     // [light, dark]
     bool has_buttons;                            // else every icon has its button's own movement and is 40 wide
@@ -40,7 +43,6 @@ typedef struct {
     bool cursor_colours;
     const uint8_t *picture; uint32_t pic_w, pic_h; bool pic_bc1;
     const uint8_t *icon[THEME_BUTTONS]; bool icon_colour[THEME_BUTTONS];
-    const uint8_t *digits; uint32_t dig_w, dig_h;
 } Theme;
 
 // Checks everything it reads: a theme file can come from anyone. d must stay valid while t is used.

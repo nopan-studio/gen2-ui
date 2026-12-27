@@ -55,12 +55,6 @@ def options(rnd):
     return {'set': rnd.choice(theme.ICON_SETS), 'press': rnd.choice([*custom_icon.MOVES, custom_icon.STILL]), 'size': round(rnd.uniform(24, 60), 1)}
 
 
-def free(rnd):
-    """Experimental: a place anywhere for everything."""
-    v = {k: round(rnd.uniform(*r), 1) for k, r in (*theme.FREE_LIMITS.items(), *theme.FREE_PLACES.items())}
-    return {**v, 'free': True, 'buttons': {b: [rnd.randrange(-300, 300), rnd.randrange(-300, 300)] for b in theme.ICONS if rnd.random() < .7}}
-
-
 def anything(seed):
     """A theme with about half of all settings at random values."""
     rnd = random.Random(seed)
@@ -79,12 +73,12 @@ def anything(seed):
         t['gradient'] = {'type': rnd.choice(gradient.TYPES), 'angle': rnd.randrange(361), **both(rnd)}
     if rnd.random() < .5:
         t['icon_set'] = rnd.choice(icon_sets.NAMES)
-    if rnd.random() < .5:
-        t['digits'] = 'rounded'
     if rnd.random() < .7:
         t['title'] = {'style': rnd.choice(theme.TITLE_STYLES), **({'color': both(rnd)} if rnd.random() < .5 else {})}
     if rnd.random() < .5:
-        t.setdefault('layout', {}).update(free(rnd))
+        t.setdefault('games', {}).update(move=rnd.choice(theme.GAME_MOVES))
+    if rnd.random() < .5:
+        t.setdefault('bar', {}).update(names=rnd.random() < .5, back=rnd.choice(theme.BAR_BACKS))
     for k in theme.ICONS:
         if rnd.random() < .5:
             i = t.setdefault('icons', {}).setdefault(k, {})
@@ -106,14 +100,19 @@ def cases():
     yield 'low', {'layout': {k: n[k][1] for k in lay}}
     yield 'high', {'layout': {k: n[k][2] for k in lay}, 'corners': {'tiles': 40, 'dialog': 0}}
     yield 'blurred', {'picture': {'image': photo(rnd)}, 'icon_set': 'rounded'}
-    yield 'sharp', {'picture': {'image': photo(rnd), 'blur': 0, 'strength': 100}, 'digits': 'rounded'}
+    yield 'sharp', {'picture': {'image': photo(rnd), 'blur': 0, 'strength': 100}}
     yield 'gradient', {'gradient': {}}
     yield 'gradient-colours', {'gradient': {'type': 'mist', 'angle': 33, **both(rnd)}, 'dark': {'background': colour(rnd)}}
     yield 'icons', {'icons': {k: {'image': drawing(rnd), 'color': both(rnd)} for k in theme.ICONS}}
     yield 'icon-colours', {'icons': {k: {'color': both(rnd)} for k in theme.ICONS}}
     for style in theme.TITLE_STYLES[1:]:
         yield 'title-' + style, {'title': {'style': style, **({'color': both(rnd)} if style != 'hidden' else {})}, 'layout': {'title_size': 31}}
-    yield 'free', {'layout': free(rnd)}
+    for i, move in enumerate(theme.GAME_MOVES):
+        yield 'games-' + move, {'games': {'size': 100 - 13 * i, 'opacity': 25 * i,
+                                          'tilt': 11 * i - 20, 'move': move}, 'layout': {'tile_size': 220, 'tile_gap': 40, 'row_y': 7}}
+    for back in theme.BAR_BACKS:
+        yield 'bar-' + back, {'bar': {'back': back, 'names': back == 'screen', 'thickness': 84 if back == 'screen' else 131},
+                              'layout': {'bar_x': 23, 'bar_y': 9, 'bar_spacing': 101, 'bar_opacity': 70}}
     yield 'icon-options', {'icon_set': 'cute', 'icons': {k: options(rnd) for k in theme.ICONS}}
     yield 'moves', {'icon_set': 'solid', 'icons': {k: {'press': m, 'size': 53.7} for k, m in zip(theme.ICONS, [*custom_icon.MOVES][::-1])}}
     for seed in range(1, 7):

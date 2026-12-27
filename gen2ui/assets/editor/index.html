@@ -30,7 +30,6 @@ h1, h2 { font-variation-settings: 'ROND' 100; word-spacing: .14em; }
 :focus-visible, .own:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 #hud.rounded { width: 150px; height: 26px; } #hud s { top: 1px; width: 16px; height: 24px; margin-right: -8px; text-align: center; text-decoration: none; }
-#hud .digit { background: currentColor; mask: var(--shape) center / auto 100% no-repeat; } #hud .sign { font-size: 18px; line-height: 24px; }
 
 /* An editor window: tools on top, presets left, the console screen in the middle, settings right. Panels scroll, the page does not. */
 header { display: flex; flex: none; align-items: center; gap: 8px; height: 60px; padding: 0 12px 0 20px; background: var(--card); border-bottom: 1px solid var(--line); }
@@ -68,6 +67,14 @@ main { flex: 1; display: grid; grid-template-columns: 252px minmax(0, 1fr) 336px
 select.pickone { min-width: 0; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--field); color: inherit; font: inherit; font-size: 14px; } select.pickone:disabled { opacity: .5; }
 .options { margin: 0 0 10px 12px; padding: 2px 0 6px 12px; border-left: 2px solid var(--line); } .options .row.choose { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; min-height: 42px; } .options .pill { min-height: 34px; padding: 0 14px; font-size: 14px; } .options .hint { margin: 4px 0; }
 .row.icon .round[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-text); }
+#scrolls { margin-bottom: 8px; } #scrolls svg { width: 48px; height: 30px; fill: currentColor; } .setting { margin: 6px 0 8px; } .setting > span { display: block; margin-bottom: 4px; font-weight: 550; }
+#steps { display: flex; gap: 6px; align-items: center; color: var(--soft); font-size: 14px; } #steps .round { width: 38px; height: 38px; background: var(--line); color: var(--text); }
+#draw-dialog { width: min(1180px, calc(100vw - 32px)); max-width: none; padding: 16px 18px 18px; } #draw-dialog .top { margin-bottom: 8px; }
+#board { position: relative; width: min(100%, calc((100vh - 260px) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; touch-action: none; cursor: crosshair; background: var(--field); } #board > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#board svg { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 8 6; mix-blend-mode: difference; opacity: .6; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; } .tools label { display: flex; gap: 8px; align-items: center; font-size: 14px; } .tools input[type=range] { width: 110px; } .tools output { min-width: 40px; color: var(--soft); }
+#inks { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; } #inks button { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px #8886; } #inks [aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 2px; }
+#draw-dialog .ends { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; } #draw-dialog .ends .note { flex: 1 1 260px; }
 #title-styles { margin-bottom: 6px; } #title-styles b { font-size: 20px; font-weight: 400; line-height: 26px; }
 [data-style=bold] { text-shadow: .045em 0 currentColor; } [data-style=slanted] { font-style: italic; } [data-style=wide] { --wide: 1.2; } [data-style=narrow] { --wide: .82; } [data-style=spaced] { letter-spacing: .12em; }
 #faces, #hud { z-index: 1; }      /* the console draws them last */
@@ -177,7 +184,8 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 /* a click on a part goes to its setting */
 #screen * { cursor: pointer; } .ring { pointer-events: none; } .tile .ring { pointer-events: auto; }
 .tile { border-radius: var(--tiles); }
-.nav { height: 100px; border-radius: 50px; background: color-mix(in srgb, var(--t-plate) calc(var(--bar) * 1%), transparent); }
+.nav::before { content: ''; position: absolute; left: var(--pl); top: var(--pt); width: var(--pw); height: var(--ph); border-radius: var(--pr); background: color-mix(in srgb, var(--t-plate) calc(var(--bar) * 1%), transparent); }
+#screen.moving .tile, #screen.moving #title { transition: left .2s, top .2s, scale .15s, opacity .15s, rotate .15s; }
 #picture-view { inset: 0; overflow: hidden; } #picture-view i { background: var(--t-picture) center / cover; }
 .face { width: 60px; height: 60px; border-radius: 50%; }
 #screen.arrange [data-drag] { cursor: move; touch-action: none; } #screen.arrange .tile .ring { pointer-events: none; }
@@ -227,21 +235,22 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
   <section class="stage" aria-label="Preview">
     <div class="bar">
       <div class="choice" id="views" role="group" aria-label="Screen"><button type="button" data-v="home">HOME</button><button type="button" data-v="settings">Settings</button><button type="button" data-v="dialog">Dialog</button></div>
+      <div id="steps"><button type="button" class="round" id="before" aria-label="Select the game before">‹</button><span>Try scrolling</span><button type="button" class="round" id="after" aria-label="Select the next game">›</button></div>
       <div class="choice" id="modes" role="group" aria-label="Console theme"><button type="button" data-v="light">Light theme</button><button type="button" data-v="dark">Dark theme</button></div>
     </div>
     <div class="canvas"><div id="fit"><div id="screen">
       <div class="view" data-view="home">
         <div id="picture-view"><i></i></div>
-        <div id="faces" data-drag="top_y" data-free="faces_x faces_y"><div class="face" style="background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="face" style="left:72px;background:linear-gradient(150deg,#7fb0d8,#40598f)"></div></div>
-        <div class="t" id="hud" data-drag="top_y" data-free="hud_x hud_y"></div>
-        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(160deg,#e9a15b,#b3473f 60%,#4c2440)"><div class="ring" style="--r:var(--tiles);--g:8px"></div></div>
+        <div id="faces" data-drag="top_y"><div class="face" style="background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="face" style="left:72px;background:linear-gradient(150deg,#7fb0d8,#40598f)"></div></div>
+        <div class="t" id="hud" data-drag="top_y">12:30&emsp;85%</div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#e9a15b,#b3473f 60%,#4c2440)"><div class="ring" style="--r:var(--tiles);--g:8px"></div></div>
         <!-- over its own tile, under the next, as on the console -->
-        <div class="t" id="title" data-drag="title_y" data-free="title_x title_y">Paper Lanterns</div>
-        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(200deg,#8fc7b5,#33706f)"></div>
-        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(140deg,#5b6fa8,#262d52)"></div>
-        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(180deg,#d8cfae,#97814f)"></div>
-        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(180deg,#ad7694,#573651)"></div>
-        <div class="tile" data-drag="row_y" data-free="row_x row_y" style="background:linear-gradient(160deg,#6d8f63,#2f4a35)"></div>
+        <div class="t" id="title" data-drag="title_y">Paper Lanterns</div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(200deg,#8fc7b5,#33706f)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(140deg,#5b6fa8,#262d52)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#d8cfae,#97814f)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#ad7694,#573651)"></div>
+        <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#6d8f63,#2f4a35)"></div>
         <div class="nav" id="nav" data-drag="bar_x bar_y"></div>
         <div class="hl" style="left:0;right:0;top:645px;opacity:0"></div>
         <div class="t keys" style="right:48px;top:661px"><b data-key="plus"></b>Options<b data-key="a"></b>Start</div>
@@ -299,16 +308,18 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     <div data-tab="layout">
       <h2>Background</h2>
       <div class="choice sets" id="backgrounds" role="group" aria-label="Kind of background" data-part="backgrounds"><button type="button" data-v="solid">Solid</button><button type="button" data-v="gradient">Gradient</button><button type="button" data-v="picture">Picture</button></div>
+      <div class="row pick" data-part="drawing"><span>Drawing<small>Paint on the background</small></span><button type="button" class="pill" id="draw">Draw…</button></div>
       <div id="solid"></div>
       <div id="gradient"><div class="choice sets styles" id="gradients" role="group" aria-label="Type of gradient" data-part="gradients"></div></div>
       <div id="picture"></div>
+      <h2>Games you have not selected</h2><div class="choice sets styles" id="scrolls" role="group" aria-label="Games you have not selected" data-part="scrolls"></div><div id="scrolling"></div>
       <h2>Games</h2><div id="games"></div>
       <h2>Game title</h2><div class="choice sets styles" id="title-styles" role="group" aria-label="Style of the game titles" data-part="title-styles"></div><div id="titles"></div>
-      <h2>Button bar</h2><div id="buttons"></div>
+      <h2>Button bar</h2>
+      <div class="setting" data-part="bar-back"><span>Background</span><div class="choice" id="bar-back" role="group" aria-label="Background of the button bar"><button type="button" data-v="fitted">Fits the buttons</button><button type="button" data-v="screen">Full width</button></div></div>
+      <div class="row switch" data-part="bar-names"><span id="names-label">Button names<small>Shown under the selected button</small></span><button type="button" id="bar-names" role="switch" aria-labelledby="names-label"></button></div>
+      <div id="buttons"></div>
       <h2>Top bar</h2><div id="top"></div>
-      <h2>Experimental</h2>
-      <div class="row switch" data-part="free"><span id="free-label">Free placement<small>Move everything anywhere</small></span><button type="button" id="free" role="switch" aria-labelledby="free-label"></button></div>
-      <p class="hint" id="free-note">Takes away the limits: sliders go further, and in the preview you can drag every part both ways, also single buttons of the bar. Nothing stops you from covering things or moving them off the screen. Try it with a backup of your SD card at hand.</p>
       <input type="file" id="picture-file" accept="image/*" hidden>
     </div>
     <div data-tab="icons">
@@ -316,8 +327,6 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
       <div class="choice sets styles" id="sets" role="group" aria-label="Icon set" aria-describedby="set-note" data-part="sets"></div>
       <p class="hint" id="set-note" role="status"></p>
       <div id="icons"></div>
-      <h2>Clock and battery</h2>
-      <div class="row switch" data-part="digits"><span id="digits-label">Rounded digits<small>Drawn for Gen2 UI</small></span><button type="button" id="digits" role="switch" aria-labelledby="digits-label"></button></div>
       <p class="hint">Open a button’s options to give it another icon, movement or size. Your own picture needs a transparent background (PNG, WebP or SVG). Only its shape is used, in one colour. Colours belong to the theme shown: switch between light and dark to set each one. On the Online button the colour is the circle’s.</p>
       <input type="file" id="icon-file" accept="image/png,image/webp,image/svg+xml,.svg" hidden>
     </div>
@@ -328,6 +337,20 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
   <label class="search"><input type="search" id="ready-search" aria-label="Search ready-made themes" placeholder="Search by name, colour or icons" autocomplete="off" spellcheck="false" autofocus></label>
   <p class="note" id="ready-count" role="status"></p>
   <ul class="gallery" id="gallery"></ul>
+</dialog>
+<dialog id="draw-dialog" aria-labelledby="draw-title">
+  <div class="top"><h2 id="draw-title">Draw the background</h2></div>
+  <div class="tools">
+    <div class="choice" id="tools" role="group" aria-label="Tool"><button type="button" data-v="brush">Brush</button><button type="button" data-v="line">Line</button><button type="button" data-v="box">Box</button><button type="button" data-v="oval">Oval</button><button type="button" data-v="fill">Fill</button><button type="button" data-v="eraser">Eraser</button></div>
+    <div id="inks" role="group" aria-label="Colour"></div>
+    <label>Size <input type="range" id="draw-size" min="2" max="160"><output></output></label>
+    <label>Opacity <input type="range" id="draw-opacity" min="5" max="100" step="5"><output></output></label>
+    <label><input type="checkbox" id="draw-solid"> Filled shapes</label>
+    <label><input type="checkbox" id="draw-mirror"> Mirror</label>
+    <label><input type="checkbox" id="draw-guides" checked> Show HOME parts</label>
+  </div>
+  <div id="board"><canvas id="paper" width="1280" height="720"></canvas><canvas id="wet" width="1280" height="720"></canvas><svg id="guides" viewBox="0 0 1280 720" aria-hidden="true"></svg></div>
+  <div class="ends"><p class="note">The console uses one drawing for its light and its dark theme. A pen draws thicker when you press harder.</p><button type="button" class="pill" id="draw-undo">Undo</button><button type="button" class="pill" id="draw-redo">Redo</button><button type="button" class="pill" id="draw-clear">Clear</button><button type="button" class="pill" id="draw-cancel">Cancel</button><button type="button" class="pill main" id="draw-use">Use drawing</button></div>
 </dialog>
 <dialog id="build-dialog" aria-labelledby="build-title">
   <div class="top"><h2 id="build-title">Send to Switch</h2><button type="button" class="round" id="build-close" data-glyph="x" aria-label="Close"></button></div>
@@ -371,84 +394,88 @@ function scene(top, low, glows) {
 // words: what else the search finds a theme by; not part of the theme
 const PRESETS = {
   'Standard': {},
-  'Gen2': { words: 'cream black logo modern', icon_set: 'modern', digits: 'rounded', icons: inks('#0d0d0f #0d0d0f', '#8f7a4c #f1e9da'), corners: { tiles: 24, dialog: 18 },
+  'Gen2': { words: 'cream black logo modern', games: { size: 85, move: 'bounce' }, bar: { back: 'screen' }, icon_set: 'modern', icons: inks('#0d0d0f #0d0d0f', '#8f7a4c #f1e9da'), corners: { tiles: 24, dialog: 18 },
     light: { background: '#f1e9da', plate: '#faf5eb', dialog: '#f8f2e7', card: '#fffbf3', select: '#fffbf3', text: '#0d0d0f', subtext: '#5c574e', accent: '#0d0d0f', line: '#b8b2a7' },
     dark: { background: '#0d0d0f', plate: '#1c1b1d', dialog: '#1c1b1d', card: '#2b2a2b', select: '#2b2a2b', text: '#f1e9da', subtext: '#b0a99d', accent: '#dcc9a0', line: '#4a4744' }, cursor: { colors: ['#f1e9da', '#8f8778', '#dcc9a0', '#5c574e'] } },
-  'Plum': { words: 'pink purple', icon_set: 'solid', digits: 'rounded', icons: inks('#b94082 #b24981 #9a53aa #bc484f #835cbe', '#b94082 #f897c6 #df9fed #ff9a9a #c6a8fd'), corners: { tiles: 24, dialog: 18 },
+  'Plum': { words: 'pink purple', games: { size: 80, opacity: 75, move: 'bounce' }, icon_set: 'solid', icons: inks('#b94082 #b24981 #9a53aa #bc484f #835cbe', '#b94082 #f897c6 #df9fed #ff9a9a #c6a8fd'), corners: { tiles: 24, dialog: 18 },
     light: { background: '#f0e6ec', plate: '#fbf4f8', dialog: '#f7edf3', card: '#fffafd', select: '#fffafd', text: '#2f1626', subtext: '#79596b', accent: '#a5246b', line: '#bf9fb0' },
     dark: { background: '#22141d', plate: '#38222f', dialog: '#38222f', card: '#523444', select: '#4a2d3d', text: '#f3e3ec', subtext: '#c3a1b3', accent: '#ff8fc4', line: '#7d5a6c' }, cursor: { colors: ['#ffd9ea', '#c86bff', '#ffb38a', '#ff3d8b'] } },
-  'Forest': { words: 'green trees leaves nature', icon_set: 'cozy', digits: 'rounded', icons: inks('#008b4f #36884d #6c7e1e #0c886b #9b690e', '#008b4f #8acd98 #b2c579 #71d0b1 #e1b16e'), corners: { tiles: 18, dialog: 14 },
+  'Forest': { words: 'green trees leaves nature', games: { size: 88, tilt: 4, move: 'bounce' }, icon_set: 'cozy', icons: inks('#008b4f #36884d #6c7e1e #0c886b #9b690e', '#008b4f #8acd98 #b2c579 #71d0b1 #e1b16e'), corners: { tiles: 18, dialog: 14 },
     light: { background: '#e4ebe2', plate: '#f3f8f1', dialog: '#ebf2e9', card: '#fbfefa', select: '#fbfefa', text: '#13241a', subtext: '#536a59', accent: '#16704a', line: '#98ad9c' },
     dark: { background: '#121d17', plate: '#21332a', dialog: '#21332a', card: '#345042', select: '#2c4438', text: '#e0ede4', subtext: '#9fb8a7', accent: '#6fe0a4', line: '#56705f' }, cursor: { colors: ['#e4ffc2', '#3fcf8e', '#ffe9a3', '#0b8f6a'] } },
-  'Ocean': { words: 'sea water blue fish', icon_set: 'modern', digits: 'rounded', icons: inks('#007eb0 #0f80a2 #138680 #3578b8 #ae593a', '#007eb0 #6bc8ec #61d0c9 #87c0fa #f3a489'), corners: { tiles: 22, dialog: 16 }, picture: { image: scene('#3292b3', '#16558c', [[0.3, 0.1, 0.5, '#46c6cd'], [0.85, 0.7, 0.45, '#07729e'], [0.1, 0.9, 0.4, '#128282']]), blur: 30, strength: 45 },
+  'Ocean': { words: 'sea water blue fish', games: { size: 82, opacity: 60 }, bar: { back: 'screen', thickness: 120 }, layout: { bar_opacity: 60 }, icon_set: 'modern', icons: inks('#007eb0 #0f80a2 #138680 #3578b8 #ae593a', '#007eb0 #6bc8ec #61d0c9 #87c0fa #f3a489'), corners: { tiles: 22, dialog: 16 }, picture: { image: scene('#3292b3', '#16558c', [[0.3, 0.1, 0.5, '#46c6cd'], [0.85, 0.7, 0.45, '#07729e'], [0.1, 0.9, 0.4, '#128282']]), blur: 30, strength: 45 },
     light: { background: '#e2ecf2', plate: '#f2f8fb', dialog: '#e9f2f7', card: '#fafdff', select: '#fafdff', text: '#0e2230', subtext: '#4c6676', accent: '#004f70', line: '#93adbb', online: '#14803a' },
     dark: { background: '#0f1b24', plate: '#1c2e3b', dialog: '#1c2e3b', card: '#2d4657', select: '#263d4d', text: '#dfecf4', subtext: '#9ab5c5', accent: '#4fd0e8', line: '#4d6a7c', online: '#35d07a' }, cursor: { colors: ['#c9fbff', '#2f7dff', '#8df0d0', '#0a5fd0'] } },
-  'Lavender': { words: 'purple soft', icon_set: 'duotone', digits: 'rounded', icons: inks('#7e5acc #7563c0 #9856a7 #4b70c6 #825eb9', '#7e5acc #b9aefe #dda1ea #9bbafd #c6a9fc'),
+  'Lavender': { words: 'purple soft', games: { opacity: 55 }, bar: { names: false }, icon_set: 'duotone', icons: inks('#7e5acc #7563c0 #9856a7 #4b70c6 #825eb9', '#7e5acc #b9aefe #dda1ea #9bbafd #c6a9fc'),
     light: { background: '#eae7f5', plate: '#f7f5fd', dialog: '#f0edfa', card: '#fdfcff', select: '#fdfcff', text: '#1e1836', subtext: '#625b80', accent: '#6240c8', line: '#aaa2c6', online: '#1b8038' },
     dark: { background: '#191626', plate: '#2a2540', dialog: '#2a2540', card: '#40395f', select: '#373152', text: '#e9e5f7', subtext: '#afa7cd', accent: '#b9a2ff', line: '#665d88', online: '#3fd07a' }, cursor: { colors: ['#efe4ff', '#7a6bff', '#ffc9ef', '#5a35e0'] }, corners: { tiles: 20, dialog: 16 } },
-  'Ember': { words: 'orange fire warm', icon_set: 'bold', digits: 'rounded', icons: inks('#c44323 #ba4e25 #a4630b #bc484f #af5b09', '#c44323 #fd9f7e #f3a95c #ff9a9a #f9a367'),
+  'Ember': { words: 'orange fire warm', games: { size: 85, move: 'flip' }, bar: { back: 'screen' }, icon_set: 'bold', icons: inks('#c44323 #ba4e25 #a4630b #bc484f #af5b09', '#c44323 #fd9f7e #f3a95c #ff9a9a #f9a367'),
     light: { background: '#f4e9e2', plate: '#fcf5f0', dialog: '#f8efe9', card: '#fffcfa', select: '#fffcfa', text: '#2c1810', subtext: '#775c50', accent: '#b83c10', line: '#c2a596', online: '#2a7a1c' },
     dark: { background: '#1f1511', plate: '#35251e', dialog: '#35251e', card: '#50392f', select: '#452f26', text: '#f5e6de', subtext: '#c8a898', accent: '#ff9a5c', line: '#7c5f52', online: '#5cc850' }, cursor: { colors: ['#ffe9b0', '#ff5a3c', '#ffc27a', '#e0300a'] } },
-  'Cherry': { words: 'red pink cute', icon_set: 'cute', digits: 'rounded', icons: inks('#c43d4d #bc4757 #b24981 #ba4e25 #b94769', '#c43d4d #fe99a1 #f897c6 #fd9f7e #ff97af'), corners: { tiles: 32, dialog: 22 },
+  'Cherry': { words: 'red pink cute', games: { size: 80, tilt: 8, move: 'bounce' }, icon_set: 'cute', icons: inks('#c43d4d #bc4757 #b24981 #ba4e25 #b94769', '#c43d4d #fe99a1 #f897c6 #fd9f7e #ff97af'), corners: { tiles: 32, dialog: 22 },
     light: { background: '#f5e6e6', plate: '#fdf4f4', dialog: '#f9eded', card: '#fffbfb', select: '#fffbfb', text: '#2e1114', subtext: '#7a5558', accent: '#c01f38', line: '#c49d9f', online: '#1f7d30' },
     dark: { background: '#201214', plate: '#371f22', dialog: '#371f22', card: '#523136', select: '#45282c', text: '#f6e3e4', subtext: '#cba2a5', accent: '#ff7b88', line: '#805659', online: '#4cc86a' }, cursor: { colors: ['#ffe0e0', '#ff4f6a', '#ffc4b0', '#c8102e'] } },
-  'Cocoa': { words: 'brown coffee warm', icon_set: 'rounded', digits: 'rounded', icons: inks('#ba5010 #9d663e #966b34 #a1614b #9b673b', '#ba5010 #e2ae8c #dbb285 #e6aa96 #e0af89'), corners: { tiles: 20, dialog: 14 },
+  'Cocoa': { words: 'brown coffee warm', games: { size: 88, opacity: 80 }, bar: { thickness: 112 }, icon_set: 'rounded', icons: inks('#ba5010 #9d663e #966b34 #a1614b #9b673b', '#ba5010 #e2ae8c #dbb285 #e6aa96 #e0af89'), corners: { tiles: 20, dialog: 14 },
     light: { background: '#ece3d8', plate: '#f8f2ea', dialog: '#f2eadf', card: '#fefaf4', select: '#fefaf4', text: '#2a1d12', subtext: '#6d5a49', accent: '#8a4b1c', line: '#b5a28e', online: '#3a7420' },
     dark: { background: '#1b1511', plate: '#2e251e', dialog: '#2e251e', card: '#473a30', select: '#3c3128', text: '#f0e5d8', subtext: '#bfac98', accent: '#e8b57c', line: '#6f5e50', online: '#6cc05a' }, cursor: { colors: ['#fff0d2', '#b9824e', '#f3cf9a', '#7d4a22'] } },
-  'Slate': { words: 'grey blue sharp small compact', icon_set: 'sharp', icons: inks('#1a73d5 #54789c #58769d #50799b #5c759e', '#1a73d5 #9ebee0 #a1bde1 #9bbfdf #a5bce1'), layout: { tile_size: 228, tile_gap: 20, title_size: 22, bar_spacing: 98 },
+  'Slate': { words: 'grey blue sharp small compact', games: { opacity: 70 }, bar: { back: 'screen', thickness: 88, names: false }, icon_set: 'sharp', icons: inks('#1a73d5 #54789c #58769d #50799b #5c759e', '#1a73d5 #9ebee0 #a1bde1 #9bbfdf #a5bce1'), layout: { tile_size: 228, tile_gap: 20, title_size: 22, bar_spacing: 98 },
     light: { background: '#e3e7ec', plate: '#f3f5f8', dialog: '#ebeef2', card: '#fbfcfe', select: '#fbfcfe', text: '#151b24', subtext: '#566070', accent: '#34567f', line: '#9ea8b5', online: '#1b7d3c' },
     dark: { background: '#14181e', plate: '#242a33', dialog: '#242a33', card: '#39424f', select: '#303844', text: '#e2e7ee', subtext: '#a3aebd', accent: '#9fc3ee', line: '#5b6675', online: '#44cc78' }, cursor: { colors: ['#e6f0ff', '#7f95b5', '#c4d4ea', '#4a6388'] }, corners: { tiles: 4, dialog: 4 } },
-  'Neon': { words: 'arcade cyber night pink cyan', icon_set: 'arcade', icons: inks('#b24393 #11848a #b24393 #8557c8 #038c3f', '#b24393 #1fd3db #f794d8 #c7a8fe #6fd488'), picture: { image: scene('#443493', '#7f2c91', [[0.15, 0.3, 0.45, '#c939b3'], [0.85, 0.3, 0.45, '#1cacb9'], [0.5, 0.95, 0.4, '#7d40c8']]), blur: 30, strength: 40 },
+  'Neon': { words: 'arcade cyber night pink cyan', games: { size: 80, opacity: 65, move: 'tumble' }, bar: { back: 'screen', thickness: 92 }, layout: { bar_opacity: 55 }, icon_set: 'arcade', icons: inks('#b24393 #11848a #b24393 #8557c8 #038c3f', '#b24393 #1fd3db #f794d8 #c7a8fe #6fd488'), picture: { image: scene('#443493', '#7f2c91', [[0.15, 0.3, 0.45, '#c939b3'], [0.85, 0.3, 0.45, '#1cacb9'], [0.5, 0.95, 0.4, '#7d40c8']]), blur: 30, strength: 40 },
     light: { background: '#ececf6', plate: '#fafaff', dialog: '#f2f2fb', card: '#ffffff', select: '#ffffff', text: '#12102a', subtext: '#5a5878', accent: '#a00075', line: '#a6a4c4', online: '#00803c' },
     dark: { background: '#0a0a16', plate: '#17172b', dialog: '#17172b', card: '#28284a', select: '#212140', text: '#eef0ff', subtext: '#a4a6d0', accent: '#ff4fd0', line: '#54568a', online: '#2cf08c' }, cursor: { colors: ['#3cf6ff', '#b14cff', '#f8ff5a', '#ff2fb4'] }, corners: { tiles: 0, dialog: 2 } },
-  'High contrast': { words: 'accessible easy to read black white big text', icon_set: 'bold', digits: 'rounded', icons: inks('#0040b8 #000000', '#2f6fe0 #ffffff'), layout: { title_size: 32 },
+  'High contrast': { words: 'accessible easy to read black white big text', games: { size: 80 }, bar: { back: 'screen' }, icon_set: 'bold', icons: inks('#0040b8 #000000', '#2f6fe0 #ffffff'), layout: { title_size: 32 },
     light: { background: '#ffffff', plate: '#e8e8e8', dialog: '#ffffff', card: '#ffffff', select: '#ffffff', text: '#000000', subtext: '#303030', accent: '#0040b8', line: '#505050', online: '#006a1c' },
     dark: { background: '#000000', plate: '#1c1c1c', dialog: '#0a0a0a', card: '#141414', select: '#1c1c1c', text: '#ffffff', subtext: '#dcdcdc', accent: '#ffe000', line: '#b4b4b4', online: '#40ff70' }, cursor: { colors: ['#e05a00', '#2f7dff', '#e05a00', '#2f7dff'] } },
-  'Showcase': { words: 'large big tiles standard colours', icon_set: 'glass', digits: 'rounded', corners: { tiles: 22 }, layout: { tile_size: 280, tile_gap: 20, title_size: 30, title_y: 4, bar_spacing: 98, bar_opacity: 60 } },
-  'Black': { words: 'oled dark thin', icon_set: 'thin', digits: 'rounded', icons: inks('#3a3a3a #3a3a3a', '#707070 #e0e0e0'),
+  'Showcase': { words: 'large big tiles standard colours', games: { size: 70, opacity: 60, move: 'bounce' }, icon_set: 'glass', corners: { tiles: 22 }, layout: { tile_size: 280, tile_gap: 20, title_size: 30, title_y: 4, bar_spacing: 98, bar_opacity: 60 } },
+  'Black': { words: 'oled dark thin', games: { opacity: 30 }, bar: { names: false }, layout: { bar_opacity: 0 }, icon_set: 'thin', icons: inks('#3a3a3a #3a3a3a', '#707070 #e0e0e0'),
     dark: { background: '#000000', plate: '#161616', dialog: '#1b1b1b', card: '#262626', select: '#2b2b2b', line: '#4a4a4a' } },
-  'Nebula': { words: 'stars galaxy night purple blue', icon_set: 'glass', digits: 'rounded', light: { background: '#e7e8f8', plate: '#f6f6fd', dialog: '#efeff9', card: '#fbfbff', select: '#fbfbff', text: '#191928', subtext: '#59596c', accent: '#6f29a7', line: '#a8a8bf', online: '#1b7d3c' },
+  'Nebula': { words: 'stars galaxy night purple blue', games: { size: 75, opacity: 60, move: 'spin' }, layout: { bar_opacity: 55 }, icon_set: 'glass', light: { background: '#e7e8f8', plate: '#f6f6fd', dialog: '#efeff9', card: '#fbfbff', select: '#fbfbff', text: '#191928', subtext: '#59596c', accent: '#6f29a7', line: '#a8a8bf', online: '#1b7d3c' },
     dark: { background: '#0e0d1e', plate: '#222139', dialog: '#222139', card: '#373657', select: '#2e2c4a', text: '#e4e5f4', subtext: '#b1b2ca', accent: '#d5b1ff', line: '#605f82', online: '#44cc78' }, cursor: { colors: ['#f5cefe', '#9172fe', '#58e5ed', '#c33dbd'] }, icons: inks('#8557c8 #067fa8 #a34f9e #6566c9 #068586', '#8557c8 #52c9fc #e99ce1 #adb3fc #2cd4d4'), picture: { image: scene('#483e90', '#874197', [[0.2, 0.3, 0.5, '#c252bb'], [0.8, 0.25, 0.45, '#0989c8'], [0.6, 0.9, 0.5, '#db5fa1']]), blur: 30, strength: 45 }, corners: { tiles: 24, dialog: 18 } },
-  'Aurora': { words: 'northern lights sky night green teal', icon_set: 'glass', digits: 'rounded', light: { background: '#dcedee', plate: '#f2f8f9', dialog: '#e8f2f3', card: '#f9fcfd', select: '#f9fcfd', text: '#0b1e1f', subtext: '#4b5f60', accent: '#005545', line: '#98b0b1', online: '#1b7d3c' },
+  'Aurora': { words: 'northern lights sky night green teal', games: { size: 80, opacity: 55 }, bar: { back: 'screen' }, icon_set: 'glass', light: { background: '#dcedee', plate: '#f2f8f9', dialog: '#e8f2f3', card: '#f9fcfd', select: '#f9fcfd', text: '#0b1e1f', subtext: '#4b5f60', accent: '#005545', line: '#98b0b1', online: '#1b7d3c' },
     dark: { background: '#021516', plate: '#0d2c2d', dialog: '#0d2c2d', card: '#1c4446', select: '#14393b', text: '#daeaeb', subtext: '#a0babb', accent: '#76dac0', line: '#436b6d', online: '#44cc78' }, cursor: { colors: ['#acfdd1', '#19c7c0', '#c4ee99', '#7071dd'] }, icons: inks('#008877 #088963 #0c8681 #008399 #7561c5', '#008877 #5dd4a6 #31d4cd #38cfed #b9affc'), picture: { image: scene('#2f4578', '#046f87', [[0.25, 0.35, 0.5, '#0ac281'], [0.6, 0.2, 0.45, '#01afa8'], [0.9, 0.5, 0.45, '#8254c4']]), blur: 30, strength: 45 }, corners: { tiles: 28, dialog: 20 }, layout: { bar_opacity: 55 } },
-  'Sunset': { words: 'holiday beach evening orange pink warm', icon_set: 'everyday', digits: 'rounded', light: { background: '#f8e5db', plate: '#fdf5f1', dialog: '#f9ede7', card: '#fffbf9', select: '#fffbf9', text: '#28160b', subtext: '#6c5549', accent: '#a21c10', line: '#bfa596', online: '#1b7d3c' },
+  'Sunset': { words: 'holiday beach evening orange pink warm', games: { size: 85, tilt: 6, move: 'bounce' }, bar: { back: 'screen', thickness: 116 }, layout: { bar_opacity: 60 }, icon_set: 'everyday', light: { background: '#f8e5db', plate: '#fdf5f1', dialog: '#f9ede7', card: '#fffbf9', select: '#fffbf9', text: '#28160b', subtext: '#6c5549', accent: '#a21c10', line: '#bfa596', online: '#1b7d3c' },
     dark: { background: '#201018', plate: '#3a232e', dialog: '#3a232e', card: '#563846', select: '#4a2e3b', text: '#f0e2e8', subtext: '#c4adb7', accent: '#ffab9d', line: '#795867', online: '#44cc78' }, cursor: { colors: ['#ffe5b0', '#fa6a57', '#febf8c', '#e14076'] }, icons: inks('#c43f3e #ba4e25 #b24981 #9a53aa #a16500', '#c43f3e #fd9f7e #f897c6 #df9fed #efab57'), picture: { image: scene('#8a57ae', '#ea942f', [[0.5, 0.75, 0.4, '#f7b83d'], [0.15, 0.3, 0.4, '#d35182'], [0.85, 0.4, 0.4, '#e3645e']]), blur: 30, strength: 45 }, corners: { tiles: 20, dialog: 16 } },
-  'Monster meadow': { words: 'creatures grass yellow green bright', icon_set: 'monsters', digits: 'rounded', light: { background: '#e5edd9', plate: '#f5f8f0', dialog: '#edf2e6', card: '#fbfcf8', select: '#fbfcf8', text: '#161e08', subtext: '#565f47', accent: '#297613', line: '#a5b093', online: '#1b7d3c' },
+  'Monster meadow': { words: 'creatures grass yellow green bright', games: { size: 82, tilt: 7, move: 'bounce' }, icon_set: 'monsters', light: { background: '#e5edd9', plate: '#f5f8f0', dialog: '#edf2e6', card: '#fbfcf8', select: '#fbfcf8', text: '#161e08', subtext: '#565f47', accent: '#297613', line: '#a5b093', online: '#1b7d3c' },
     dark: { background: '#13180b', plate: '#282e1c', dialog: '#282e1c', card: '#3d462f', select: '#333b26', text: '#e4e8dd', subtext: '#b0b7a6', accent: '#97d888', line: '#5e684f', online: '#44cc78' }, cursor: { colors: ['#fbf488', '#69c853', '#fddc5b', '#e6443a'] }, icons: inks('#c44037 #3d892a #bc4a3f #007cb8 #926e0f', '#c44037 #8dcf7f #ff9c8f #70c4fd #e0b450'), corners: { tiles: 26, dialog: 18 }, layout: { tile_size: 264, tile_gap: 18 } },
-  'Cozy town': { words: 'village home warm soft calm', icon_set: 'cozy', digits: 'rounded', light: { background: '#f5e8d2', plate: '#fbf6ed', dialog: '#f7efe2', card: '#fefbf7', select: '#fefbf7', text: '#251800', subtext: '#68583e', accent: '#2a7449', line: '#bba889', online: '#1b7d3c' },
+  'Cozy town': { words: 'village home warm soft calm', games: { size: 88, move: 'bounce' }, bar: { thickness: 116 }, icon_set: 'cozy', light: { background: '#f5e8d2', plate: '#fbf6ed', dialog: '#f7efe2', card: '#fefbf7', select: '#fefbf7', text: '#251800', subtext: '#68583e', accent: '#2a7449', line: '#bba889', online: '#1b7d3c' },
     dark: { background: '#1d140d', plate: '#35281e', dialog: '#35281e', card: '#4f3f31', select: '#443428', text: '#ede5de', subtext: '#beb2a8', accent: '#98d5ac', line: '#715f51', online: '#44cc78' }, cursor: { colors: ['#fbefc2', '#75be8f', '#ffc89b', '#3a9371'] }, icons: inks('#c44323 #3e8651 #aa5c40 #077fa8 #9a6a17', '#c44323 #8fcc9b #efa68d #78c6eb #deb275'), corners: { tiles: 32, dialog: 24 } },
-  'Safari': { words: 'animals zoo savanna sand brown', icon_set: 'cute', digits: 'rounded', light: { background: '#f2e9d0', plate: '#faf7ed', dialog: '#f5f0e1', card: '#fdfcf7', select: '#fdfcf7', text: '#231900', subtext: '#655a3b', accent: '#964d09', line: '#b7aa86', online: '#1b7d3c' },
+  'Safari': { words: 'animals zoo savanna sand brown', games: { size: 85, tilt: -6 }, bar: { back: 'screen' }, icon_set: 'cute', light: { background: '#f2e9d0', plate: '#faf7ed', dialog: '#f5f0e1', card: '#fdfcf7', select: '#fdfcf7', text: '#231900', subtext: '#655a3b', accent: '#964d09', line: '#b7aa86', online: '#1b7d3c' },
     dark: { background: '#1c1409', plate: '#352919', dialog: '#352919', card: '#4f402b', select: '#433523', text: '#ece5dc', subtext: '#bdb2a4', accent: '#f8b383', line: '#70604b', online: '#44cc78' }, cursor: { colors: ['#feeba6', '#ca7d44', '#f9ba5f', '#8d5136'] }, icons: inks('#c2460d #a5612e #5f8137 #9a6a17 #ab5a46', '#c2460d #eaab80 #a7c787 #deb275 #f0a592'), corners: { tiles: 16, dialog: 14 } },
-  'Bakery': { words: 'food sweet cream pink kitchen', icon_set: 'cute', digits: 'rounded', light: { background: '#f8e4e3', plate: '#fdf5f4', dialog: '#f9edec', card: '#fffbfa', select: '#fffbfa', text: '#271515', subtext: '#6b5454', accent: '#aa2e4e', line: '#bfa3a2', online: '#1b7d3c' },
+  'Bakery': { words: 'food sweet cream pink kitchen', games: { size: 80, move: 'spin' }, bar: { thickness: 112 }, icon_set: 'cute', light: { background: '#f8e4e3', plate: '#fdf5f4', dialog: '#f9edec', card: '#fffbfa', select: '#fffbfa', text: '#271515', subtext: '#6b5454', accent: '#aa2e4e', line: '#bfa3a2', online: '#1b7d3c' },
     dark: { background: '#1e1311', plate: '#362724', dialog: '#362724', card: '#513d39', select: '#453330', text: '#ede4e2', subtext: '#bfb0ad', accent: '#fda9b5', line: '#735d5a', online: '#44cc78' }, cursor: { colors: ['#feefde', '#ff939c', '#fed899', '#e45d84'] }, icons: inks('#c33d53 #b24f63 #ad5c15 #2d8949 #b45244', '#c33d53 #f89caa #f2a774 #85cf95 #f99f90'), corners: { tiles: 30, dialog: 22 } },
-  'Storm': { words: 'weather rain clouds grey blue', icon_set: 'modern', digits: 'rounded', light: { background: '#e3eaf3', plate: '#f4f7fa', dialog: '#ecf1f6', card: '#fafcfe', select: '#fafcfe', text: '#141b23', subtext: '#535c66', accent: '#004982', line: '#a1acb8', online: '#1b7d3c' },
+  'Storm': { words: 'weather rain clouds grey blue', games: { size: 85, opacity: 50, move: 'tumble' }, bar: { back: 'screen' }, layout: { bar_opacity: 60 }, icon_set: 'modern', light: { background: '#e3eaf3', plate: '#f4f7fa', dialog: '#ecf1f6', card: '#fafcfe', select: '#fafcfe', text: '#141b23', subtext: '#535c66', accent: '#004982', line: '#a1acb8', online: '#1b7d3c' },
     dark: { background: '#10171e', plate: '#232c37', dialog: '#232c37', card: '#374451', select: '#2d3946', text: '#e1e7ed', subtext: '#acb5c0', accent: '#96c9fe', line: '#576573', online: '#44cc78' }, cursor: { colors: ['#f9f3cd', '#6da3da', '#f9dd73', '#40639c'] }, icons: inks('#1a73d5 #337ab0 #926e10 #0e819d #5472b5', '#1a73d5 #87c1f3 #d6b673 #70c9e4 #9dbaf7'), picture: { image: scene('#404e63', '#718a9c', [[0.2, 0.2, 0.45, '#8ea1b0'], [0.75, 0.3, 0.5, '#526386'], [0.55, 0.85, 0.4, '#89b2c3']]), blur: 30, strength: 50 }, corners: { tiles: 12, dialog: 12 } },
-  'Castle': { words: 'fantasy knight magic royal gold blue', icon_set: 'formal', digits: 'rounded', light: { background: '#e5e9f6', plate: '#f5f7fc', dialog: '#edf0f8', card: '#fbfcfe', select: '#fbfcfe', text: '#161a26', subtext: '#555a69', accent: '#4158bd', line: '#a4aabc', online: '#1b7d3c' },
+  'Castle': { words: 'fantasy knight magic royal gold blue', games: { size: 85, move: 'flip' }, bar: { back: 'screen', thickness: 108 }, icon_set: 'formal', light: { background: '#e5e9f6', plate: '#f5f7fc', dialog: '#edf0f8', card: '#fbfcfe', select: '#fbfcfe', text: '#161a26', subtext: '#555a69', accent: '#4158bd', line: '#a4aabc', online: '#1b7d3c' },
     dark: { background: '#0e1323', plate: '#20283f', dialog: '#20283f', card: '#343e5e', select: '#2b3451', text: '#e1e6f5', subtext: '#abb4cb', accent: '#f1c961', line: '#576284', online: '#44cc78' }, cursor: { colors: ['#ffefb4', '#d79628', '#fddb7c', '#4158bd'] }, icons: inks('#c43e49 #576ec0 #9c6903 #8c5cad #0d8a5b', '#c43e49 #a0b7ff #e4b066 #d0a7f0 #76d1a2'), corners: { tiles: 8, dialog: 8 } },
-  'Haunted': { words: 'spooky halloween pumpkin ghost orange purple', icon_set: 'solid', digits: 'rounded', light: { background: '#ebe7f5', plate: '#f7f6fb', dialog: '#f1eef7', card: '#fcfbfe', select: '#fcfbfe', text: '#1d1826', subtext: '#5d5769', accent: '#7541b8', line: '#ada7bb', online: '#1b7d3c' },
+  'Haunted': { words: 'spooky halloween pumpkin ghost orange purple', games: { opacity: 0, move: 'flip' }, bar: { names: false }, icon_set: 'solid', light: { background: '#ebe7f5', plate: '#f7f6fb', dialog: '#f1eef7', card: '#fcfbfe', select: '#fcfbfe', text: '#1d1826', subtext: '#5d5769', accent: '#7541b8', line: '#ada7bb', online: '#1b7d3c' },
     dark: { background: '#0f0a18', plate: '#241d32', dialog: '#241d32', card: '#3c324d', select: '#312941', text: '#e8e4f1', subtext: '#b7b0c5', accent: '#fd9c55', line: '#675d7b', online: '#44cc78' }, cursor: { colors: ['#fecf8e', '#f37511', '#9b61ea', '#c83406'] }, icons: inks('#8557c8 #b4560e #835cbe #3d892a #b95115', '#8557c8 #fca16d #c6a8fd #8dcf7f #fe9f74'), corners: { tiles: 14, dialog: 12 } },
-  'Match day': { words: 'sports football stadium green white', icon_set: 'geometric', light: { background: '#e2ede4', plate: '#f4f8f4', dialog: '#ecf2ed', card: '#fafcfb', select: '#fafcfb', text: '#131e15', subtext: '#525f54', accent: '#0661bc', line: '#a1afa3', online: '#1b7d3c' },
+  'Match day': { words: 'sports football stadium green white', games: { size: 85, tilt: -8, move: 'bounce' }, bar: { back: 'screen' }, icon_set: 'geometric', light: { background: '#e2ede4', plate: '#f4f8f4', dialog: '#ecf2ed', card: '#fafcfb', select: '#fafcfb', text: '#131e15', subtext: '#525f54', accent: '#0661bc', line: '#a1afa3', online: '#1b7d3c' },
     dark: { background: '#0e1910', plate: '#203023', dialog: '#203023', card: '#344838', select: '#2a3d2e', text: '#e0e9e1', subtext: '#aab9ac', accent: '#9cc7ff', line: '#546a58', online: '#44cc78' }, cursor: { colors: ['#e8fbeb', '#4cc157', '#eaf4cf', '#026fd7'] }, icons: inks('#1a73d5 #2b8a36 #2d74ca #b95115 #bc484f', '#1a73d5 #84d087 #8dbefc #fe9f74 #ff9a9a'), corners: { tiles: 10, dialog: 8 }, layout: { tile_size: 272, tile_gap: 12, bar_spacing: 100 } },
-  'Vinyl': { words: 'music record retro red cream black', icon_set: 'retro', digits: 'rounded', light: { background: '#f3e7da', plate: '#fbf6f1', dialog: '#f6efe7', card: '#fefbf9', select: '#fefbf9', text: '#24180a', subtext: '#665848', accent: '#b3241f', line: '#b9a895', online: '#1b7d3c' },
+  'Vinyl': { words: 'music record retro red cream black', games: { size: 80, tilt: 12, move: 'spin' }, bar: { back: 'screen' }, icon_set: 'retro', light: { background: '#f3e7da', plate: '#fbf6f1', dialog: '#f6efe7', card: '#fefbf9', select: '#fefbf9', text: '#24180a', subtext: '#665848', accent: '#b3241f', line: '#b9a895', online: '#1b7d3c' },
     dark: { background: '#120f0c', plate: '#27231f', dialog: '#27231f', card: '#3f3933', select: '#342f2a', text: '#e8e6e3', subtext: '#b8b3af', accent: '#fdaca1', line: '#68625c', online: '#44cc78' }, cursor: { colors: ['#fde8c6', '#e2352e', '#fbc77c', '#9b1e22'] }, icons: inks('#c44037 #b45248 #a0660d #068681 #af5a21', '#c44037 #f99f93 #e8ae68 #54d1ca #f4a579'), corners: { tiles: 6, dialog: 6 }, layout: { title_size: 28 } },
-  'Paper': { words: 'formal office white plain quiet blue', icon_set: 'formal', light: { background: '#e7eaec', plate: '#f6f7f8', dialog: '#eff0f2', card: '#fbfcfc', select: '#fbfcfc', text: '#191b1d', subtext: '#585b5e', accent: '#39659b', line: '#a8abae', online: '#1b7d3c' },
+  'Paper': { words: 'formal office white plain quiet blue', games: { opacity: 65 }, bar: { names: false }, icon_set: 'formal', light: { background: '#e7eaec', plate: '#f6f7f8', dialog: '#eff0f2', card: '#fbfcfc', select: '#fbfcfc', text: '#191b1d', subtext: '#585b5e', accent: '#39659b', line: '#a8abae', online: '#1b7d3c' },
     dark: { background: '#151618', plate: '#292c2e', dialog: '#292c2e', card: '#404346', select: '#36383b', text: '#e5e6e8', subtext: '#b2b4b7', accent: '#9fc7fb', line: '#616467', online: '#44cc78' }, cursor: { colors: ['#d9eafc', '#5f82b0', '#acc7e4', '#31486d'] }, icons: inks('#1a73d5 #617692 #617692 #617692 #617692', '#1a73d5 #a9bcd6 #a9bcd6 #a9bcd6 #a9bcd6'), corners: { tiles: 6, dialog: 6 }, layout: { tile_size: 232, tile_gap: 28, title_size: 22, bar_opacity: 0 } },
-  'Handheld': { words: 'retro pixel game green old school', icon_set: 'pixel', light: { background: '#e6efc9', plate: '#f5f9ea', dialog: '#eef3dd', card: '#fbfdf5', select: '#fbfdf5', text: '#191e00', subtext: '#576031', accent: '#3e7232', line: '#a6b27b', online: '#1b7d3c' },
+  'Handheld': { words: 'retro pixel game green old school', games: { size: 85, move: 'tumble' }, bar: { back: 'screen', thickness: 88 }, icon_set: 'pixel', light: { background: '#e6efc9', plate: '#f5f9ea', dialog: '#eef3dd', card: '#fbfdf5', select: '#fbfdf5', text: '#191e00', subtext: '#576031', accent: '#3e7232', line: '#a6b27b', online: '#1b7d3c' },
     dark: { background: '#171a07', plate: '#2c3115', dialog: '#2c3115', card: '#424925', select: '#383e1d', text: '#e5e8d9', subtext: '#b2b89f', accent: '#a4d39a', line: '#606843', online: '#44cc78' }, cursor: { colors: ['#ddf18a', '#5b904f', '#bcd566', '#295935'] }, icons: inks('#308b15 #57814e #6e7c3c #45845d #637f45', '#308b15 #a1c798 #b4c28b #93caa5 #aac591'), corners: { tiles: 0, dialog: 0 }, layout: { tile_gap: 8 } },
-  'Toy box': { words: 'everyday kids bright colourful primary', icon_set: 'everyday', digits: 'rounded', light: { background: '#edeadb', plate: '#f8f7f1', dialog: '#f2f0e7', card: '#fcfcf9', select: '#fcfcf9', text: '#1f1a0b', subtext: '#605b49', accent: '#0461bc', line: '#b0ab96', online: '#1b7d3c' },
+  'Toy box': { words: 'everyday kids bright colourful primary', games: { size: 78, tilt: 10, move: 'bounce' }, icon_set: 'everyday', light: { background: '#edeadb', plate: '#f8f7f1', dialog: '#f2f0e7', card: '#fcfcf9', select: '#fcfcf9', text: '#1f1a0b', subtext: '#605b49', accent: '#0461bc', line: '#b0ab96', online: '#1b7d3c' },
     dark: { background: '#111620', plate: '#242b3a', dialog: '#242b3a', card: '#394256', select: '#303849', text: '#e2e6ef', subtext: '#adb4c3', accent: '#9cc7ff', line: '#596378', online: '#44cc78' }, cursor: { colors: ['#fee481', '#f5493e', '#79ec80', '#127eee'] }, icons: inks('#c44037 #2d74ca #bc4a3f #2b8a36 #9c6907 #8f57b5', '#c44037 #8dbefc #ff9c8f #84d087 #eaae54 #d4a3f8'), corners: { tiles: 28, dialog: 20 } },
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 // '2on1-': the project's old name; what was stored under it is still read.
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('gen2ui-' + k) ?? localStorage.getItem('2on1-' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('gen2ui-' + k, JSON.stringify(v)); } catch {} } };
 
-function full(t = {}) {          // theme file -> every value filled in
+function full(t) { const s = filled(t); reach(s); return s; }
+const layoutOf = (own = {}) => { const l = known(standard('layout'), own); if (own.free) for (const k in l) l[k] = Math.max(num('layout.' + k)[1], Math.min(num('layout.' + k)[2], l[k])); return l; };      // free: placement without limits, in older themes
+const known = (all, own = {}) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, own[k] ?? v]));      // without settings of older versions
+function filled(t = {}) {        // theme file -> every value filled in, not yet held within reach
   return { name: t.name || '', author: t.author || '', light: { ...S.colours.light, ...t.light }, dark: { ...S.colours.dark, ...t.dark },
     cursor: { colors: [...(t.cursor?.colors || S.cursor)], turn_frames: t.cursor?.turn_frames ?? num('cursor.turn_frames')[0] },
     corners: { tiles: t.corners?.tiles ?? num('corners.tiles')[0], dialog: t.corners?.dialog ?? num('corners.dialog')[0] },
-    layout: { ...standard('layout'), free: false, ...t.layout, buttons: { ...t.layout?.buttons } }, title: { style: t.title?.style || 'regular', color: iconColour(t.title?.color) }, picture: { image: null, ...standard('picture'), ...t.picture },
+    layout: layoutOf(t.layout), title: { style: t.title?.style || 'regular', color: iconColour(t.title?.color) }, picture: { image: null, ...standard('picture'), ...t.picture },
+    games: known({ ...standard('games'), move: 'none' }, t.games), bar: known({ back: 'fitted', names: true, ...standard('bar') }, t.bar),
     gradient: { type: S.gradients[0], ...standard('gradient'), ...S.gradient, ...t.gradient },
-    background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', digits: t.digits || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
+    background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
 }
 // {light, dark}, null = standard; one colour alone (older theme files) stands for both
 function iconColour(c) { return typeof c === 'string' ? { light: c, dark: c } : { light: null, dark: null, ...c }; }
@@ -462,7 +489,8 @@ function tidy(t) {               // colours in lower case, so equal themes compa
   return t;
 }
 function num(k) { return S.numbers[k]; }
-const isFree = (l = state.layout) => l.free, limits = k => isFree() && S.free[k] || num(k).slice(1);      // [lowest, highest] now
+function arrangement(t) { return JSON.stringify([t.layout, t.games, t.bar]); }
+const limits = k => num(k).slice(1);
 function standard(sect) { return Object.fromEntries(Object.entries(S.numbers).filter(([k]) => k.startsWith(sect + '.')).map(([k, v]) => [k.slice(sect.length + 1), v[0]])); }
 function slim(s) {               // only what differs from the standard look
   const o = { format: S.format, name: s.name }; if (s.author) o.author = s.author;
@@ -471,11 +499,11 @@ function slim(s) {               // only what differs from the standard look
   if (s.cursor.turn_frames !== num('cursor.turn_frames')[0]) c.turn_frames = s.cursor.turn_frames;
   if (Object.keys(c).length) o.cursor = c;
   const r = Object.entries(s.corners).filter(([k, v]) => v !== num('corners.' + k)[0]); if (r.length) o.corners = Object.fromEntries(r);
-  const { free, buttons, ...places } = s.layout, l = Object.entries(places).filter(([k, v]) => v !== num('layout.' + k)[0]), moved = Object.entries(buttons).filter(([, xy]) => xy[0] || xy[1]);
-  if (free) { l.push(['free', true]); if (moved.length) l.push(['buttons', Object.fromEntries(moved)]); } if (l.length) o.layout = Object.fromEntries(l);
+  const l = Object.entries(s.layout).filter(([k, v]) => v !== num('layout.' + k)[0]); if (l.length) o.layout = Object.fromEntries(l);
+  for (const [sect, rest] of [['games', { move: 'none' }], ['bar', { back: 'fitted', names: true }]]) { const d = Object.entries(s[sect]).filter(([k, v]) => v !== (k in rest ? rest[k] : num(sect + '.' + k)[0])); if (d.length) o[sect] = Object.fromEntries(d); }
   if (s.background === 'picture' && s.picture.image) o.picture = Object.fromEntries(Object.entries(s.picture).filter(([k, v]) => k === 'image' || v !== num('picture.' + k)[0]));
   if (s.background === 'gradient') { const { type, angle, light, dark } = s.gradient; o.gradient = { type, light, dark, ...(S.gradient_turns.includes(type) && { angle }) }; }
-  for (const k of ['icon_set', 'digits']) if (s[k] !== 'standard') o[k] = s[k];
+  if (s.icon_set !== 'standard') o.icon_set = s.icon_set;
   const ink = Object.entries(s.title.color).filter(([, v]) => v), title = { ...(s.title.style !== 'regular' && { style: s.title.style }), ...(ink.length && { color: Object.fromEntries(ink) }) }; if (Object.keys(title).length) o.title = title;
   const own = (k, c) => { const d = Object.entries(c).filter(([m, v]) => v && v !== S.icons[m][k]); return d.length ? Object.fromEntries(d) : null; };
   const n = Object.entries(s.icons).map(([k, i]) => [k, Object.fromEntries(Object.entries({ ...i, color: own(k, i.color), press: i.press !== S.press[k] && i.press, size: i.size !== S.icon_size[0] && i.size }).filter(([, v]) => v))]).filter(([, i]) => Object.keys(i).length); if (n.length) o.icons = Object.fromEntries(n);
@@ -487,12 +515,19 @@ async function api(path, body) {
   const d = await r.json(); if (!r.ok) throw Error(d.error); return d;
 }
 
+let held = arrangement(filled(store.get('theme') || {})) !== arrangement(full(store.get('theme') || {}));      // the last change was cut back by the limits of reach()
 let state = full(store.get('theme') || {}), mode = store.get('mode') === 'light' ? 'light' : 'dark', view = 'home', tab = 'look', past = [], future = [], lastKey = '';
 let presets = BOOT.presets.list, active = store.get('active');      // active: id of the saved preset being edited
+// What the D-pad needs: the same limits as gen2ui/reach.py, which applies them to every build (tests/test_units.py compares them).
+function reach(t) {
+  const v = t.layout, { max, min } = Math; v.tile_gap = max(v.tile_gap, v.tile_size / 32); v.bar_spacing = max(90, min(123.75, v.bar_spacing));
+  const room = 495 - 4 * v.bar_spacing; v.bar_x = max(-room, min(room, v.bar_x));      // else the games scroll along with the bar
+  v.bar_y = min(v.bar_y, 38 + v.row_y - v.tile_size * 33 / 64 + 151);                  // under the games
+}
 function edit(key, fn) {         // one undo step per control in a row; '' is always its own step
   if (!key || key !== lastKey) { past.push({ state: clone(state), active }); past = past.slice(-100); lastKey = key; }
   future = [];
-  fn(); show();
+  fn(); const asked = arrangement(state); reach(state); held = asked !== arrangement(state); show();
 }
 function step(fn) { edit('', fn); lastKey = ''; }
 function travel(from, to) {
@@ -547,37 +582,48 @@ numberRow($('corners'), 'corners', 'tiles', 'HOME game tiles', '', v => Math.rou
 numberRow($('corners'), 'corners', 'dialog', 'Dialogs', '', v => Math.round(v) + ' px', 1);
 
 // ---- HOME layout: px of a 1280 x 720 screen; the numbers are those of patches/home_layout.py ----
-const px = v => v + ' px', signed = (more, less) => v => v ? `${Math.abs(v)} px ${v > 0 ? more : less}` : 'Standard', upDown = signed('up', 'down');
+const short = v => Math.round(v * 10) / 10, px = v => short(v) + ' px', signed = (more, less) => v => v ? `${Math.abs(short(v))} px ${v > 0 ? more : less}` : 'Standard', upDown = signed('up', 'down');
 numberRow($('games'), 'layout', 'tile_size', 'Tile size', '', px, 4);
 numberRow($('games'), 'layout', 'tile_gap', 'Space between tiles', '', px, 2);
 numberRow($('games'), 'layout', 'row_y', 'Up or down', '', upDown, 1);
+// the look of games that are not selected (patches/home_layout.py pick)
+{
+  const square = (x, y, w, o = 1, turn = 0) => `<rect x="${x - w / 2}" y="${y - w / 2}" width="${w}" height="${w}" rx="2" opacity="${o}" transform="rotate(${turn} ${x} ${y})"/>`, plain = { size: 100, opacity: 100, tilt: 0, move: 'none' };
+  const WAYS = { 'Plain': [{}, square(8, 15, 13) + square(24, 15, 13, .5) + square(40, 15, 13, .5)], 'Spotlight': [{ size: 75, opacity: 70, move: 'bounce' }, square(8, 15, 15) + square(25, 15, 10, .5) + square(40, 15, 10, .5)],
+    'Faded': [{ opacity: 35 }, square(8, 15, 13) + square(24, 15, 13, .25) + square(40, 15, 13, .25)], 'Hidden': [{ opacity: 0, move: 'flip' }, square(8, 15, 15)],
+    'Tilted': [{ size: 85, tilt: 12 }, square(8, 15, 13) + square(24, 15, 11, .5, -12) + square(40, 15, 11, .5, -12)], 'Small': [{ size: 60 }, square(8, 15, 15) + square(25, 15, 8, .5) + square(40, 15, 8, .5)] };
+  for (const [name, [, art]] of Object.entries(WAYS)) { const b = el('button'); b.type = 'button'; b.dataset.v = name; b.innerHTML = `<svg viewBox="0 0 48 30" aria-hidden="true">${art}</svg>`; b.append(name); $('scrolls').append(b); }
+  $('scrolls').onclick = e => {
+    const v = e.target.closest('button')?.dataset.v; if (!v) return; step(() => { state.games = { ...plain, ...WAYS[v][0] }; });
+    if (v !== 'Plain') setTimeout(() => choose(1), 350);      // shows what it does
+  };
+  rows.push(() => { for (const b of $('scrolls').children) b.setAttribute('aria-pressed', Object.entries({ ...plain, ...WAYS[b.dataset.v][0] }).every(([k, v]) => state.games[k] === v)); });
+  const percent = v => v + ' %', host = $('scrolling');
+  numberRow(host, 'games', 'size', 'Size', '', percent, 5);
+  numberRow(host, 'games', 'opacity', 'Visibility', '', v => v ? percent(v) : 'Hidden', 5);
+  numberRow(host, 'games', 'tilt', 'Tilt', '', v => v ? `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'Straight', 1);
+  const c = el('div', 'setting'), pick = el('select', 'pickone'), l = el('span', '', 'When a game is selected'); c.dataset.part = 'games-move'; pick.setAttribute('aria-label', 'When a game is selected');
+  for (const m of S.game_moves) pick.append(new Option({ none: 'Nothing extra', flip: 'Flip sideways', tumble: 'Flip over', spin: 'Spin', bounce: 'Bounce' }[m], m));
+  pick.onchange = () => { step(() => { state.games.move = pick.value; }); choose(1); }; c.append(l, pick); host.append(c); rows.push(() => { pick.value = state.games.move; });
+  const n = el('p', 'hint', 'While you are on the button bar no game is selected, so all of them look like this. Hidden games also cannot be found by touch.'); host.append(n); rows.push(() => { n.hidden = state.games.opacity >= 30; });
+}
+$('bar-back').onclick = e => { const v = e.target.dataset.v; if (v && v !== state.bar.back) step(() => { state.bar.back = v; }); };
+rows.push(() => { for (const b of $('bar-back').children) b.setAttribute('aria-pressed', b.dataset.v === state.bar.back); });
+$('bar-names').onclick = () => step(() => { state.bar.names = !state.bar.names; }); rows.push(() => $('bar-names').setAttribute('aria-checked', state.bar.names));
+numberRow($('buttons'), 'bar', 'thickness', 'Thickness', '', px, 2);
 const leftRight = signed('right', 'left');
-function freeRow(host, k, label, text) { numberRow(host, 'layout', k, label, '', text, 1); const d = host.lastChild; rows.push(() => { d.hidden = !isFree(); }); }
-freeRow($('games'), 'row_x', 'Left or right', leftRight);
 for (const v of S.titles) { const b = el('button'), a = el('b', '', 'Aa'); b.type = 'button'; b.dataset.v = a.dataset.style = v; b.append(a, v[0].toUpperCase() + v.slice(1)); $('title-styles').append(b); }
 $('title-styles').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== state.title.style) step(() => { state.title.style = v; }); };
 rows.push(() => { for (const b of $('title-styles').children) b.setAttribute('aria-pressed', b.dataset.v === state.title.style); $('title').dataset.style = state.title.style; $('title').style.color = state.title.color[mode] || 'var(--t-accent)'; });
 colourRow($('titles'), () => 'title' + mode, 'Colour', 'For the theme shown', () => state.title.color[mode] || state[mode].accent, v => { state.title.color[mode] = v === state[mode].accent ? null : v; }, () => state[mode].accent);
 numberRow($('titles'), 'layout', 'title_size', 'Text size', '', px, 1);
-numberRow($('titles'), 'layout', 'title_y', 'Distance from the tile', '', v => v ? `${v > 0 ? '+' : ''}${v} px` : 'Standard', 1);
-freeRow($('titles'), 'title_x', 'Left or right', leftRight);
+numberRow($('titles'), 'layout', 'title_y', 'Distance from the tile', '', v => v ? `${v > 0 ? '+' : ''}${short(v)} px` : 'Standard', 1);
 numberRow($('buttons'), 'layout', 'bar_x', 'Left or right', '', signed('right', 'left'), 1);
 numberRow($('buttons'), 'layout', 'bar_y', 'Up or down', '', upDown, 1);
 numberRow($('buttons'), 'layout', 'bar_spacing', 'Button spacing', '', px, .5);
 numberRow($('buttons'), 'layout', 'bar_opacity', 'Bar opacity', '', v => v + ' %', 5);
 numberRow($('top'), 'layout', 'top_y', 'Up or down', '', upDown, 1);
 numberRow($('top'), 'layout', 'top_inset', 'Side margins', '', signed('in', 'out'), 1);
-for (const [k, l] of [['faces', 'Profiles'], ['hud', 'Clock']]) { freeRow($('top'), k + '_x', l + ', left or right', leftRight); freeRow($('top'), k + '_y', l + ', up or down', upDown); }
-$('free').onclick = () => {
-  let cut = false;
-  step(() => {
-    const l = state.layout; l.free = !l.free; if (l.free) return;
-    for (const k in S.free) { const n = k.slice(7), [, lo, hi] = num(k), v = Math.max(lo, Math.min(hi, l[n])); cut ||= v !== l[n]; l[n] = v; }      // back within the limits
-    cut ||= Object.keys(l.buttons).length > 0; l.buttons = {};
-  });
-  if (cut) toast('Parts outside the normal limits were moved back.', 'Undo', undo);
-};
-rows.push(() => $('free').setAttribute('aria-checked', isFree()));
 {
   const d = el('div', 'row pick'), b = el('button', 'pill'), l = el('span', '', 'Picture'), x = roundButton('trash', 'Remove the picture', () => { step(() => { state.picture.image = null; }); b.focus(); });
   l.append(el('small', '', 'HOME only')); b.type = 'button'; b.onclick = () => $('picture-file').click(); d.dataset.part = 'picture-image'; d.append(l, b, x); $('picture').append(d);
@@ -632,15 +678,99 @@ rows.push(() => {
   for (const b of $('backgrounds').children) b.setAttribute('aria-pressed', b.dataset.v === state.background);
   $('solid').hidden = state.background !== 'solid';
 });
+function pictureUrl(c) { let q = .9, url; do { url = c.toDataURL('image/jpeg', q); q -= .1; } while (url.length > 400000 && q > .2); return url; }      // theme.MAX_PICTURE
 $('picture-file').onchange = async () => {
   const f = $('picture-file').files[0]; $('picture-file').value = ''; if (!f) return;
   try {                          // as large as the console shows it without blur (patches/home_layout.py)
     const im = await createImageBitmap(f), c = el('canvas'), k = Math.max(960 / im.width, 540 / im.height), w = im.width * k, h = im.height * k; c.width = 960; c.height = 540;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 960, 540); g.imageSmoothingQuality = 'high'; g.drawImage(im, (960 - w) / 2, (540 - h) / 2, w, h);
-    let q = .9, url; do { url = c.toDataURL('image/jpeg', q); q -= .1; } while (url.length > 400000 && q > .2);      // theme.MAX_PICTURE
-    step(() => { state.picture.image = url; state.background = 'picture'; });
+    const url = pictureUrl(c); step(() => { state.picture.image = url; state.background = 'picture'; });
   } catch { toast(`Could not open ${f.name} as a picture.`); }
 };
+
+// ---- drawing on the background: it becomes the theme's picture ----
+{
+  const paper = $('paper'), wet = $('wet'), ink = paper.getContext('2d', { willReadFrequently: true }), water = wet.getContext('2d', { willReadFrequently: true }), sheet = el('canvas'), W = 1280, H = 720; sheet.width = W; sheet.height = H;
+  let tool = 'brush', colour = '#ffffff', done = [], undone = [], stroke = null;
+  const snap = () => { const c = el('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(paper, 0, 0); return c; }, size = () => +$('draw-size').value, opacity = () => $('draw-opacity').value / 100;
+  function tools() {
+    for (const b of $('tools').children) b.setAttribute('aria-pressed', b.dataset.v === tool);
+    for (const b of $('inks').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === colour);
+    for (const [id, unit] of [['draw-size', ' px'], ['draw-opacity', ' %']]) { const r = $(id); r.style.setProperty('--at', (r.value - r.min) / (r.max - r.min)); r.nextElementSibling.textContent = r.value + unit; }
+    $('draw-undo').disabled = $('draw-clear').disabled = !done.length; $('draw-redo').disabled = !undone.length; $('draw-solid').parentElement.hidden = !['box', 'oval'].includes(tool); wet.style.opacity = opacity(); $('guides').style.display = $('draw-guides').checked ? '' : 'none';
+  }
+  function inks() {              // the theme's colours first, then a common set
+    const t = state[mode], own = el('label', 'own'), pick = el('input'); pick.type = 'color'; pick.value = colour; pick.setAttribute('aria-label', 'Another colour'); own.title = 'Another colour'; own.append(pick); own.style.background = 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)';
+    pick.oninput = () => { colour = pick.value; tools(); };
+    $('inks').replaceChildren(...[...new Set([t.accent, t.background, t.plate, t.text, '#ffffff', '#000000', '#e5484d', '#f5a524', '#f7d94c', '#46a758', '#3aa6e0', '#8e6df0', '#e279b7'])].map(c => { const b = el('button'); b.type = 'button'; b.dataset.v = c; b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { colour = c; tools(); }; return b; }), own);
+  }
+  function guides() {
+    const p = place(state), l = state.layout, b = p.bar, box = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+    $('guides').innerHTML = Array.from({ length: GAMES_DRAWN }, (_, i) => i && !state.games.opacity ? '' : box(p.tile(i).x - l.tile_size / 2, p.tile(i).y - l.tile_size / 2, l.tile_size, l.tile_size, state.corners.tiles)).join('') +
+      (!b.screen ? box(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, Math.min(50, b.h / 2)) : box(0, b.y - b.h / 2, 1280, b.h, 0)) + box(60, 35, 132, 60, 30) + box(1080, 50, 144, 28, 6);
+  }
+  async function background() {  // what HOME shows now, for the theme shown
+    const g = sheet.getContext('2d'); g.filter = 'none'; g.globalAlpha = 1; g.fillStyle = state[mode].background; g.fillRect(0, 0, W, H);
+    const q = state.background === 'gradient' ? { image: gradientImage(state.gradient, state[mode].background, state.gradient[mode]), blur: 0, strength: 100 } : state.background === 'picture' && state.picture; if (!q || !q.image) return;
+    const im = new Image(); im.src = q.image; await im.decode(); const k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k; g.imageSmoothingQuality = 'high'; g.globalAlpha = q.strength / 100; g.filter = q.blur ? `blur(${q.blur}px)` : 'none'; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); g.filter = 'none'; g.globalAlpha = 1;
+  }
+  $('draw').onclick = async () => {
+    try { await background(); } catch { return toast('Could not open the background to draw on it.'); }
+    ink.drawImage(sheet, 0, 0); water.clearRect(0, 0, W, H); done = []; undone = []; stroke = null; inks(); guides(); tools(); $('draw-dialog').showModal();
+  };
+  const where = e => { const r = $('board').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  // everything is painted opaque on the wet layer, so a stroke that crosses itself does not get darker
+  function twice(fn) { fn(); if ($('draw-mirror').checked) { water.save(); water.translate(W, 0); water.scale(-1, 1); fn(); water.restore(); } }
+  function paintWith() { const c = tool === 'eraser' ? '#000' : colour; water.strokeStyle = water.fillStyle = c; water.lineCap = water.lineJoin = 'round'; }
+  function shape(a, b, even) {
+    let w = b[0] - a[0], h = b[1] - a[1]; if (even && tool !== 'line') { const m = Math.max(Math.abs(w), Math.abs(h)); w = m * (Math.sign(w) || 1); h = m * (Math.sign(h) || 1); }
+    water.clearRect(0, 0, W, H); water.lineWidth = size();
+    twice(() => { water.beginPath(); if (tool === 'line') { water.moveTo(...a); water.lineTo(...b); } else if (tool === 'box') water.rect(a[0], a[1], w, h); else water.ellipse(a[0] + w / 2, a[1] + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, 7); if (tool !== 'line' && $('draw-solid').checked) water.fill(); else water.stroke(); });
+  }
+  function flood(x, y) {         // the area of one colour around a point
+    x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const from = ink.getImageData(0, 0, W, H).data, out = water.getImageData(0, 0, W, H), hit = new Uint8Array(W * H), s0 = 4 * (y * W + x), [r, g, b] = [from[s0], from[s0 + 1], from[s0 + 2]], rgb = [1, 3, 5].map(i => parseInt(colour.substr(i, 2), 16)), todo = [y * W + x];
+    const like = i => !hit[i] && Math.abs(from[4 * i] - r) + Math.abs(from[4 * i + 1] - g) + Math.abs(from[4 * i + 2] - b) < 72;
+    while (todo.length) {
+      let i = todo.pop(); if (!like(i)) continue; const row = i - i % W, end = row + W; while (i > row && like(i - 1)) i--;
+      for (let up = false, down = false; i < end && like(i); i++) { hit[i] = 1; const u = i >= W && like(i - W), d = i < W * (H - 1) && like(i + W); if (u && !up) todo.push(i - W); if (d && !down) todo.push(i + W); up = u; down = d; }
+    }
+    for (let i = 0; i < W * H; i++) if (hit[i] || (i % W && hit[i - 1]) || (i % W < W - 1 && hit[i + 1]) || hit[i - W] || hit[i + W]) { out.data.set(rgb, 4 * i); out.data[4 * i + 3] = 255; }      // one px more: under the soft edge of lines
+    water.putImageData(out, 0, 0);
+  }
+  function keep() {              // the wet layer dries
+    if (tool === 'eraser') { water.globalCompositeOperation = 'source-in'; water.drawImage(sheet, 0, 0); water.globalCompositeOperation = 'source-over'; }
+    done.push(snap()); done = done.slice(-30); undone = []; ink.globalAlpha = opacity(); ink.drawImage(wet, 0, 0); ink.globalAlpha = 1; water.clearRect(0, 0, W, H); tools();
+  }
+  $('board').onpointerdown = e => {
+    if (e.button || stroke) return; e.preventDefault(); const at = where(e); paintWith(); $('board').setPointerCapture(e.pointerId);
+    if (tool === 'fill') { flood(...at); if ($('draw-mirror').checked) flood(W - at[0], at[1]); return keep(); }
+    stroke = { id: e.pointerId, from: at, last: at, mid: at }; if (tool === 'brush' || tool === 'eraser') brush(e);
+  };
+  function brush(e) {
+    const at = where(e), mid = [(stroke.last[0] + at[0]) / 2, (stroke.last[1] + at[1]) / 2]; water.lineWidth = size() * (e.pointerType === 'pen' ? .25 + 1.25 * e.pressure : 1);
+    twice(() => { water.beginPath(); water.moveTo(...stroke.mid); water.quadraticCurveTo(...stroke.last, ...mid); water.stroke(); }); stroke.last = at; stroke.mid = mid;
+  }
+  $('board').onpointermove = e => { if (stroke?.id !== e.pointerId) return; if (tool === 'brush' || tool === 'eraser') for (const m of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) brush(m); else shape(stroke.from, where(e), e.shiftKey); };
+  $('board').onpointerup = e => { if (stroke?.id !== e.pointerId) return; if (tool === 'brush' || tool === 'eraser') twice(() => { water.beginPath(); water.moveTo(...stroke.mid); water.lineTo(...stroke.last); water.stroke(); }); stroke = null; keep(); };
+  $('board').onpointercancel = () => { stroke = null; water.clearRect(0, 0, W, H); };
+  const go = (from, to) => { if (!from.length || stroke) return; to.push(snap()); ink.drawImage(from.pop(), 0, 0); tools(); };
+  $('draw-undo').onclick = () => go(done, undone); $('draw-redo').onclick = () => go(undone, done);
+  $('draw-clear').onclick = () => { done.push(snap()); undone = []; ink.drawImage(sheet, 0, 0); tools(); };
+  $('tools').onclick = e => { if (e.target.dataset.v) { tool = e.target.dataset.v; tools(); } };
+  $('draw-size').value = 14; $('draw-opacity').value = 100; $('draw-dialog').oninput = tools;
+  $('draw-dialog').onkeydown = e => {
+    const k = e.key.toLowerCase(); if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); k === 'y' || e.shiftKey ? go(undone, done) : go(done, undone); }
+    else if (k === '[' || k === ']') { $('draw-size').value = size() + (k === ']' ? 4 : -4); tools(); }
+  };
+  const leave = () => { $('draw-dialog').close(); if (done.length) toast('The drawing was not used.', 'Back to it', () => { $('draw-dialog').showModal(); }); };
+  $('draw-cancel').onclick = leave; $('draw-dialog').oncancel = e => { e.preventDefault(); leave(); };
+  $('draw-use').onclick = () => {
+    const c = el('canvas'), g = c.getContext('2d'); c.width = 960; c.height = 540; g.imageSmoothingQuality = 'high'; g.drawImage(paper, 0, 0, 960, 540);
+    let url = c.toDataURL('image/png'); if (url.length > 400000) url = pictureUrl(c);      // flat colours stay clean in a PNG
+    step(() => { state.picture = { image: url, blur: 0, strength: 100 }; state.background = 'picture'; }); $('draw-dialog').close();
+  };
+}
 
 // ---- button bar icons: an own shape, a colour (patches/custom_icon.py) ----
 const SETS = { 'From a console': { standard: 'Console', ns2: 'New Gen' }, 'Icon sets': { modern: 'Modern', geometric: 'Geometric', formal: 'Formal', glass: 'Glass', everyday: 'Everyday', cute: 'Cute', monsters: 'Monsters', cozy: 'Cozy town', retro: 'Retro', arcade: 'Arcade' }, 'Classic icons, by style': { rounded: 'Rounded', thin: 'Thin', bold: 'Bold', solid: 'Solid', duotone: 'Two-tone', sharp: 'Sharp', pixel: 'Pixel' } };
@@ -659,14 +789,9 @@ function iconOptions(k, label) { // under a button's row: which icon, how it mov
   move.addEventListener('change', () => playPress($('nav').children[KEYS.indexOf(k)]));
   const note = el('p', 'hint', 'The console’s own icon keeps its movement and size. Choose another icon to change them.');
   sliderRow(box, 'size-' + k, 'Size', '', S.icon_size[0], () => S.icon_size.slice(1), () => i().size, v => { i().size = v; }, v => v + ' px', 1); const size = box.lastChild; box.append(note);
-  ['Left or right', 'Up or down'].forEach((t, n) => {
-    sliderRow(box, `button-${k}-${n}`, t, 'Free placement', 0, () => S.free_button, () => state.layout.buttons[k]?.[n] || 0, v => { moveButton(k, n, v); }, n ? upDown : leftRight, 1);
-    const d = box.lastChild; rows.push(() => { d.hidden = !isFree(); });
-  });
   rows.push(() => { const by = drawnBy(k); set.value = by === 'own' ? 'own' : i().set || ''; move.value = i().press || S.press[k]; move.disabled = !by; size.hidden = !by; note.hidden = !!by; });
   return box;
 }
-function moveButton(k, n, v) { const xy = [...(state.layout.buttons[k] || [0, 0])]; xy[n] = v; if (xy[0] || xy[1]) state.layout.buttons[k] = xy; else delete state.layout.buttons[k]; }
 for (const k of KEYS) {
   const label = BUTTONS[k], own = () => state.icons[k], std = () => S.icons[mode][k];
   const d = el('div', 'row icon'), face = el('span', 'face-icon'), l = el('span', '', label), hex = hexInput(label, () => 'icon' + mode + k, () => own().color[mode] || std(), v => { own().color[mode] = v; }); l.append(hex); d.dataset.part = 'icons-' + k;
@@ -696,33 +821,44 @@ $('icon-file').onchange = async () => {
     step(() => { state.icons[k].image = out.toDataURL('image/png'); });
   } catch (e) { toast(e.message); } finally { URL.revokeObjectURL(url); }
 };
-function place(l) {              // where the HOME parts are on the screen, y down
-  const pitch = l.tile_size + l.tile_gap, rowY = 322 - l.row_y, titleLow = rowY - l.tile_size / 2 - 13 - l.title_y, titleH = Math.max(42, l.title_size * 1.5);
-  const fullW = 844 + 8 * (l.bar_spacing - 92.5), room = Math.max(0, 620 - fullW / 2), barW = fullW, barX = l.free ? l.bar_x : Math.max(-room, Math.min(room, l.bar_x));
-  const x = 100 + l.row_x + pitch / 2;
-  return { pitch, first: x, titleX: x + l.title_x, rowY, titleLow, titleH, barW, room, barX, barY: 561 - l.bar_y, topY: 65 - l.top_y };
+let chosenGame = 0;              // the selected game of the drawing
+const GAMES_DRAWN = 6;
+function place(t, sel = 0) {     // where the HOME parts are on the screen, y down (patches/home_layout.py)
+  const l = t.layout, pitch = l.tile_size + l.tile_gap, scroll = Math.max(0, (sel + 1) * pitch - 1080), tile = i => ({ x: 100 + (i + .5) * pitch - scroll, y: 322 - l.row_y }), at = tile(sel);
+  return { pitch, tile, at, titleX: at.x, titleLow: at.y - l.tile_size / 2 - 13 - l.title_y, titleH: Math.max(42, l.title_size * 1.5), topY: 65 - l.top_y,
+    bar: { x: 640 + l.bar_x, y: 561 - l.bar_y, w: 844 + 8 * (l.bar_spacing - 92.5), h: t.bar.thickness, screen: t.bar.back === 'screen' } };
 }
+const buttonAt = (t, i) => (i - 4) * t.layout.bar_spacing;      // from the middle of the bar
+const otherGame = g => ({ scale: g.size / 100, rotate: -g.tilt + 'deg', opacity: g.opacity / 100 });
 function arrange() {
-  const l = state.layout, p = place(l), at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; };
-  document.querySelectorAll('#screen .tile').forEach((e, i) => at(e, { left: p.first + i * p.pitch - l.tile_size / 2, top: p.rowY - l.tile_size / 2, width: l.tile_size, height: l.tile_size }));
+  const l = state.layout, p = place(state, chosenGame), b = p.bar, at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; }, tiles = document.querySelectorAll('#screen .tile');
+  tiles.forEach((e, i) => { const { x, y } = p.tile(i); at(e, { left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size }); Object.assign(e.style, i === chosenGame ? { scale: 1, rotate: '0deg', opacity: 1 } : otherGame(state.games)); });
+  const ring = document.querySelector('#screen .tile .ring'); if (ring.parentElement !== tiles[chosenGame]) tiles[chosenGame].append(ring);
   at($('title'), { left: p.titleX, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: l.title_size });
-  at($('nav'), { left: 640 + p.barX - p.barW / 2, top: p.barY - 50, width: p.barW }); $('nav').style.setProperty('--bar', l.bar_opacity);
-  [...$('nav').children].forEach((e, i) => { const [x, y] = l.buttons[KEYS[i]] || [0, 0]; at(e, { left: p.barW / 2 + (i - 4) * l.bar_spacing - 32 + x, top: 18 - y }); });
-  at($('faces'), { left: 60 + l.top_inset + l.faces_x, top: p.topY - 30 - l.faces_y, width: 132, height: 60 }); at($('hud'), { right: 56 + l.top_inset - l.hud_x, top: p.topY - 13 - l.hud_y });
-  const pic = $('picture-view').firstChild.style, b = state.background === 'gradient' ? { image: true, blur: 0, strength: 100 } : state.picture; $('picture-view').hidden = state.background === 'solid' || !b.image; pic.inset = -2 * b.blur + 'px'; pic.filter = b.blur ? `blur(${b.blur}px)` : 'none'; pic.opacity = b.strength / 100;
+  const nav = $('nav').style; at($('nav'), { left: b.x - b.w / 2, top: b.y - b.h / 2, width: b.w, height: b.h }); nav.setProperty('--bar', l.bar_opacity);
+  const back = b.screen ? { pl: b.w / 2 - b.x, pt: 0, pw: 1280, ph: b.h, pr: 0 } : { pl: 0, pt: 0, pw: b.w, ph: b.h, pr: Math.min(50, b.h / 2) }; for (const k in back) nav.setProperty('--' + k, back[k] + 'px');
+  [...$('nav').children].forEach((e, i) => { at(e, { left: b.w / 2 + buttonAt(state, i) - 32, top: b.h / 2 - 32 }); });
+  at($('faces'), { left: 60 + l.top_inset, top: p.topY - 30, width: 132, height: 60 }); at($('hud'), { right: 56 + l.top_inset, top: p.topY - 13 });
+  const pic = $('picture-view').firstChild.style, q = state.background === 'gradient' ? { image: true, blur: 0, strength: 100 } : state.picture; $('picture-view').hidden = state.background === 'solid' || !q.image; pic.inset = -2 * q.blur + 'px'; pic.filter = q.blur ? `blur(${q.blur}px)` : 'none'; pic.opacity = q.strength / 100;
+  $('steps').style.visibility = view === 'home' ? '' : 'hidden'; $('before').disabled = !chosenGame; $('after').disabled = chosenGame === GAMES_DRAWN - 1;
 }
+function choose(by) {            // the next or previous game, moving as on the console
+  const to = Math.max(0, Math.min(GAMES_DRAWN - 1, chosenGame + by)); if (to === chosenGame || view !== 'home') return; chosenGame = to;
+  $('screen').classList.add('moving'); arrange(); clearTimeout(choose.timer); choose.timer = setTimeout(() => $('screen').classList.remove('moving'), 350);
+  const g = state.games, tile = document.querySelectorAll('#screen .tile')[to], s = g.size / 100, over = [[6, .05], [13, 1.06]]; if (g.move === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const way = between => [[0, s], ...between, [18, 1]], wide = way({ flip: over, bounce: [[8, 1.12], [13, .97]] }[g.move] || []), high = way({ tumble: over, bounce: [[8, 1.12], [13, .97]] }[g.move] || []);
+  const value = (keys, f) => { const i = Math.max(1, keys.findIndex(([t]) => t >= f)), [f0, a] = keys[i - 1], [f1, b] = keys[i], t = (f - f0) / (f1 - f0); return a + (b - a) * t * t * (3 - 2 * t); };
+  const turn = [[0, g.tilt + (g.move === 'spin' ? 360 : 0)], [18, 0]], seen = [[0, g.opacity / 100], [18, 1]];
+  tile.animate(Array.from({ length: 19 }, (_, f) => ({ scale: `${value(wide, f)} ${value(high, f)}`, rotate: -value(turn, f) + 'deg', opacity: value(seen, f) })), 300);
+}
+$('before').onclick = () => choose(-1); $('after').onclick = () => choose(1);
 function clashes() {
-  const l = state.layout, p = place(l), out = []; if (!slim(state).layout) return out;
-  if (l.free) {
-    const off = (x, y) => x < 0 || x > 1280 || y < 0 || y > 720, gone = [['the first game', p.first, p.rowY], ['the game title', p.titleX, p.titleLow - p.titleH / 2], ['the profiles', 90 + l.top_inset + l.faces_x, p.topY - l.faces_y], ['the clock', 1150 - l.top_inset + l.hud_x, p.topY - l.hud_y],
-      ...KEYS.map((k, i) => { const [x, y] = l.buttons[k] || [0, 0]; return [BUTTONS[k], 640 + p.barX + (i - 4) * l.bar_spacing + x, p.barY - y]; })].filter(([, x, y]) => off(x, y)).map(([n]) => n);
-    return gone.length ? [`Off the screen: ${gone.slice(0, 3).join(', ')}${gone.length > 3 ? ` and ${gone.length - 3} more` : ''}.`] : out;
-  }
-  if (p.titleLow - p.titleH < p.topY + 38) out.push('The game title touches the top bar.');
-  const low = p.rowY + l.tile_size / 2, bar = p.barY - 50;
+  if (held) return ['That is as far as it goes: further, the console’s D-pad would skip games and buttons, or the games would scroll along with the button bar.'];
+  const l = state.layout, p = place(state, chosenGame), b = p.bar, out = [], o = slim(state); if (!o.layout && !o.games && !o.bar) return out;
+  const half = l.tile_size / 2, low = p.at.y + half, bar = b.y - b.h / 2, titled = state.title.style !== 'hidden';
+  if (titled && p.titleLow - p.titleH < p.topY + 38) out.push('The game title touches the top bar.');
   if (low + 8 > bar) out.push('The button bar covers the games.'); else if (low + 48 > bar) out.push('The button bar touches the user line under the games.');
-  if (p.barY + 84 > 647) out.push('The button names touch the footer.');
-  if (Math.abs(l.bar_x) > p.room) out.push('The button bar stops at the edge of the screen.');
+  if (state.bar.names && b.y + 84 > 647) out.push('The button names touch the footer.');
   return out;
 }
 
@@ -763,15 +899,16 @@ const SHORT = ['Standard', 'Gen2', 'Aurora', 'Monster meadow', 'Handheld'];     
 const labelOf = p => p.label || p.theme.name.trim() || p.id;
 function use(p) {
   const before = saved(), loose = before ? !same(state, full(tidy(before.theme))) : !READY.some(r => same(state, full(r.theme)));
-  step(() => { state = full(tidy(p.theme)); active = p.id || null; });
+  step(() => { state = filled(tidy(p.theme)); active = p.id || null; });
   if (loose) toast('Your unsaved changes were replaced.', 'Undo', undo);
 }
 function miniature(t) {          // HOME in small: the arrangement, icons and picture of theme t
-  const thumb = el('span', 'thumb'), l = t.layout, p = place(l), k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';');
+  const thumb = el('span', 'thumb'), l = t.layout, p = place(t), b = p.bar, k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';'), other = otherGame(t.games);
   paint(thumb.style, t, mode); thumb.style.setProperty('--tiles', t.corners.tiles * k + 'px'); thumb.style.setProperty('--bar', l.bar_opacity);
-  const games = Array.from({ length: Math.ceil(1280 / p.pitch) }, (_, i) => `<i class="game" style="${box({ left: p.first + i * p.pitch - l.tile_size / 2, top: p.rowY - l.tile_size / 2, width: l.tile_size, height: l.tile_size })}">${i ? '' : '<i class="ring"></i>'}</i>`);
-  const nav = KEYS.map((b, i) => art(b, t).replace('class="art"', `class="art" style="left:${(p.barW / 2 + (i - 4) * l.bar_spacing + (l.buttons[b]?.[0] || 0)) * k * 4}px;translate:-50% ${-(l.buttons[b]?.[1] || 0) * k * 4}px"`));      // 4: .art is zoomed to a quarter
-  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - 54 })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}<i class="bar" style="${box({ left: 640 + p.barX - p.barW / 2, top: p.barY - 64, width: p.barW })}">${nav.join('')}</i>`;
+  const games = Array.from({ length: Math.min(12, Math.ceil(1280 / p.pitch)) }, (_, i) => { const { x, y } = p.tile(i); return `<i class="game" style="${box({ left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size })}${i ? `;scale:${other.scale};rotate:${other.rotate};opacity:${other.opacity}` : ''}">${i ? '' : '<i class="ring"></i>'}</i>`; });
+  const high = b.h * 1.28, area = b.screen ? { left: 0, top: b.y - high / 2, width: 1280, height: high } : { left: b.x - b.w / 2, top: b.y - high / 2, width: b.w, height: high };
+  const nav = KEYS.map((key, i) => { return art(key, t).replace('class="art"', `class="art" style="left:${(b.x + buttonAt(t, i) - area.left) * k * 4}px;top:${(b.y - area.top) * k * 4}px;translate:-50% -50%"`); });      // 4: .art is zoomed to a quarter
+  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - 54 })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}<i class="bar" style="${box(area)}${b.screen ? ';border-radius:0' : ''}">${nav.join('')}</i>`;
   return thumb;
 }
 function presetCard(p) {
@@ -783,7 +920,7 @@ function presetCard(p) {
 }
 function about({ theme: t }) {   // what a ready-made theme sets besides colours
   const set = Object.values(SETS).find(g => g[t.icon_set])?.[t.icon_set];
-  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.layout && 'Own layout', t.digits && 'Rounded digits'].filter(Boolean).join(' · ') || 'The standard look';
+  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.games && 'Games: ' + (t.games.opacity === 0 ? 'hidden' : t.games.tilt ? 'tilted' : t.games.size ? 'smaller' : 'faded'), t.bar?.back && 'Full-width bar', t.layout && 'Own layout'].filter(Boolean).join(' · ') || 'The standard look';
 }
 function showGallery() {
   const words = $('ready-search').value.toLowerCase().split(/\s+/).filter(Boolean), found = READY.filter(p => { const text = `${p.label} ${p.words} ${about(p)}`.toLowerCase(); return words.every(w => text.includes(w)); });
@@ -862,10 +999,6 @@ function playPress(button) {
   const frames = Array.from({ length: last + 1 }, (_, f) => ({ transform: `translate(${at(0, f, 0)}px, ${-at(1, f, 0)}px) rotate(${-at(5, f, 0)}deg) scale(${at(6, f, 1)}, ${at(7, f, 1)})` }));
   icon.getAnimations().forEach(a => a.cancel()); icon.animate(frames, last * 1000 / 60);
 }
-const HUD = '12:30\u2003' + '85%';
-// centre from the right edge and size of each part, from the console's HudTime and HudBatteryNum; without its battery and signal icons
-const HUD_AT = [['1', 142], ['2', 126], [':', 111], ['3', 96], ['0', 80], ['8', 38, .95], ['5', 24, .95], ['%', 8]];
-let hudDigits;
 const own = (t = state) => S.icon_sets[t.icon_set];
 const NOTES = { 'From a console': ' · “Console” uses the default Switch icons' };
 for (const g in SETS) { $('sets').append(el('small', '', g + (NOTES[g] || ''))); for (const v in SETS[g]) { const b = el('button'), face = el('span', 'art'); b.type = 'button'; b.dataset.v = v; b.append(face, SETS[g][v]); $('sets').append(b); } }
@@ -873,13 +1006,10 @@ function showStyles() {          // the controllers icon of every set
   const n = KEYS.indexOf('controllers'), mask = (url, kind) => `<u class="${kind}" style="--shape:url('${encodeURI(url)}')"></u>`, drawing = `<svg viewBox="0 0 24 24">${NAV[n]}</svg>`;
   for (const b of $('sets').querySelectorAll('button')) { const v = b.dataset.v; b.firstChild.innerHTML = v in S.icon_sets ? mask(S.icon_sets[v].controllers, 'set') : v === 'ns2' ? ns2Icons ? mask(ns2Icons.shapes[n], 'ns2') : drawing : icons ? mask(icons.nav[mode][n], 'nav') : drawing; }
 }
-function showSets() {            // the chosen icon set and digits
-  const set = own() ? state.icon_set : ns2On() ? 'ns2' : 'standard', round = state.digits === 'rounded';
+function showSets() {            // the chosen icon set
+  const set = own() ? state.icon_set : ns2On() ? 'ns2' : 'standard';
   for (const b of $('sets').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === set);
   $('set-note').textContent = own() ? 'Our own drawings, part of the theme.' + (ns2On() ? ' Your Switch 2 dump still adds its sounds and digits.' : '') : set === 'ns2' ? ns2Note : '“Console” uses the default Switch icons: the ones already on your console. Your own icons and colours below still apply.';
-  $('digits').setAttribute('aria-checked', round); if (hudDigits === round) return; hudDigits = round;
-  $('hud').classList.toggle('rounded', round);
-  $('hud').replaceChildren(...(round ? HUD_AT.map(([c, x, k = 1]) => { const digit = c in S.digits, d = el('s', digit ? 'digit' : 'sign', digit ? '' : c); d.style.right = x + 'px'; d.style.scale = k; if (digit) d.style.setProperty('--shape', `url("${S.digits[c]}")`); return d; }) : [HUD]));
 }
 function showIcons() {
   showSets();
@@ -904,7 +1034,6 @@ $('sets').onclick = e => {
   const set = v in S.icon_sets ? v : 'standard'; if (set !== state.icon_set) step(() => { state.icon_set = set; });
   if (!(v in S.icon_sets) && ns2Path()) setNs2(v === 'ns2');
 };
-$('digits').onclick = () => step(() => { state.digits = state.digits === 'rounded' ? 'standard' : 'rounded'; });
 $('ns2').onchange = () => { if (ns2Asked && ns2Path() && state.icon_set !== 'standard') step(() => { state.icon_set = 'standard'; }); setNs2(ns2Asked || store.get('paths')?.ns2On !== false); };
 async function loadIcons() {
   const ns1 = $('ns1').value.trim(); if (ns1 === iconsFrom) return; iconsFrom = ns1;
@@ -929,7 +1058,6 @@ document.addEventListener('keydown', e => {
 // a click on the drawing goes to the setting behind that part
 function partOf(e) {
   if (tab === 'layout' && view === 'home') return e.closest('[data-drag]') ? 'layout-' + e.closest('[data-drag]').dataset.drag.split(' ').pop() : 'backgrounds';
-  if (tab === 'icons' && e.closest('#hud')) return 'digits';
   if (tab === 'icons' && e.closest('[data-icon]')) return 'icons-' + e.closest('[data-icon]').dataset.icon;
   if (e.closest('.tile .ring')) return 'cursor-0';
   if (e.closest('.tile')) return 'corners-tiles';
@@ -944,11 +1072,10 @@ function partOf(e) {
 let dragged = false;
 $('screen').onpointerdown = e => {
   dragged = false; const part = tab === 'layout' && e.button === 0 && e.target.closest('[data-drag]'); if (!part) return;
-  const one = isFree() && e.target.closest('[data-icon]')?.dataset.icon, keys = (isFree() && part.dataset.free || part.dataset.drag).split(' '), from = { ...state.layout, bar_x: place(state.layout).barX }, start = state.layout.buttons[one] || [0, 0], scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
+  const keys = part.dataset.drag.split(' '), from = { ...state.layout }, scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
   $('screen').onpointermove = m => {
     const dx = (m.clientX - x) * scale, dy = (y - m.clientY) * scale; if (!dragged) { if (Math.hypot(dx, dy) < 4) return; dragged = true; $('screen').setPointerCapture(e.pointerId); }
     edit('drag', () => {
-      if (one) return [dx, dy].forEach((d, n) => moveButton(one, n, Math.round(Math.max(S.free_button[0], Math.min(S.free_button[1], start[n] + d)))));
       for (const k of keys) { const [lo, hi] = limits('layout.' + k); state.layout[k] = Math.max(lo, Math.min(hi, Math.round(from[k] + (k.endsWith('_x') ? dx : dy)))); } });
   };
   $('screen').onpointerup = $('screen').onpointercancel = () => { $('screen').onpointermove = $('screen').onpointerup = $('screen').onpointercancel = null; lastKey = ''; };
@@ -956,7 +1083,7 @@ $('screen').onpointerdown = e => {
 $('screen').onclick = e => {
   if (dragged) { dragged = false; return; }
   const button = e.target.closest('[data-icon]'); if (button) playPress(button);
-  const part = partOf(e.target); if (tab === 'icons' && part !== 'digits' && !part.startsWith('icons-')) return;
+  const part = partOf(e.target); if (tab === 'icons' && !part.startsWith('icons-')) return;
   const d = document.querySelector(`[data-part="${part}"]`); d.scrollIntoView({ block: 'nearest' });
   d.classList.remove('found'); void d.offsetWidth; d.classList.add('found'); const i = d.querySelector('input:not([type=color]), button:not(.reset)'); i.focus({ preventScroll: true }); i.select?.();
 };

@@ -1,18 +1,17 @@
-"""Our own icons for the nine HOME buttons, in several styles, and rounded clock digits, drawn from code.
+"""Our own icons for the nine HOME buttons, in several styles, drawn from code.
 
 Original drawings: nothing is taken from a console's files. The build and the editor's preview use the
 same shapes, only at another size. A shape is a coverage picture (0..1) from distances to its lines.
 
-Icons live on a 40 x 40 grid (the button's icon pane, y down), digits on the console's 14 x 24 digit cell.
+Icons live on a 40 x 40 grid (the button's icon pane, y down).
 """
 from functools import lru_cache
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-ICON, DIGIT = (40.0, 40.0), (14.0, 24.0)
+ICON = (40.0, 40.0)
 PEN = 3.1                                  # line width of the icons
-DIGIT_PEN = 2.5
 SS = 4                                     # samples per pixel and direction
 
 
@@ -513,62 +512,6 @@ def _pixel_icon(button, px):
     return np.uint8(big.reshape(px, n, px, n).mean((1, 3)).round())
 
 
-# ---- digits: the lines run in a box x L to R, y TOP to LOW ----------------------------
-
-L, R, M, TOP, LOW = 2.45, 11.55, 7.0, 3.25, 20.75
-_RX = (R - L) / 2
-TOP_FLAT, LOW_FLAT = TOP + 0.4, LOW - 0.35    # a flat end looks bigger than a round one of the same height
-
-
-def _d0(s):
-    s.line(*_arc(M, TOP + 4.7, _RX, 4.7, 180, 360), *_arc(M, LOW - 4.7, _RX, 4.7, 0, 180), (L, TOP + 4.7))
-
-
-def _d1(s):
-    s.line((3.9, 6.9), (7.9, TOP_FLAT), (7.9, LOW_FLAT))
-
-
-def _d2(s):
-    s.line(*_arc(M, TOP + 4.35, _RX - 0.15, 4.35, 188, 360), *_bezier((R - 0.15, TOP + 4.35), (R - 0.15, 12.2), (5.4, 15.4), (L + 0.4, LOW_FLAT)),
-           (R - 0.25, LOW_FLAT))
-
-
-def _d3(s):
-    s.line(*_arc(M - 0.1, TOP + 4.15, _RX - 0.55, 4.15, 200, 450), (5.9, TOP + 8.3))
-    s.line((5.9, TOP + 8.3), *_arc(M - 0.1, LOW - 4.6, _RX, 4.6, -90, 160))
-
-
-def _d4(s):
-    s.line((8.9, LOW_FLAT), (8.9, TOP_FLAT), (L, 16), (R, 16))
-
-
-def _d5(s):
-    s.line((10.2, TOP_FLAT), (4.1, TOP_FLAT), (3.6, 11.4), *_bezier((3.6, 11.4), (5.4, 9.9), (R - 0.35, 9.2), (R - 0.35, LOW - 4.9)),
-           *_arc(M - 0.1, LOW - 4.9, _RX - 0.25, 4.9, 0, 154))
-
-
-def _d6(s):
-    s.line(*_arc(M, LOW - 5.1, _RX, 5.1, 0, 360, 60))
-    s.line(*_bezier((9.4, TOP), (5.4, 7), (L, 10.8), (L, LOW - 5.1)))
-
-
-def _d7(s):
-    s.line((L + 0.35, TOP_FLAT), (R - 0.35, TOP_FLAT), (5.6, LOW_FLAT))
-
-
-def _d8(s):
-    s.line(*_arc(M, TOP + 4.1, _RX - 0.45, 4.1, 0, 360, 60))
-    s.line(*_arc(M, LOW - 4.65, _RX, 4.65, 0, 360, 60))
-
-
-def _d9(s):                                # the six, turned round
-    s.line(*_arc(M, TOP + 5.1, _RX, 5.1, 0, 360, 60))
-    s.line(*_bezier((4.6, LOW), (8.6, 24 - 7), (R, 24 - 10.8), (R, TOP + 5.1)))
-
-
-DIGITS = (_d0, _d1, _d2, _d3, _d4, _d5, _d6, _d7, _d8, _d9)
-
-
 @lru_cache(maxsize=None)
 def _pixels(draw, size, scale, pen, sheet=_Sheet):
     s = sheet(size, scale, pen)
@@ -591,13 +534,3 @@ def icon(button, px, style='rounded'):
         out = np.uint8(np.round(s.coverage() * 255))
     out.flags.writeable = False
     return out
-
-
-def digit(n, scale=1):
-    """(24 * scale, 14 * scale) uint8 coverage of a digit."""
-    return _pixels(DIGITS[n], DIGIT, scale, DIGIT_PEN)
-
-
-def digit_atlas(scale=2):
-    """The ten digits below each other, as the console keeps them."""
-    return np.concatenate([digit(n, scale) for n in range(10)])

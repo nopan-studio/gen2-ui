@@ -328,31 +328,37 @@ static void draw_shot(const Theme *t, bool light, int x, int y) {
         for (int i = 0; i < 160 * 90 * 3; i++) mixed[i] = (from[i % 3] * (255 - t->preview[i]) + to[i % 3] * t->preview[i] + 127) / 255;
         ui_picture(x, y, SHOT_W, SHOT_H, mixed, 160, 90, 1);
     } else if (t->preview) ui_picture(x, y, SHOT_W, SHOT_H, t->preview, 160, 90, t->preview_strength / 100.0f);
-    int fx = x + H(90 + inset + t->places[TP_FACES_X]), fy = y + H(62 - top_y - t->places[TP_FACES_Y]);
-    ui_circle(fx, fy, 15, rgb3(c[TC_CARD]));
-    ui_circle(fx, fy, 11, rgb3(c[TC_ACCENT]));
-    int cy = y + H(62 - top_y - t->places[TP_HUD_Y]);
-    inset -= t->places[TP_HUD_X];
-    ui_text_right(x + SHOT_W - H(130 + inset), cy + 5, 14, rgb3(c[TC_TEXT]), "12:00");
-    ui_rect(x + SHOT_W - H(116 + inset), cy - 5, 18, 10, 3, rgb3(c[TC_TEXT]));
-    int tiles_y = y + H(328 - row_y - size / 2);
-    for (int i = 0; i < 6; i++) {
-        int tx = x + H(100 + t->places[TP_ROW_X] + i * (size + gap)), r = H(t->shown_tiles * size / 256);
-        ui_rect(tx, tiles_y, H(size), H(size), r, rgb3(c[TC_CARD]));
-        ui_rect(tx + H(size) / 3, tiles_y + H(size) / 3, H(size) / 3, H(size) / 3, H(size) / 6 < r ? H(size) / 6 : r, rgb3(c[i ? TC_LINE : TC_ACCENT]));
+    double mx = 100 + size / 2, my = 328 - row_y;
+    int tiles_y = y + H(my - size / 2);
+    for (int i = 5; i >= 0; i--) {               // the selected game is the first; the others as the theme shows them
+        double s = i && t->has_games ? size * t->games[TG_SIZE] / 100 : size;
+        uint32_t a = i && t->has_games ? (uint32_t)(t->games[TG_OPACITY] * 2.55) : 255;
+        int tx = x + H(mx + i * (size + gap) - s / 2), ty = y + H(my - s / 2), r = H(t->shown_tiles * s / 256);
+        ui_rect(tx, ty, H(s), H(s), r, (rgb3(c[TC_CARD]) & 0xffffff) | a << 24);
+        ui_rect(tx + H(s) / 3, ty + H(s) / 3, H(s) / 3, H(s) / 3, H(s) / 6 < r ? H(s) / 6 : r, (rgb3(c[i ? TC_LINE : TC_ACCENT]) & 0xffffff) | a << 24);
         if (!i) ui_ring(tx - 5, tiles_y - 5, H(size) + 10, H(size) + 10, r + 5, 3, 0, t->cursor);
     }
     if (t->title_style != TS_HIDDEN)
-        ui_text_center(x + H(100 + t->places[TP_ROW_X] + size / 2 + t->places[TP_TITLE_X]), tiles_y - 11 - (t->free ? H(title_y) : 0),
+        ui_text_center(x + H(mx), tiles_y - 11,
                        H(title), rgb3(t->title_colour ? t->title_rgb[light ? 0 : 1] : c[TC_ACCENT]), "Aa");
     double bw = 844 + 8 * (spacing - 92.5), mid = 640 + bar_x;
     int by = y + H(570 - bar_y);
     Color plate = rgb3(c[TC_PLATE]);
-    ui_rect(x + H(mid - bw / 2), by - 23, H(bw), 46, 23, (plate & 0xffffff) | (uint32_t)(opacity * 2.55) << 24);
+    double bh = (t->bar_thick ? t->bar_thick : 100) * .92, px = mid - bw / 2, py = (by - y) * 2 - bh / 2;
+    int pr = H(bh / 2) < 23 ? H(bh / 2) : 23;
+    if (t->bar_screen) { px = 0; bw = 1280; pr = 0; }
+    ui_rect(x + H(px), y + H(py), H(bw), H(bh), pr, (plate & 0xffffff) | (uint32_t)(opacity * 2.55) << 24);
     for (int i = 0; i < THEME_BUTTONS; i++) {
-        int bx = x + H(mid + (i - 4) * spacing + t->moved[i][0]), up = H(t->moved[i][1]);
-        ui_rect(bx - 9, by - 9 - up, 18, 18, 6, rgb3(t->icon_colours[light ? 0 : 1][i]));
+        int bx = x + H(mid + (i - 4) * spacing);
+        ui_rect(bx - 9, by - 9, 18, 18, 6, rgb3(t->icon_colours[light ? 0 : 1][i]));
     }
+    // the console draws these last
+    int fx = x + H(90 + inset), fy = y + H(62 - top_y);
+    ui_circle(fx, fy, 15, rgb3(c[TC_CARD]));
+    ui_circle(fx, fy, 11, rgb3(c[TC_ACCENT]));
+    int cy = y + H(62 - top_y);
+    ui_text_right(x + SHOT_W - H(130 + inset), cy + 5, 14, rgb3(c[TC_TEXT]), "12:00");
+    ui_rect(x + SHOT_W - H(116 + inset), cy - 5, 18, 10, 3, rgb3(c[TC_TEXT]));
     ui_hline(x + 15, y + H(646), SHOT_W - 30, 1, rgb3(c[TC_LINE]), 40);
     ui_text_right(x + SHOT_W - 30, y + H(690), 11, rgb3(c[TC_TEXT]), "OK");
     ui_text_right(x + SHOT_W - 60, y + H(690), 11, rgb3(c[TC_SUBTEXT]), "+");

@@ -614,7 +614,7 @@ def theme_home(A, ctx):
     if th.picture:                                 # first: it copies the nav pill's material
         home_layout.picture(A[HOME], th.picture, th.picture_blur)
     if th.layout:
-        home_layout.arrange(A[HOME], th.layout)
+        home_layout.arrange(A[HOME], th.layout, th.games, th.bar)
     if th.title_style or th.title_colours:
         home_layout.title_look(A[HOME], th.title_style, bool(th.title_colours))
 
@@ -624,14 +624,3 @@ def theme_icons(A, ctx):
     from .. import theme
     from ..patches import custom_icon
     custom_icon.apply(A[HOME], theme.current().icons)
-
-
-def theme_digits(A, ctx):
-    """A theme's rounded clock and battery digits (gen2ui.rounded), in every archive that has the digits."""
-    from .. import rounded, theme
-    from ..patches import digits
-    if theme.current().rounded_digits:
-        for f in A.values():
-            b = f.get('timg/__Combined.bntx', b'')
-            if digits.TEX.encode() in b:
-                f['timg/__Combined.bntx'] = digits.replace(b, rounded.digit_atlas())

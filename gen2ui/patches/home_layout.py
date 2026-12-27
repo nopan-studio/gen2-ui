@@ -7,8 +7,11 @@ Works on the finished Gen2 UI HOME layouts. Every position is the standard one p
   scroll window's, as in the stock layout, and the order of the slots never changes.
 - title: RdtBalloon hangs from its bottom edge, so a larger font grows upwards, off the tile.
 - button bar: N_System holds the buttons and the pill, so it moves as one.
-- free placement (layout.free, experimental): also moves the game row, the titles, the profiles and the clock both ways
-  and every button on its own, and does not hold the bar on the screen.
+- games (theme section `games`): a new pane around each tile holds the look of a game that is not selected; the
+  program's FocusKey / UnFocusKey animations change it.
+- N_ScrollWindow keeps its size: the program scrolls the games until whatever is selected, also a button of the bar, is
+  between its ends. Seen on a console: made one tile wide, to keep the selected game in the middle, the games no longer
+  scrolled properly and moved along with the button bar. So the bar has to stay between its ends, too (gen2ui.reach).
 - title style: RdtBalloon draws the text as a mask (it writes only the alpha, which P_Color then fills with the
   accent), so the styles are text settings, and an own colour is another palette entry on P_Color.
 - picture: in White1x1A128^s, a texture no HOME layout uses. Blurred it is 160 x 90 px: the small size
@@ -27,9 +30,11 @@ from ..formats import bntx, flan, flyt, texcodec, usd
 TILE, GAP = 256.0, 14.0                    # stock: slots 270 apart
 SLOTS = 12                                 # games; slot 12 holds All Software
 LAUNCHER_W = 214.0
-WINDOW_LEFT = -540.0                       # N_ScrollWindow: 1080 wide, centred
 TITLE_BOX = 42.0
 BAR_STEP, BAR_W = 92.5, 844.0
+WINDOW_LEFT = -540.0                       # N_ScrollWindow: 1080 wide, centred
+WHOLE_W = 1280.0 + 240.0                   # a background over the whole screen has its round ends outside
+PILL = 100.0
 BAR_ROOM = 620.0                           # the bar stays this far from the screen centre, at most
 
 
@@ -48,12 +53,35 @@ def _move(p, dx=0.0, dy=0.0):
     flyt.set_translate(p, x + dx, y + dy, z)
 
 
-def base(lyt, v):
-    """RdtBase with the theme's layout values `v` (theme.Theme.layout)."""
-    more = v.get                                            # free placement only: not in every theme
+def _end(ps, i):
+    """Index behind pane section i with its user data and children."""
+    i, depth = i + 1, 0
+    while depth or ps[i][0] in ('usd1', 'pas1'):
+        depth += (ps[i][0] == 'pas1') - (ps[i][0] == 'pae1')
+        i += 1
+    return i
+
+
+def _wrap(ps, inside, name, turn, scale, alpha):
+    """Puts the pane `inside` into a new one."""
+    i = next(n for n, (t, p) in enumerate(ps) if t in flyt.PANE_TAGS and flyt.pane_name(p) == inside)
+    p = bytearray(76)
+    p[0], p[2] = 3, alpha                                   # visible, its alpha counts for the children
+    flyt.set_name(p, name)
+    pack_into('<f', p, flyt.ROTATE + 8, turn)
+    pack_into('<2f', p, flyt.SCALE, scale, scale)
+    flyt.set_size(p, 10.0, 10.0)
+    j = _end(ps, i)
+    ps[j:j] = [('pae1', bytearray())]
+    ps[i:i] = [('pan1', p), ('pas1', bytearray())]
+
+
+def base(lyt, v, bar=None):
+    """RdtBase with the theme's layout values `v` (theme.Theme.layout and .bar)."""
     ps = flyt.parts(lyt)
     panes = {flyt.pane_name(p): p for t, p in ps if t in flyt.PANE_TAGS}
-    pitch, first = v['tile_size'] + v['tile_gap'], WINDOW_LEFT + (v['tile_size'] + v['tile_gap']) / 2
+    pitch = v['tile_size'] + v['tile_gap']
+    first = WINDOW_LEFT + pitch / 2
     for i in range(SLOTS):
         p = panes['N_Icon_%02d' % i]
         _, y, z = flyt.translate(p)
@@ -64,24 +92,81 @@ def base(lyt, v):
     flyt.set_translate(p, first + (SLOTS - 0.5) * pitch + LAUNCHER_W / 2, y, z)
     _move(panes['L_BtnChangeUser'], dy=-(v['tile_size'] - TILE) / 2)        # the line under a tile
     for name in ('N_ScrollArea', 'N_ScrollWindow', 'T_Blank', 'N_GameRoot'):
-        _move(panes[name], more('row_x', 0), v['row_y'])
+        _move(panes[name], dy=v['row_y'])
 
-    _move(panes['N_System'], v['bar_x'] if more('free') else bar_x(v['bar_x'], v['bar_spacing']), v['bar_y'])
-    from .custom_icon import BUTTONS
+    system, pill = panes['N_System'], panes['P_NavPill']
+    _move(system, bar_x(v['bar_x'], v['bar_spacing']), v['bar_y'])
     from .home_nav import ROW
-    buttons = {BUTTONS[b][1]: xy for b, xy in more('buttons', {}).items()}
     for name, (slot, _) in ROW.items():
         _, y, z = flyt.translate(panes[name])
-        dx, dy = buttons.get(name, (0, 0))
-        flyt.set_translate(panes[name], slot * v['bar_spacing'] + dx, y + dy, z)
-    pill = panes['P_NavPill']
-    flyt.set_size(pill, bar_width(v['bar_spacing']), flyt.size(pill)[1])
+        flyt.set_translate(panes[name], slot * v['bar_spacing'], y, z)
+    long, thick = bar_width(v['bar_spacing']), bar['thickness'] if bar else PILL
+    if bar and bar['back'] == 'screen':                     # over the whole width, wherever the bar is
+        long = WHOLE_W
+        _move(pill, -flyt.translate(system)[0])
+    flyt.set_size(pill, long, thick)
     pill[2] = round(255 * v['bar_opacity'] / 100)
 
     for name in ('N_MyPage', 'L_ChildLock'):
-        _move(panes[name], v['top_inset'] + more('faces_x', 0), v['top_y'] + more('faces_y', 0))
-    _move(panes['L_Hud'], -v['top_inset'] + more('hud_x', 0), v['top_y'] + more('hud_y', 0))
-    return flyt.rebuild(lyt, ps)
+        _move(panes[name], v['top_inset'], v['top_y'])
+    _move(panes['L_Hud'], -v['top_inset'], v['top_y'])
+    lyt = flyt.rebuild(lyt, ps)
+    if thick < PILL:                                        # a radius over half the height is not drawn round
+        lyt = usd.edit_layout(lyt, {'P_NavPill': usd.round_radius(thick / 2)})
+    return lyt
+
+
+# the pane around a tile with the look of a game that is not selected, and the tiles that get it:
+# layout, first pane inside, animations when it is selected / not any more
+PICK = 'N_ThemePick'
+PICKS = (('RdtBtnIconGame', 'N_Delete', 'FocusKey', 'UnfocusKey'),
+         ('RdtBtnFullLauncher', 'N_DecideKey', 'FocusKey', 'UnFocusKey'))
+PICK_FRAMES, MOVE_FRAMES, UNPICK_FRAMES = 8, 18, 6
+PICK_GROUP = 'G_BtnKey'
+MOVE_KEYS = {'over': ((6.0, 0.05), (13.0, 1.06)), 'bounce': ((8.0, 1.12), (13.0, 0.97))}      # of the size, on the way
+
+
+def pick_entry(g, on):
+    """(animation entry, frames) of the pane when a game is selected (`on`) or not any more."""
+    s, alpha, move = g['size'] / 100, round(255 * g['opacity'] / 100), g['move'] if on else 'none'
+    n = (PICK_FRAMES if move == 'none' else MOVE_FRAMES) if on else UNPICK_FRAMES
+
+    def way(rest, chosen=0.0, *between):
+        ends = (rest, chosen) if on else (chosen, rest)
+        return [(0.0, ends[0], 0.0), *((f, v, 0.0) for f, v in between), (float(n), ends[1], 0.0)]
+    turn = g['tilt'] + (360.0 if move == 'spin' else 0.0)   # once around, so it starts as it was
+    curves = [(flan.RZ, way(turn))]
+    for target, over in ((flan.SX, 'flip'), (flan.SY, 'tumble')):      # turned over: thin, then open again
+        curves.append((target, way(s, 1.0, *MOVE_KEYS.get('over' if move == over else move, ()))))
+    fade = flan.hermite_curve(flan.ALPHA, way(float(alpha), 255.0))
+    return flan.entry(PICK, [flan.tag(b'FLPA', [flan.hermite_curve(*c) for c in curves]), flan.tag(b'FLVC', [fade])]), n
+
+
+def pick(files, g):
+    """The HOME archive (edited in place): games that are not selected smaller, fainter or tilted."""
+    if (g['size'], g['opacity'], g['tilt'], g['move']) == (100, 100, 0, 'none'):
+        return
+    for lyt, inside, focus, unfocus in PICKS:
+        k = 'blyt/%s.bflyt' % lyt
+        ps = flyt.parts(files[k])
+        _wrap(ps, inside, PICK, g['tilt'], g['size'] / 100, round(255 * g['opacity'] / 100))
+        flyt.group_add(ps, PICK_GROUP, [PICK])
+        files[k] = flyt.rebuild(files[k], ps)
+        for name, on in ((focus, True), (unfocus, False)):
+            k = 'anim/%s_%s.bflan' % (lyt, name)
+            new, frames = pick_entry(g, on)
+            pai, table, ents = flan.entries(files[k])
+            files[k] = flan.set_frame_count(flan.with_entries(files[k], pai, table, [*ents, new]), frames)
+
+
+def hide_names(files):
+    """The bar without the names of its buttons."""
+    from .custom_icon import BUTTONS
+    for lyt, _, _ in BUTTONS.values():
+        k = 'blyt/%s.bflyt' % lyt
+        ps = flyt.parts(files[k])
+        flyt.pane(ps, 'N_Tip', ('pan1',))[0] &= ~1
+        files[k] = flyt.rebuild(files[k], ps)
 
 
 def map_keys(anim, pane, target, fn):
@@ -109,13 +194,13 @@ def map_keys(anim, pane, target, fn):
     return bytes(d)
 
 
-def tile(lyt, size, title_y, title_x=0.0):
+def tile(lyt, size, title_y):
     """RdtBtnIconGame: the tile with everything on it at `size` px, the title above its new edge."""
     ps, k = flyt.parts(lyt), size / TILE
     pack_into('<2f', flyt.pane(ps, 'N_Root', ('pan1',)), flyt.SCALE, k, k)
     hit = flyt.pane(ps, 'B_Hit', ('bnd1',))
     flyt.set_size(hit, *(x * k for x in flyt.size(hit)))
-    _move(flyt.pane(ps, 'N_Tip', ('pan1',)), title_x, (size - TILE) / 2 + title_y)
+    _move(flyt.pane(ps, 'N_Tip', ('pan1',)), dy=(size - TILE) / 2 + title_y)
     return flyt.rebuild(lyt, ps)
 
 
@@ -134,23 +219,27 @@ def title(lyt, font):
     return flyt.rebuild(lyt, ps)
 
 
-def arrange(files, v):
+def arrange(files, v, games=None, bar=None):
     """The HOME archive {path: bytes} (edited in place) with the theme's layout values."""
     from .nav_mask import NAV
     k = 'blyt/RdtBase.bflyt'
-    files[k] = base(files[k], v)
+    files[k] = base(files[k], v, bar)
     pitch = (v['tile_size'] + v['tile_gap']) / (TILE + GAP)
     if pitch != 1:                                          # the line under the game it belongs to
         k = 'anim/RdtBase_BtnChangeUserPos.bflan'
         files[k] = map_keys(files[k], 'N_BtnChangeUser', flan.TX, lambda x: x * pitch)
-    inset = v['top_inset'] + v.get('faces_x', 0)
+    inset = v['top_inset']
     if inset:
         k = 'anim/RdtBase_MyPage.bflan'
         files[k] = map_keys(files[k], 'L_ChildLock', flan.TX, lambda x: x + inset)
     k = 'blyt/RdtBtnIconGame.bflyt'
-    files[k] = tile(files[k], v['tile_size'], v['title_y'], v.get('title_x', 0.0))
+    files[k] = tile(files[k], v['tile_size'], v['title_y'])
     k = 'blyt/RdtBalloon.bflyt'
     files[k] = title(files[k], v['title_size'])
+    if games:
+        pick(files, games)
+    if bar and not bar['names']:
+        hide_names(files)
     if v['bar_opacity'] < 100:                              # this ring only suits a solid bar behind it
         for name in NAV:
             k = 'blyt/%s.bflyt' % name

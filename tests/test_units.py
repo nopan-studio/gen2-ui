@@ -243,12 +243,11 @@ class Themes(unittest.TestCase):
         return dict(more, image='data:image/png;base64,' + base64.b64encode(b.getvalue()).decode())
 
     def test_layout_values(self):
-        for bad in ({'row_x': 5}, {'buttons': {'shop': [1, 2]}}, {'free': 1}, {'free': True, 'row_x': 9999}, {'free': True, 'buttons': {'shop': [1]}},
-                    {'free': True, 'buttons': {'x': [1, 2]}}, {'title_y': -100}):
+        for bad in ({'x': 1}, {'title_y': -100}):
             self.assertRaises(theme.ThemeError, theme.Theme, {'layout': bad})
-        self.assertIsNone(theme.Theme({'layout': {'free': True, 'row_x': 0, 'buttons': {'shop': [0, 0]}}}).layout)
-        v = theme.Theme({'layout': {'free': True, 'title_y': -100, 'buttons': {'shop': [3, -4]}}}).layout
-        self.assertEqual((v['title_y'], v['hud_x'], v['buttons']), (-100, 0, {'shop': (3, -4)}))
+        # free placement is gone: an older theme with it opens, within the limits
+        old = theme.Theme({'digits': 'rounded', 'layout': {'free': True, 'tile_size': 390, 'row_x': 50, 'title_y': -100, 'buttons': {'shop': [3, -4]}}})
+        self.assertEqual((old.layout['tile_size'], old.layout['title_y'], set(old.layout)), (320, 0, set(theme.LAYOUT)))
         self.assertIsNone(theme.Theme({'layout': {'tile_size': 256, 'bar_spacing': 92.5}}).layout)
         v = theme.Theme({'layout': {'bar_y': 12}}).layout
         self.assertEqual((v['bar_y'], v['tile_size'], v['title_size']), (12, 256, 24))
@@ -295,6 +294,63 @@ class Themes(unittest.TestCase):
                     out[n // 16 * 4 + k // 4, n % 16 * 4 + k % 4] = pal[bits >> 2 * k & 3]
             return np.abs(out - a).mean()
         self.assertLess(error(texcodec.bc1_picture(a, 1)), error(texcodec.bc1(a, 1)) + .2)
+
+    def test_games_and_bar(self):
+        self.assertEqual((theme.Theme({}).games, theme.Theme({'games': {'move': 'none'}, 'bar': {'names': True}}).bar), (None, None))
+        th = theme.Theme({'games': {'size': 80}, 'bar': {'names': False}})
+        self.assertEqual(th.games, {'size': 80, 'opacity': 100, 'tilt': 0, 'move': 'none'})
+        self.assertEqual(th.bar, {'names': False, 'back': 'fitted', 'thickness': 100})
+        self.assertEqual(th.layout, {k: theme.NUMBERS['layout', k][0] for k in theme.LAYOUT})
+        gone = theme.Theme({'games': {'angle': 19, 'center': True}, 'bar': {'side': 'left'}})      # they broke the console's scrolling
+        self.assertEqual((gone.games, gone.bar, gone.layout), (None, None, None))
+        for bad in ({'games': {'size': 10}}, {'games': {'move': 'x'}}, {'bar': {'names': 1}}, {'bar': {'thickness': 20}}):
+            self.assertRaises(theme.ThemeError, theme.Theme, bad)
+
+    @staticmethod
+    def _arrangements(count):
+        """Themes with places anywhere the settings allow."""
+        import random
+        rnd = random.Random(7)
+        for _ in range(count):
+            yield {'layout': {k: round(rnd.uniform(*theme.NUMBERS['layout', k][1:]), 1) for k in theme.LAYOUT if rnd.random() < .7}}
+
+    def test_reach(self):
+        """Nothing the D-pad selects overlaps or makes the games scroll, for any theme; what is right stays as it is."""
+        from gen2ui import reach
+        for data in self._arrangements(1500):
+            v = theme.Theme(data).layout or {k: theme.NUMBERS['layout', k][0] for k in theme.LAYOUT}
+            hit, y, room = v['tile_size'] * reach.HIT, reach.ROW_Y + v['row_y'], 4 * v['bar_spacing'] + 45
+            self.assertGreaterEqual(v['tile_size'] + v['tile_gap'], 2 * hit - 1e-6)               # tiles, buttons side by side
+            self.assertGreaterEqual(v['bar_spacing'], 90)
+            self.assertGreaterEqual(295 + v['top_y'] - 40, y + hit, data)                         # profiles, games, bar: no overlap
+            self.assertGreaterEqual(y - hit, -201 + v['bar_y'] + 50 - 1e-6, data)
+            self.assertLessEqual(abs(v['bar_x']) + room, 540.1, data)                             # between the ends of N_ScrollWindow
+            for k, x in v.items():
+                self.assertTrue(theme.NUMBERS['layout', k][1] <= x <= theme.NUMBERS['layout', k][2], (k, x))      # the console checks it
+        for plain in ({'tile_size': 280, 'tile_gap': 20, 'bar_y': 8}, {'tile_size': 228, 'bar_spacing': 98}, {'tile_size': 200, 'tile_gap': 60, 'row_y': 5}):
+            lay = theme.Theme({'layout': plain}).layout
+            self.assertEqual({k: lay[k] for k in plain}, plain)
+
+    def test_reach_in_the_editor(self):
+        """The page's copy of the limits gives the same numbers."""
+        import json
+        import shutil
+        import subprocess
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('needs node')
+        page = open(os.path.join(os.path.dirname(theme.__file__), 'assets', 'editor', 'index.html'), encoding='utf-8').read()
+        code = page[page.index('function reach(t) {'):]
+        code = code[:code.index('\n}\n') + 3]
+        todo, want = [], []
+        for data in self._arrangements(600):
+            todo.append({'layout': {**{k: theme.NUMBERS['layout', k][0] for k in theme.LAYOUT}, **data['layout']}})
+            want.append(theme.Theme(data).layout or {})
+        run = subprocess.run([node, '-'], input='%s; const all = %s; all.forEach(reach); console.log(JSON.stringify(all));' % (
+            code, json.dumps(todo)), capture_output=True, text=True, check=True)
+        for data, got, lay in zip(todo, json.loads(run.stdout), want):
+            for k, x in lay.items():
+                self.assertAlmostEqual(got['layout'][k], x, delta=.06, msg=k)
 
     def test_bad_layout_and_picture(self):
         for bad in ({'layout': {'tile_size': 500}}, {'layout': {'bar': 1}}, {'picture': {'image': 'x.png'}},
@@ -367,7 +423,7 @@ class Themes(unittest.TestCase):
         self.assertEqual([palette.get(table, b, home_layout.TITLE_ID)[:3] for b in (0, 1)], [(4, 5, 6), (1, 2, 3)])
         for bad in ({'style': 'x'}, {'color': {'dark': 'red'}}, {'size': 1}):
             self.assertRaises(theme.ThemeError, theme.Theme, {'title': bad})
-        for t, version in ((data, 2), ({}, 1), ({'icon_set': 'cute', 'layout': {'row_y': 5}}, 1), ({'layout': {'free': True, 'row_x': 5}}, 2),
+        for t, version in ((data, 2), ({}, 1), ({'icon_set': 'cute', 'layout': {'row_y': 5}}, 1), ({'games': {'size': 80}}, 3), ({'bar': {'back': 'screen'}}, 3),
                            ({'icon_set': 'cute', 'icons': {'shop': {'size': 50}}}, 2)):
             self.assertEqual(device.compile_theme(t)[4], version, t)
 
@@ -415,19 +471,13 @@ class Themes(unittest.TestCase):
                 self.assertTrue(29 <= max(size) <= 36, (k, style, size))
                 self.assertTrue(style in icon_sets.SETS or min(size) >= 28, (k, style, size))
         self.assertEqual(len({icon_sets.icon(k, 60, s).tobytes() for k in rounded.ICONS for s in icon_sets.NAMES}), 9 * len(icon_sets.NAMES))
-        self.assertEqual(rounded.digit_atlas().shape, (480, 28))
-        self.assertEqual(len({rounded.digit(n).tobytes() for n in range(10)}), 10)
-        for n in range(10):
-            ys = np.where(rounded.digit(n, 4).max(1) > 100)[0]
-            self.assertTrue(8 <= ys.min() <= 10 and 85 <= ys.max() <= 87, n)           # as tall as the console's
         t = theme.Theme({'icon_set': 'rounded', 'digits': 'rounded', 'icons': {
             'shop': {'image': self.icon()}, 'news': {'color': '#010203'}}})
-        self.assertTrue(t.rounded_digits)
         self.assertEqual({k for k, i in t.icons.items() if i.set == 'rounded'}, set(theme.ICONS) - {'shop'})
         self.assertEqual(t.icons['news'].colours, ((1, 2, 3),) * 2)
-        std = theme.Theme({'icon_set': 'standard', 'digits': 'standard'})
-        self.assertEqual((std.icons, std.rounded_digits), ({}, False))
-        for bad in ({'icon_set': 'round'}, {'digits': True}, {'icon_set': None}, {'digits': []}):
+        std = theme.Theme({'icon_set': 'standard'})
+        self.assertEqual(std.icons, {})
+        for bad in ({'icon_set': 'round'}, {'icon_set': None}):
             self.assertRaises(theme.ThemeError, theme.Theme, bad)
 
     def test_bad_themes(self):

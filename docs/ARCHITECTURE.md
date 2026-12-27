@@ -40,10 +40,12 @@ dumps only.
      NSO icon alphas are rendered from them per build.
 6. **`python -m gen2ui`** — `check`, `inputs`, `build`, `install` and `editor` commands.
 7. **`gen2ui.theme`** — custom themes: a checked JSON file of colours, cursor, corner and HOME layout
-   values (with free placement: a place for every part and button), the game titles' style, an optional background picture (`patches.home_layout`) and own navigation icons (`patches.custom_icon`),
-   or one of our icon sets and the rounded digits, which `gen2ui.icon_sets` and `gen2ui.rounded` draw for the build and the editor alike.
+   values, the game titles' style, the look of games that are not selected and of the button bar (`games`, `bar`), an optional background picture (`patches.home_layout`) and own navigation icons (`patches.custom_icon`),
+   or one of our icon sets, which `gen2ui.icon_sets` and `gen2ui.rounded` draw for the build and the editor alike.
    `build` makes it current and the steps ask for its values while they run (`recipe.colours.theme_colours`
    for the palette, `patches.cursor` for the ring); a value left out keeps the standard look.
+   **`gen2ui.reach`** keeps every arrangement usable with the D-pad (the console finds the next button by the place of
+   its touch area), whatever a theme asks for; the editor's page has the same limits.
    **`gen2ui.editor`** serves the page that makes these files and keeps the person's presets;
    with `--app` it is the helper process of the desktop app in `src-tauri/` ([DESKTOP.md](DESKTOP.md)).
    **`gen2ui.mtp`** copies a build to a Switch connected over MTP, through the Windows shell (`assets/mtp.ps1`), and
@@ -54,7 +56,7 @@ dumps only.
    Our own assets (`gen2ui/assets/`): battery outline / bolt / gauge drawings, the
    pop-up plate atlas (its plate and edge cells redrawn per build), the overlay cursor
    ring, and the HUD digit corrections (our digit shapes minus the jet_hud rendering — no
-   glyph outlines). The icon sets and rounded digits have no files: `gen2ui.icon_sets` and `gen2ui.rounded` draw them.
+   glyph outlines). The icon sets have no files: `gen2ui.icon_sets` and `gen2ui.rounded` draw them.
 
 ## Rules learned on hardware
 

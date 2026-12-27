@@ -65,9 +65,7 @@ static bool flvc_ok(const uint8_t *d) {
 
 static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
     static const double LOW[TL_COUNT] = {200, 8, -20, 18, 0, -200, -20, 90, 0, -20, -30};
-    static const double HIGH[TL_COUNT] = {280, 60, 30, 36, 40, 200, 60, 130, 100, 20, 30};
-    static const double FREE_LOW[TL_COUNT] = {120, 0, -400, 10, -600, -1000, -200, 50, 0, -680, -60};      // theme.py FREE_LIMITS
-    static const double FREE_HIGH[TL_COUNT] = {400, 200, 400, 72, 400, 1000, 650, 200, 100, 60, 500};
+    static const double HIGH[TL_COUNT] = {320, 60, 30, 36, 40, 200, 60, 130, 100, 20, 30};
     if (!memcmp(id, "NAME", 4)) return text(t->name, sizeof t->name, d, n);
     if (!memcmp(id, "AUTH", 4)) return text(t->author, sizeof t->author, d, n);
     if (!memcmp(id, "LOOK", 4)) {
@@ -106,19 +104,10 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         if (n != 8 * TL_COUNT) return false;
         t->has_layout = true;
         for (int i = 0; i < TL_COUNT; i++)
-            if (!range(t->layout[i] = rdd(d + 8 * i), t->free ? FREE_LOW[i] : LOW[i], t->free ? FREE_HIGH[i] : HIGH[i])) return false;
+            if (!range(t->layout[i] = rdd(d + 8 * i), LOW[i], HIGH[i])) return t->unusable;
         return true;
     }
-    if (!memcmp(id, "FREE", 4)) {                // comes before LAYO
-        if (n != 8 * (TP_COUNT + 2 * THEME_BUTTONS)) return false;
-        t->free = true;
-        for (int i = 0; i < TP_COUNT + 2 * THEME_BUTTONS; i++) {
-            double v = rdd(d + 8 * i);
-            if (!range(v, -1200, 1200)) return false;
-            if (i < TP_COUNT) t->places[i] = v; else t->moved[(i - TP_COUNT) / 2][(i - TP_COUNT) % 2] = v;
-        }
-        return true;
-    }
+    if (!memcmp(id, "FREE", 4)) return t->unusable = true;       // free placement, which is gone; it comes before LAYO
     if (!memcmp(id, "TITL", 4)) {
         if (n != 8 || d[0] >= TS_COUNT || d[1] > 1) return false;
         t->title_style = d[0]; t->title_colour = d[1];
@@ -146,18 +135,14 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         t->icon_colour[d[0]] = d[1] & 2;
         return true;
     }
-    if (!memcmp(id, "DIGI", 4)) {
-        if (n < 4) return false;
-        t->dig_w = rd16le(d); t->dig_h = rd16le(d + 2); t->digits = d + 4;
-        return t->dig_w >= 14 && t->dig_w <= 112 && t->dig_h >= 240 && t->dig_h <= 1920 && t->dig_h % 10 == 0 && n == 4 + t->dig_w * t->dig_h;
-    }
     return true;                                 // from a newer editor, or not for the console (JSON)
 }
 
 bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
     memset(t, 0, sizeof *t);
+    t->games[TG_SIZE] = t->games[TG_OPACITY] = 100; t->bar_thick = 100;
     if (n < 16 || n > THEME_MAX_SIZE || memcmp(d, "G2TH", 4)) return fail(why, "not a theme file");
-    if (rd16le(d + 4) != 1 && rd16le(d + 4) != 2) return fail(why, "the theme needs a newer version of this app");
+    if (rd16le(d + 4) < 1 || rd16le(d + 4) > 3) return fail(why, "the theme needs a newer version of this app");
     if (rd32le(d + 8) != n - 16 || crc32(crc32(0, NULL, 0), d + 16, (uInt)(n - 16)) != rd32le(d + 12)) return fail(why, "the theme file is damaged");
     size_t o = 16;
     bool look = false;
@@ -167,7 +152,9 @@ bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
         if (!chunk(t, (const char *)d + o, d + o + 8, rd32le(d + o + 4))) return fail(why, "the theme file is damaged");
         o += 8 + rd32le(d + o + 4);
     }
-    return (o == n && look) || fail(why, "the theme file is damaged");
+    if (o != n || !look) return fail(why, "the theme file is damaged");
+    if (t->unusable) return fail(why, "send this theme again from a newer Gen2 UI: the D-pad cannot reach everything");
+    return true;
 }
 
 // ---- archive members -------------------------------------------------------------------------------
@@ -879,6 +866,91 @@ static bool scaled_keys(Members *m, const char *file, const char *pane_name, dou
     return found > 0;
 }
 
+// Puts the pane `inside` into a new one.
+static int any_pane(const Layout *l, const char *name) {
+    for (int i = 0; i < l->n; i++) if (tag_is(l->s[i].tag, PANES) && named(l->s[i].p, l->s[i].n, name)) return i;
+    return -1;
+}
+static bool wrap(Layout *l, const char *inside, const char *name, double turn, double scale, int alpha) {
+    int i = any_pane(l, inside), j = i + 1, depth = 0;
+    NEED(i >= 0);
+    for (; j < l->n && (depth || tag_is(l->s[j].tag, "usd1pas1")); j++) depth += tag_is(l->s[j].tag, "pas1") - tag_is(l->s[j].tag, "pae1");
+    uint8_t p[76] = {3, 0, (uint8_t)alpha};
+    strcpy((char *)p + NAME, name);
+    wrf(p + ROT + 8, turn);
+    wrf(p + SCALE, scale); wrf(p + SCALE + 4, scale); wrf(p + SIZE, 10); wrf(p + SIZE + 4, 10);
+    return lyt_insert(l, j, "pae1", "", 0) && lyt_insert(l, i, "pas1", "", 0) && lyt_insert(l, i, "pan1", p, sizeof p);
+}
+
+// patches/home_layout.py pick
+#define PICK "N_ThemePick"
+static uint8_t *pick_curve(uint8_t *p, int target, int n, const double (*keys)[2]) {
+    p[1] = target; wr16(p + 2, 2); wr16(p + 4, n); wr32le(p + 8, 12);
+    for (int i = 0; i < n; i++) { wrf(p + 12 + 12 * i, keys[i][0]); wrf(p + 16 + 12 * i, keys[i][1]); }
+    return p + 12 + 12 * n;
+}
+static bool pick_anim(const Theme *t, Members *m, const char *file, bool on, int alpha) {
+    int move = on ? t->game_move : TM_NONE, frames = !on ? 6 : move ? 18 : 8;
+    uint8_t e[320] = PICK, *q = e + 40 + 20;     // the entry: two tags, the first with three curves
+    e[28] = 2; wr32le(e + 32, 40); memcpy(e + 40, "FLPA", 4); e[44] = 3;
+    const double rest[3] = {t->games[TG_TILT] + (move == TM_SPIN ? 360 : 0), t->games[TG_SIZE] / 100, t->games[TG_SIZE] / 100};
+    for (int c = 0; c < 3; c++) {                // turn, width, height
+        double k[4][2] = {{0, 0}}, chosen = c ? 1 : 0;
+        bool over = (move == TM_FLIP && c == 1) || (move == TM_TUMBLE && c == 2), bounce = move == TM_BOUNCE && c;
+        int n = 0;
+        k[n++][1] = on ? rest[c] : chosen;
+        if (over) { k[n][0] = 6; k[n++][1] = 0.05; k[n][0] = 13; k[n++][1] = 1.06; }
+        if (bounce) { k[n][0] = 8; k[n++][1] = 1.12; k[n][0] = 13; k[n++][1] = 0.97; }
+        k[n][0] = frames; k[n++][1] = on ? chosen : rest[c];
+        wr32le(e + 48 + 4 * c, (uint32_t)(q - e) - 40);
+        q = pick_curve(q, 5 + c, n, k);
+    }
+    wr32le(e + 36, (uint32_t)(q - e));
+    memcpy(q, "FLVC", 4); q[4] = 1; wr32le(q + 8, 12);
+    const double fade[2][2] = {{0, on ? alpha : 255}, {frames, on ? 255 : alpha}};
+    q = pick_curve(q + 12, 16, 2, fade);
+
+    size_t n;
+    uint8_t *d = edit(m, file, &n);
+    Anim a;
+    NEED(d && anim_open(&a, d, n) && a.count);
+    uint32_t from = a.pai + a.table;
+    NEED(rd32le(d + from) == a.table + 4 * a.count);         // the entries follow the table directly
+    Buf b = {0};
+    uint8_t w[4] = {0};
+    bool ok = buf_put(&b, d, from + 4 * a.count) && buf_put(&b, w, 4) && buf_put(&b, d + from + 4 * a.count, n - from - 4 * a.count) && buf_put(&b, e, q - e);
+    if (!ok) { buf_free(&b); return false; }
+    for (uint32_t i = 0; i < a.count; i++) wr32le(b.p + from + 4 * i, rd32le(d + from + 4 * i) + 4);
+    wr32le(b.p + from + 4 * a.count, (uint32_t)(n - a.pai) + 4);
+    wr32le(b.p + 12, (uint32_t)b.n); wr32le(b.p + a.pai + 4, (uint32_t)b.n - a.pai); wr16(b.p + a.pai + 14, a.count + 1);
+    if (!anim_open(&a, b.p, b.n) || !anim_frames(&a, frames)) { buf_free(&b); return false; }
+    return replace(m, file, &b);
+}
+static bool pick(const Theme *t, Members *m) {
+    static const char *const P[2][4] = {{"blyt/RdtBtnIconGame.bflyt", "N_Delete", "anim/RdtBtnIconGame_FocusKey.bflan", "anim/RdtBtnIconGame_UnfocusKey.bflan"},
+        {"blyt/RdtBtnFullLauncher.bflyt", "N_DecideKey", "anim/RdtBtnFullLauncher_FocusKey.bflan", "anim/RdtBtnFullLauncher_UnFocusKey.bflan"}};
+    const double *g = t->games;
+    if (g[TG_SIZE] == 100 && g[TG_OPACITY] == 100 && !g[TG_TILT] && !t->game_move) return true;
+    int alpha = (int)rint(255 * g[TG_OPACITY] / 100);
+    for (int k = 0; k < 2; k++) {
+        Layout l;
+        NEED(lyt_open(&l, m, P[k][0]));
+        int grp = -1;
+        for (int i = 0; i < l.n && grp < 0; i++) if (!memcmp(l.s[i].tag, "grp1", 4) && l.s[i].n >= 36 && !strncmp((char *)l.s[i].p, "G_BtnKey", 33)) grp = i;
+        uint8_t *q = grp < 0 ? NULL : realloc(l.s[grp].p, l.s[grp].n + 24);
+        if (q) {
+            memset(q + l.s[grp].n, 0, 24);
+            strcpy((char *)q + l.s[grp].n, PICK);
+            l.s[grp].p = q; l.s[grp].n += 24;
+            wr16(q + 34, rd16le(q + 34) + 1);
+        }
+        bool ok = q && wrap(&l, P[k][1], PICK, g[TG_TILT], g[TG_SIZE] / 100, alpha) && lyt_save(&l, m, P[k][0]);
+        lyt_free(&l);
+        NEED(ok && pick_anim(t, m, P[k][2], true, alpha) && pick_anim(t, m, P[k][3], false, alpha));
+    }
+    return true;
+}
+
 static bool arrange(const Theme *t, Members *m) {
     const double *v = t->layout, TILE = 256, GAP = 14, WINDOW_LEFT = -540;
     size_t n;
@@ -895,21 +967,28 @@ static bool arrange(const Theme *t, Members *m) {
     NEED((p = pane(d, n, "L_BtnChangeUser", PANES)));
     move(p, 0, -(v[TL_TILE_SIZE] - TILE) / 2);
     static const char *const ROWS[] = {"N_ScrollArea", "N_ScrollWindow", "T_Blank", "N_GameRoot"};
-    for (int i = 0; i < 4; i++) { NEED((p = pane(d, n, ROWS[i], PANES))); move(p, t->places[TP_ROW_X], v[TL_ROW_Y]); }
+    for (int i = 0; i < 4; i++) { NEED((p = pane(d, n, ROWS[i], PANES))); move(p, 0, v[TL_ROW_Y]); }
     double bar = 844.0 + 8 * (v[TL_BAR_SPACING] - 92.5), room = 620.0 - bar / 2, x = v[TL_BAR_X];
     if (room < 0) room = 0;
-    if (!t->free) x = x > room ? room : x < -room ? -room : x;
-    NEED((p = pane(d, n, "N_System", PANES)));
+    x = x > room ? room : x < -room ? -room : x;
+    uint8_t *pill;
+    NEED((p = pane(d, n, "N_System", PANES)) && (pill = pane(d, n, "P_NavPill", PANES)));
     move(p, x, v[TL_BAR_Y]);
+    x = rdf(p + POS);
     static const char *const NAV[] = {"L_BtnLR", "L_BtnNoti", "L_BtnShop", "L_BtnPvr", "L_BtnSplay", "L_BtnCtrl", "L_BtnVgc", "L_BtnSet", "L_BtnPow"};
-    for (int i = 0; i < 9; i++) { NEED((p = pane(d, n, NAV[i], PANES))); wrf(p + POS, (i - 4) * v[TL_BAR_SPACING] + t->moved[i][0]); wrf(p + POS + 4, rdf(p + POS + 4) + t->moved[i][1]); }
-    NEED((p = pane(d, n, "P_NavPill", PANES)));
-    wrf(p + SIZE, bar);
+    for (int i = 0; i < 9; i++) {
+        NEED((p = pane(d, n, NAV[i], PANES)));
+        wrf(p + POS, (i - 4) * v[TL_BAR_SPACING]);
+    }
+    if (t->bar_screen) { bar = 1280.0 + 240.0; move(pill, -x, 0); }      // over the whole width, wherever the bar is
+    wrf(pill + SIZE, bar); wrf(pill + SIZE + 4, t->bar_thick);
+    if (t->bar_thick < 100) NEED(radius(d, n, "P_NavPill", t->bar_thick / 2));
+    p = pill;
     p[2] = (uint8_t)rint(255 * v[TL_BAR_OPACITY] / 100);
-    double faces = v[TL_TOP_INSET] + t->places[TP_FACES_X];
-    NEED((p = pane(d, n, "N_MyPage", PANES))); move(p, faces, v[TL_TOP_Y] + t->places[TP_FACES_Y]);
-    NEED((p = pane(d, n, "L_ChildLock", PANES))); move(p, faces, v[TL_TOP_Y] + t->places[TP_FACES_Y]);
-    NEED((p = pane(d, n, "L_Hud", PANES))); move(p, -v[TL_TOP_INSET] + t->places[TP_HUD_X], v[TL_TOP_Y] + t->places[TP_HUD_Y]);
+    double faces = v[TL_TOP_INSET];
+    NEED((p = pane(d, n, "N_MyPage", PANES))); move(p, faces, v[TL_TOP_Y]);
+    NEED((p = pane(d, n, "L_ChildLock", PANES))); move(p, faces, v[TL_TOP_Y]);
+    NEED((p = pane(d, n, "L_Hud", PANES))); move(p, -v[TL_TOP_INSET], v[TL_TOP_Y]);
 
     double ratio = pitch / (TILE + GAP);
     if (ratio != 1) NEED(scaled_keys(m, "anim/RdtBase_BtnChangeUserPos.bflan", "N_BtnChangeUser", ratio, 0));
@@ -922,7 +1001,7 @@ static bool arrange(const Theme *t, Members *m) {
     NEED((p = pane(d, n, "B_Hit", "bnd1")));
     wrf(p + SIZE, rdf(p + SIZE) * k); wrf(p + SIZE + 4, rdf(p + SIZE + 4) * k);
     NEED((p = pane(d, n, "N_Tip", "pan1")));
-    move(p, t->places[TP_TITLE_X], (v[TL_TILE_SIZE] - TILE) / 2 + v[TL_TITLE_Y]);
+    move(p, 0, (v[TL_TILE_SIZE] - TILE) / 2 + v[TL_TITLE_Y]);
 
     NEED((d = edit(m, "blyt/RdtBalloon.bflyt", &n)));
     double font = v[TL_TITLE_SIZE], h = font * 1.5 > 42.0 ? font * 1.5 : 42.0;
@@ -932,6 +1011,12 @@ static bool arrange(const Theme *t, Members *m) {
         for (int i = 0; i < 8; i++) { NEED((p = pane(d, n, BOX[i], PANES))); wrf(p + SIZE + 4, h); }
         NEED((p = pane(d, n, "W_Fade", "wnd1")));
         wrf(p + SCALE + 4, h);
+    }
+    if (t->has_games) NEED(pick(t, m));
+    for (int i = 0; t->no_names && i < THEME_BUTTONS; i++) {
+        snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);
+        NEED((d = edit(m, name, &n)) && (p = pane(d, n, "N_Tip", "pan1")));
+        p[0] &= ~1;
     }
     for (int i = 0; v[TL_BAR_OPACITY] < 100 && i < THEME_BUTTONS; i++) {     // this ring only suits a solid bar
         snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);
@@ -1009,12 +1094,6 @@ bool theme_archive(const Theme *t, const char *path, Members *m, const char **wh
     if (t->rainbow && (!strcmp(path, "010000000000100C/romfs/lyt/MiniSet.szs") || !strcmp(path, "010000000000100C/romfs/lyt/SleepMenu.szs") ||
                        !strcmp(path, "010000000000100C/romfs/lyt/Curtain.szs")))
         NEED(overlay_cursor(t, m, "anim/MinCursor_Wait.bflan", "P_T") && overlay_cursor(t, m, "anim/MinSliderCursor_Wait.bflan", "P_Cursor"));
-    if (t->digits) {
-        Tex x;
-        const uint8_t *b = member(m, "timg/__Combined.bntx", &n);
-        NewTex nt = {"OceanFontNumL^d", t->digits, t->dig_w, t->dig_h, 1, 1, 4, 0, 0};
-        if (b && tex_find(b, n, nt.name, &x)) NEED(bntx_replace(m, &nt));
-    }
     for (int i = 0; t->still && t->cursor_colours && i < m->s->count; i++) {
         const char *name = m->s->e[i].name;
         const uint8_t *d = ends(name, ".bflyt") ? member(m, name, &n) : NULL;

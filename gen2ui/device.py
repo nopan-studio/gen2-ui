@@ -1,7 +1,7 @@
 """A theme compiled for the console: what Gen2 Installer (installer/) reads from its themes folder.
 
 The console builds the look from its own system files, so nothing here needs a dump. This side only does
-what depends on the theme alone: colours are turned into palette entries, and pictures, icons, digits and
+what depends on the theme alone: colours are turned into palette entries, and pictures, icons and
 the cursor's rainbow into texture blocks. installer/source/core/theme.c puts them into the system files
 and must give the same bytes as a build on this computer (installer/tests/theme_check.py).
 
@@ -19,14 +19,14 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     CURS        u16 frames of a turn, u8 own colours, the eight still colours (RGBA), the rainbow texture
                 (64 x 64 BC3), the FLVC block of the overlay's cursors
     LAYO        f64 for every name of theme.LAYOUT
-    FREE        free placement, before LAYO: f64 for every name of theme.FREE_PLACES, then x, y of the nine buttons
+    GAME        the game row: f64 0, f64 for every name of theme.GAMES, u8 0, u8 number in theme.GAME_MOVES (the zeros: settings that are gone)
+    BARS        the button bar: u8 0, u8 flags (1 background over the whole width, 2 no names), f64 thickness
     TITL        game titles: u8 number in theme.TITLE_STYLES, u8 own colour, that colour (light, dark; 3 bytes each)
     BTNS        for each of the nine buttons: u8 number in custom_icon.MOVES (255: none), f64 icon size
     PICT        u16 width, u16 height, u8 format (0 RGBA8, 1 BC1), pixels
     ICON        u8 button, u8 flags (1 picture, 2 colour), 60 x 60 BC4 when it has a picture
-    DIGI        u16 width, u16 height, alpha
 
-A file with FREE, TITL or BTNS has format 2, so that an app that does not know them says that it is too old.
+A file with TITL or BTNS has format 2, one with GAME or BARS format 3, so that an app that does not know them says that it is too old.
 Textures are linear here (not block-linear): the console knows each texture's block height.
 """
 import json
@@ -37,13 +37,13 @@ from struct import pack
 
 import numpy as np
 
-from . import icon_sets, rounded, theme
+from . import icon_sets, theme
 from .formats import bntx, texcodec
 from .patches import cursor, custom_icon, home_layout, min_cursor
 from .recipe import colours
 from .recipe.common import LOCK_TEXEL
 
-MAGIC, FORMAT, FORMAT_2 = b'G2TH', 1, 2
+MAGIC, FORMAT, FORMAT_2, FORMAT_3 = b'G2TH', 1, 2, 3
 SUFFIX = '.g2t'
 CONSOLE_FOLDER = 'switch/gen2/themes'      # on the SD card (THEMES_DIR in installer/source/core/library.h)
 PREVIEW = (160, 90)
@@ -130,9 +130,6 @@ def _compile(th, data):
         if th.cursor_colours or th.turn_frames:
             chunks.append(_chunk('CURS', _cursor()))
         plain = len(chunks)
-        if th.layout and th.layout.get('free'):
-            chunks.append(_chunk('FREE', pack('<%dd' % (len(theme.FREE_PLACES) + 18), *(th.layout[k] for k in theme.FREE_PLACES),
-                                              *(v for b in theme.ICONS for v in th.layout['buttons'].get(b, (0, 0))))))
         if th.title_style or th.title_colours:
             own = th.title_colours or ((0, 0, 0),) * 2
             chunks.append(_chunk('TITL', bytes([theme.TITLE_STYLES.index(th.title_style or theme.TITLE_STYLES[0]), bool(th.title_colours),
@@ -140,6 +137,14 @@ def _compile(th, data):
         if any(i.press or i.size for i in th.icons.values()):
             chunks.append(_chunk('BTNS', b''.join(_button(k, th.icons.get(k)) for k in theme.ICONS)))
         version = FORMAT if len(chunks) == plain else FORMAT_2
+        if th.games:
+            chunks.append(_chunk('GAME', pack('<%ddBB' % (1 + len(theme.GAMES)), 0, *(th.games[k] for k in theme.GAMES), 0,
+                                              theme.GAME_MOVES.index(th.games['move']))))
+        if th.bar:
+            chunks.append(_chunk('BARS', pack('<BBd', 0, (th.bar['back'] == 'screen') | (not th.bar['names']) << 1,
+                                              th.bar['thickness'])))
+        if th.games or th.bar:
+            version = FORMAT_3
         if th.layout:
             chunks.append(_chunk('LAYO', pack('<%dd' % len(theme.LAYOUT), *(th.layout[k] for k in theme.LAYOUT))))
         if th.picture:
@@ -148,9 +153,6 @@ def _compile(th, data):
         if th.gradient_colours:
             chunks.append(_chunk('GRAD', b''.join(bytes(c) for c in th.gradient_colours)))
         chunks += [_chunk('ICON', _icon(n, k, th.icons[k])) for n, k in enumerate(theme.ICONS) if k in th.icons]
-        if th.rounded_digits:
-            a = rounded.digit_atlas()
-            chunks.append(_chunk('DIGI', pack('<HH', a.shape[1], a.shape[0]) + a.tobytes()))
     finally:
         theme.use(before)
     body = b''.join(chunks)

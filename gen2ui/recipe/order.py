@@ -81,7 +81,6 @@ FINAL = [
     home.new_badge_dots,                          # v288
     home.theme_home,                              # custom themes only
     home.theme_icons,                             # custom themes only
-    home.theme_digits,                            # custom themes only
     cursors.theme_gradients,                      # custom themes only
     rules.canonical,
 ]

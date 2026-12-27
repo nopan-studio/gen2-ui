@@ -5,10 +5,12 @@
      "cursor": {"colors": ["#ccf7ff", "#8877ff", "#ffcccc", "#0066ff"], "turn_frames": 400},
      "corners": {"tiles": 12, "dialog": 10.7},
      "layout": {"tile_size": 280, "title_size": 30, "bar_y": 10, ...},
+     "games": {"size": 70, "opacity": 40, "tilt": 8, "move": "flip"},
+     "bar": {"back": "screen", "thickness": 120, "names": false},
      "title": {"style": "bold", "color": {"light": "#c05000", "dark": "#ff8800"}},
      "picture": {"image": "data:image/jpeg;base64,...", "blur": 30, "strength": 60},
      (or "gradient": {"type": "straight", "angle": 160, "light": "#b4d2f0", "dark": "#25507d"},)
-     "icon_set": "rounded", "digits": "rounded",
+     "icon_set": "rounded",
      "icons": {"shop": {"image": "data:image/png;base64,...", "color": {"light": "#c05000", "dark": "#ff8800"}},
                "news": {"set": "cute", "press": "swing", "size": 46}}}
 
@@ -16,20 +18,17 @@ Every value is optional; what a theme leaves out (or sets to the default) keeps 
 and a build without a theme gives the same bytes as before themes existed. A theme holds settings
 and, if the person chose them, their own small pictures; never console files, so it can be shared.
 
-icon_set (a name from gen2ui.icon_sets.NAMES, such as "rounded" or "modern") and digits ("rounded") take our own
-drawings for the HOME buttons and for the clock and battery digits; "standard" keeps the ones of the build. An own icon goes before the set.
+icon_set (a name from gen2ui.icon_sets.NAMES, such as "rounded" or "modern") takes our own drawings for the HOME buttons;
+"standard" keeps the ones of the build. An own icon goes before the set.
 
 A button can also take its icon from another set ("set"; "standard" is the build's own), move in another way when it is
 pressed ("press", a name of patches.custom_icon.MOVES or "none") and be larger or smaller ("size"). The last two are for
 our icons and own pictures: the build's own icons keep their animation and size.
 
-"free": true in layout is experimental: it widens the limits of the layout (FREE_LIMITS) and allows its other places
-(FREE_PLACES, and "buttons": {"shop": [x, y]} for single buttons of the bar). Nothing keeps the parts on the screen then.
-
 title is the style (TITLE_STYLES) and the colour of the game titles, by default the accent.
 
-Two settings of older versions, a moving background ("motion") and hidden buttons (an icon's "hidden"), are
-gone: a theme file that still has them opens, and they do nothing.
+Settings of older versions that are gone: a moving background ("motion"), hidden buttons (an icon's "hidden"), rounded
+digits ("digits") and free placement (layout "free" and its places). A theme file that still has them opens, and they do nothing.
 
 A picture's blur of 0 shows it sharp; the other values start at 12.
 
@@ -49,7 +48,7 @@ import os
 import re
 from typing import NamedTuple
 
-from . import gradient, icon_sets, rounded
+from . import gradient, icon_sets, reach
 
 FORMAT = 1
 MODES = ('light', 'dark')                  # index = palette block (patches.palette LIGHT, DARK)
@@ -75,7 +74,7 @@ NUMBERS = {                                # (section, key): (default, lowest, h
     ('corners', 'tiles'): (12.0, 0.0, 40.0),
     ('corners', 'dialog'): (16.0 / 1.5, 0.0, 28.0),
     # HOME, in px of a 1280 x 720 screen, y up (patches.home_layout)
-    ('layout', 'tile_size'): (256.0, 200.0, 280.0),
+    ('layout', 'tile_size'): (256.0, 200.0, 320.0),
     ('layout', 'tile_gap'): (14.0, 8.0, 60.0),
     ('layout', 'row_y'): (0.0, -20.0, 30.0),
     ('layout', 'title_size'): (24.0, 18.0, 36.0),
@@ -86,19 +85,19 @@ NUMBERS = {                                # (section, key): (default, lowest, h
     ('layout', 'bar_opacity'): (100.0, 0.0, 100.0),
     ('layout', 'top_y'): (0.0, -20.0, 20.0),
     ('layout', 'top_inset'): (0.0, -30.0, 30.0),
+    ('games', 'size'): (100.0, 40.0, 100.0),
+    ('games', 'opacity'): (100.0, 0.0, 100.0),
+    ('games', 'tilt'): (0.0, -45.0, 45.0),
+    ('bar', 'thickness'): (100.0, 84.0, 300.0),
     ('gradient', 'angle'): (160.0, 0.0, 360.0),
     ('picture', 'blur'): (30.0, 12.0, 80.0),
     ('picture', 'strength'): (60.0, 10.0, 100.0),
 }
 LAYOUT = tuple(k for s, k in NUMBERS if s == 'layout')
-FREE_LIMITS = {                            # instead of the limits above with layout.free: (lowest, highest)
-    'tile_size': (120.0, 400.0), 'tile_gap': (0.0, 200.0), 'row_y': (-400.0, 400.0), 'title_size': (10.0, 72.0),
-    'title_y': (-600.0, 400.0), 'bar_x': (-1000.0, 1000.0), 'bar_y': (-200.0, 650.0), 'bar_spacing': (50.0, 200.0),
-    'top_y': (-680.0, 60.0), 'top_inset': (-60.0, 500.0)}
-FREE_PLACES = {                            # only with layout.free, standard 0: x to the right, y up
-    'row_x': (-1000.0, 1000.0), 'title_x': (-600.0, 600.0), 'faces_x': (-1200.0, 1200.0), 'faces_y': (-700.0, 700.0),
-    'hud_x': (-1200.0, 1200.0), 'hud_y': (-700.0, 700.0)}
-FREE_BUTTON = (-1200.0, 1200.0)            # x and y of one button
+GAMES = tuple(k for s, k in NUMBERS if s == 'games')
+GAME_MOVES = ('none', 'flip', 'tumble', 'spin', 'bounce')      # of a game when it is selected
+BAR_BACKS = ('fitted', 'screen')
+GONE_LAYOUT = ('free', 'buttons', 'row_x', 'title_x', 'faces_x', 'faces_y', 'hud_x', 'hud_y')      # of free placement
 TITLE_STYLES = ('regular', 'bold', 'slanted', 'wide', 'narrow', 'spaced', 'hidden')
 ICON_SIZE = (40.0, 24.0, 60.0)             # default, lowest, highest
 MAX_PICTURE = 500_000                      # characters of the picture's data URL
@@ -116,7 +115,6 @@ ICONS = {
     'power': ('#7d7d83', '#b2b2bb'),
 }
 ICON_SETS = ('standard', *icon_sets.NAMES)
-DIGIT_SETS = ('standard', 'rounded')
 MAX_ICON = 200_000                         # characters of an icon's data URL
 _HEX = re.compile(r'#[0-9a-fA-F]{6}\Z')
 
@@ -252,7 +250,7 @@ class Theme:
             raise ThemeError('a theme file holds one JSON object')
         for k in data:
             if k not in ('format', 'name', 'author', 'light', 'dark', 'cursor', 'corners', 'layout', 'picture', 'gradient', 'motion', 'icons',
-                         'icon_set', 'digits', 'title'):
+                         'icon_set', 'digits', 'title', 'games', 'bar'):
                 raise ThemeError('unknown section %r' % k)
         if data.get('format', FORMAT) != FORMAT:
             raise ThemeError('theme format %r is not supported (this version reads %d)' % (data['format'], FORMAT))
@@ -277,7 +275,10 @@ class Theme:
         cor = _section(data, 'corners', ('tiles', 'dialog'))
         self.tile_radius = _number(cor, 'corners', 'tiles')
         self.dialog_radius = _number(cor, 'corners', 'dialog')
-        self.layout = self._layout(_section(data, 'layout', (*LAYOUT, 'free', 'buttons', *FREE_PLACES)))
+        self.layout = self._layout(_section(data, 'layout', (*LAYOUT, *GONE_LAYOUT)))
+        self.games, self.bar = self._games(data), self._bar(data)
+        if self.games or self.bar or self.layout:          # they are worked out together
+            self._within_reach()
         title = _section(data, 'title', ('style', 'color'))
         self.title_style = _chosen({'title.style': title.get('style', TITLE_STYLES[0])}, 'title.style', TITLE_STYLES)
         self.title_colours = _two_colours(title, 'title.color', tuple(self.shown(b, 'accent') for b in (0, 1)))
@@ -301,35 +302,48 @@ class Theme:
                                             NUMBERS['gradient', 'angle'][0] if angle is None else angle)
             self.picture_blur, self.picture_strength = None, 100   # as it is; its greys stand for the two colours
         self.icons = _icons(data, _chosen(data, 'icon_set', ICON_SETS))
-        self.rounded_digits = _chosen(data, 'digits', DIGIT_SETS) == 'rounded'
 
     @staticmethod
     def _layout(d):
-        """Every value filled in (those of free placement only with it), or None for the standard arrangement."""
-        free = d.get('free', False)
-        if not isinstance(free, bool):
-            raise ThemeError('layout.free: expected true or false')
-        for k in ('buttons', *FREE_PLACES):
-            if k in d and not free:
-                raise ThemeError('layout.%s: only with free placement ("free": true)' % k)
-        if not free:
-            lay = {k: _number(d, 'layout', k) for k in LAYOUT}
-        else:
-            limits = {k: (NUMBERS['layout', k][0], *FREE_LIMITS.get(k, NUMBERS['layout', k][1:])) for k in LAYOUT}
-            limits.update((k, (0.0, *v)) for k, v in FREE_PLACES.items())
-            lay = {k: _within(d.get(k, v[0]), *v, 'layout.' + k) for k, v in limits.items()}
-        moved = {}
-        for b, xy in _section(d, 'buttons', ICONS).items():
-            where = 'layout.buttons.' + b
-            if not isinstance(xy, list) or len(xy) != 2:
-                raise ThemeError('%s: expected [x, y]' % where)
-            xy = tuple(_within(v, 0.0, *FREE_BUTTON, where) or 0.0 for v in xy)
-            if any(xy):
-                moved[b] = xy
-        if not moved and set(lay.values()) == {None}:
+        """Every value filled in, or None for the standard arrangement."""
+        if d.get('free'):                                  # an older theme with free placement: as far as it goes now
+            d = {k: max(NUMBERS['layout', k][1], min(NUMBERS['layout', k][2], v)) if k in LAYOUT and type(v) in (int, float) else v for k, v in d.items()}
+        lay = {k: _number(d, 'layout', k) for k in LAYOUT}
+        if set(lay.values()) == {None}:
             return None
-        lay = {k: v if v is not None else NUMBERS['layout', k][0] if k in LAYOUT else 0.0 for k, v in lay.items()}
-        return {**lay, 'free': True, 'buttons': moved} if free else lay
+        return {k: NUMBERS['layout', k][0] if v is None else v for k, v in lay.items()}
+
+    def _within_reach(self):
+        standard = {k: NUMBERS['layout', k][0] for k in LAYOUT}
+        lay = self.layout or standard
+        lay = dict(lay)
+        reach.apply(lay)
+        self.layout = lay if self.games or self.bar or lay != standard else None
+
+    @staticmethod
+    def _games(data):
+        """Every value of the games section filled in, or None for the standard row."""
+        d = _section(data, 'games', (*GAMES, 'move', 'angle', 'center'))
+        num = {k: _number(d, 'games', k) for k in GAMES}
+        move = _chosen({'games.move': d.get('move', GAME_MOVES[0])}, 'games.move', GAME_MOVES)
+        if not move and set(num.values()) == {None}:
+            return None
+        return {**{k: NUMBERS['games', k][0] if v is None else v for k, v in num.items()},
+                'move': move or GAME_MOVES[0]}
+
+    @staticmethod
+    def _bar(data):
+        """Every value of the bar section filled in, or None for the standard bar."""
+        d = _section(data, 'bar', ('back', 'thickness', 'names', 'side'))
+        names = d.get('names', True)
+        if not isinstance(names, bool):
+            raise ThemeError('bar.names: expected true or false')
+        back = _chosen({'bar.back': d.get('back', BAR_BACKS[0])}, 'bar.back', BAR_BACKS)
+        thickness = _number(d, 'bar', 'thickness')
+        if names and not back and thickness is None:
+            return None
+        return {'names': names, 'back': back or BAR_BACKS[0],
+                'thickness': NUMBERS['bar', 'thickness'][0] if thickness is None else thickness}
 
     def colour(self, block, name):
         """(r, g, b) the theme sets for palette block 0 (light) / 1 (dark), or None."""
@@ -394,10 +408,8 @@ def schema():
             'icons': {m: {k: v[i] for k, v in ICONS.items()} for i, m in enumerate(MODES)},
             'icon_sets': {s: {k: _mask(icon_sets.icon(k, 90, s)) for k in ICONS} for s in icon_sets.NAMES},
             'moves': {m: [[t, k] for t, k in c.items()] for m, c in custom_icon.MOVES.items()}, 'press': custom_icon.PRESS,
-            'icon_size': ICON_SIZE, 'titles': list(TITLE_STYLES), 'free_button': FREE_BUTTON,
-            'free': {'layout.' + k: v for k, v in (*FREE_LIMITS.items(), *FREE_PLACES.items())},
-            'digits': [_mask(rounded.digit(n, 6)) for n in range(10)],
-            'numbers': {'%s.%s' % k: v for k, v in NUMBERS.items()} | {'layout.' + k: (0.0, 0.0, 0.0) for k in FREE_PLACES}}
+            'icon_size': ICON_SIZE, 'titles': list(TITLE_STYLES), 'game_moves': list(GAME_MOVES),
+            'numbers': {'%s.%s' % k: v for k, v in NUMBERS.items()}}
 
 
 _current = Theme()
