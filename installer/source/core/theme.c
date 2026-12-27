@@ -108,6 +108,19 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         return true;
     }
     if (!memcmp(id, "FREE", 4)) return t->unusable = true;       // free placement, which is gone; it comes before LAYO
+    // from before gen2ui/reach.py: the angle and the first flag of GAME, the first byte of BARS; settings that are gone
+    if (!memcmp(id, "GAME", 4)) {
+        static const double GAME_LOW[TG_COUNT] = {-90, 40, 0, -45}, GAME_HIGH[TG_COUNT] = {90, 100, 100, 45};
+        if (n != 8 * TG_COUNT + 2 || d[n - 2] > 1 || d[n - 1] >= TM_COUNT) return false;
+        for (int i = 0; i < TG_COUNT; i++) if (!range(t->games[i] = rdd(d + 8 * i), GAME_LOW[i], GAME_HIGH[i])) return false;
+        t->unusable |= t->games[TG_GONE] != 0 || d[n - 2]; t->game_move = d[n - 1];
+        return t->has_games = true;
+    }
+    if (!memcmp(id, "BARS", 4)) {
+        if (n != 10 || d[0] > 2 || d[1] > 3) return false;
+        t->unusable |= d[0] != 0; t->bar_screen = d[1] & 1; t->no_names = d[1] & 2;
+        return range(t->bar_thick = rdd(d + 2), 84, 300);
+    }
     if (!memcmp(id, "TITL", 4)) {
         if (n != 8 || d[0] >= TS_COUNT || d[1] > 1) return false;
         t->title_style = d[0]; t->title_colour = d[1];
