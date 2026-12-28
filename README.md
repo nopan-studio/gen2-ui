@@ -22,13 +22,13 @@ look of its successor, in your own colours, icons and HOME layout.
 
 ## Screenshots
 
-**The theme editor**: 19 ready-made themes in popular colour schemes, or change every colour yourself.
+**The theme editor**: 64 ready-made themes, 45 of them with a picture (six in pixel art), or change every colour yourself.
 
 ![Theme editor with the Catppuccin theme](docs/screenshots/editor.png)
 
-| HOME layout and background | Icons |
+| Games | Icons |
 | --- | --- |
-| ![HOME layout tab](docs/screenshots/editor-layout.png) | ![Icons tab, light theme](docs/screenshots/editor-icons.png) |
+| ![Games section](docs/screenshots/editor-layout.png) | ![Icons section, light theme](docs/screenshots/editor-icons.png) |
 | **Ready-made themes** | **Send to Switch** |
 | ![Ready-made themes](docs/screenshots/gallery.png) | ![Send to Switch window](docs/screenshots/send.png) |
 
@@ -47,7 +47,7 @@ test, with another font than the console's.
   settings and more. The light and the dark system theme both work.
 - Changes colours, cursor ring, corners, tile size and spacing, the button bar, and the HOME background: one colour, a
   gradient or your own picture.
-- Replaces the HOME icons: ten icon sets, seven styles of the classic icons, or your own pictures. Each moves
+- Replaces the HOME icons: sixteen icon sets, seven styles of the classic icons, or your own pictures. Each moves
   in its button's own way when you press it: the gear turns, the shop swings, the controller shakes. For every button
   you can choose another icon, movement and size.
 - Gives the game titles another style (bold, slanted, wide, narrow, spaced or hidden) and colour.
@@ -116,8 +116,9 @@ Choose one.
 ### Make a theme
 
 1. Pick a ready-made theme on the left, or start from "Standard".
-2. Change it on the right: **Look** (colours, cursor ring, corners), **HOME layout** (background, tiles, button bar, top
-   bar) and **Icons**. You can also click a part of the preview, and drag it in "HOME layout".
+2. Change it on the right. Each button of the rail opens one kind of setting: **Colours**, **Cursor and dialogs**, and for
+   HOME **Background**, **Games**, **Game title**, **Button bar**, **Icons** and **Top bar**. Or click a part of the preview
+   to open its settings. You can also drag the parts of HOME, except while **Colours** is open.
 3. Switch between "Light theme" and "Dark theme" above the preview: each has its own colours.
 4. **Save preset** keeps it in the editor. The download button saves a theme file you can share.
 
@@ -234,9 +235,10 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
 | `gen2ui/recipe/` | The look as an ordered list of steps over all archives |
 | `gen2ui/ns2inputs.py` | Finds and decodes the successor files the build uses |
 | `gen2ui/theme.py`, `gen2ui/editor.py` | Custom theme files and the browser editor for them (`gen2ui/icons.py`: the console's icons for its preview) |
-| `gen2ui/rounded.py`, `gen2ui/icon_sets.py`, `gen2ui/icon_looks.py`, `gen2ui/icon_themes.py`, `gen2ui/icon_art.py` | Our own classic icons in seven styles; the other icon sets, all drawn from code |
+| `gen2ui/rounded.py`, `gen2ui/icon_sets.py`, `gen2ui/icon_looks.py`, `gen2ui/icon_themes.py`, `gen2ui/icon_worlds.py`, `gen2ui/icon_grids.py`, `gen2ui/icon_art.py` | Our own classic icons in seven styles; the other icon sets, all drawn from code |
 | `gen2ui/lan.py` | Finds Gen2 Installer on the local network and sends themes to it |
 | `gen2ui/ready.py` | The ready-made themes, and which of them are inside Gen2 Installer |
+| `gen2ui/scenes.py`, `gen2ui/rice_scenes.py`, `gen2ui/pixel_scenes.py`, `gen2ui/scene_art.py` | The pictures of the ready-made themes, drawn from code |
 | `gen2ui/gradient.py` | The gradients for the HOME background |
 | `gen2ui/device.py` | Compiles a theme for Gen2 Installer (`.g2t`) |
 | `gen2ui/mtp.py`, `gen2ui/assets/mtp.ps1`, `gen2ui/assets/wpd.cs` | Sends themes to, or installs a build on, a Switch connected over MTP |
@@ -268,7 +270,12 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
   code, the patches, the original artwork and the measurements it is built on all come from 2on1 UI,
   shared under the MIT License.
 - The ready-made themes use the colours of Catppuccin, Dracula, Nord, Gruvbox, Tokyo Night, Rosé Pine, Everforest,
-  Solarized, One Dark, GitHub, Monokai, Night Owl, SynthWave '84, Kanagawa and Flexoki; `gen2ui/ready.py` links to each
+  Solarized, One Dark, GitHub, Monokai, Night Owl, SynthWave '84, Kanagawa, Flexoki, Ayu, Palenight, Cobalt2, Horizon,
+  Oxocarbon, Poimandres, Iceberg, Zenburn, Shades of Purple, Andromeda, Vesper, Everblush, Osaka Jade, Miasma, Monokai
+  Pro Ristretto, Omarchy's Ethereal, Hackerman and Matte Black, Nightfox, Carbonfox, Eldritch, Cyberdream, Melange,
+  Challenger Deep, Fairyfloss, Firewatch, Decay and Aura, of Google's Material Design 3 ("Material You") and of Apple's
+  iOS; `gen2ui/ready.py` links to each. The pictures are our own drawings. Google, Apple and Nothing have no part in
+  this project.
 - Thanks to 761699368 (moderator, tekqart forum) and haydn213 for their help
   with testing 2on1 UI.
 - The anchor colours of the rotating cursor gradient follow the Switch 2 cursor

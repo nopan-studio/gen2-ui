@@ -357,6 +357,30 @@ class Themes(unittest.TestCase):
                     if k != 'plate' and k != 'card':
                         self.assertGreaterEqual(contrast(th.shown(b, 'accent'), rgb), 3, (t['label'], b, k))
 
+    def test_ready_pictures(self):
+        """HOME can be read on every ready-made picture, blended as the console does it: its texts anywhere, the game titles at their height."""
+        import numpy as np
+        from gen2ui import ready
+        from gen2ui.patches import home_layout
+
+        def light(rgb):
+            c = np.asarray(rgb) / 255
+            return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4) @ (.2126, .7152, .0722)
+
+        def contrast(rgb, behind):                          # small bright things, like stars, may be under a letter
+            a, b = light(rgb), light(behind)
+            return np.percentile((np.maximum(a, b) + .05) / (np.minimum(a, b) + .05), .5)
+        found = [(t['label'], theme.Theme(t['theme'])) for t in ready.themes() if 'picture' in t['theme']]
+        self.assertGreaterEqual(len(found), 45)
+        for name, th in found:
+            pixels = home_layout.sharp_pixels(th.picture)[::3, ::3] / 255
+            for b in (0, 1):
+                black, white = (np.array(c) for c in home_layout.mix(th.shown(b, 'background'), th.picture_strength))
+                behind = black + (white - black) * pixels
+                self.assertGreaterEqual(contrast(th.shown(b, 'text'), behind), 4.5, (name, b))
+                title = th.title_colours[b] if th.title_colours else th.shown(b, 'accent')
+                self.assertGreaterEqual(contrast(title, behind[26:56]), 3, (name, b, 'title'))
+
     @staticmethod
     def _arrangements(count):
         """Themes with places anywhere the settings allow."""
