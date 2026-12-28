@@ -7,8 +7,10 @@ very dark; tests/test_units.py checks that HOME can be read on every one.
 x and y are in px of the picture, y down.
 """
 import base64
-import functools
 import io
+import json
+import os
+import sys
 
 import numpy as np
 
@@ -414,9 +416,21 @@ SCENES = {f.__name__: f for f in (dunes, peaks, sea, sunset, city, aurora, icebe
                                   snow, scales, crystal, galaxy, contours, leaves, dots)} | pixel_scenes.SCENES | rice_scenes.SCENES
 
 
-@functools.cache
+DRAWN = {}                                                  # the pictures so far
+if getattr(sys, 'frozen', False):                           # drawing all takes seconds: the desktop app has them ready (desktop/helper.spec)
+    with open(os.path.join(os.path.dirname(__file__), 'pictures.json'), encoding='ascii') as f:
+        DRAWN = json.load(f)
+
+
 def picture(kind, colours, seed=1):
     """A scene in the hex colours of the text `colours`, as the data URL that a theme holds."""
+    key = '%s %d %s' % (kind, seed, colours)
+    if key not in DRAWN:
+        DRAWN[key] = _draw(kind, colours, seed)
+    return DRAWN[key]
+
+
+def _draw(kind, colours, seed):
     from PIL import Image
     im = SCENES[kind](_rgb(colours), np.random.default_rng(seed))
     out = io.BytesIO()
