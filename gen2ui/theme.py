@@ -35,7 +35,8 @@ our icons and own pictures: the build's own icons keep their animation and size.
 title is the style (TITLE_STYLES) and the colour of the game titles, by default the accent.
 
 Settings of older versions that are gone: a moving background ("motion"), hidden buttons (an icon's "hidden"), rounded
-digits ("digits"), free placement (layout "free" and its places) and games leaning on the selected one (games "lean"). A theme file that still has them opens, and they do nothing.
+digits ("digits"), free placement (layout "free" and its places), games leaning on the selected one (games "lean") and some arrangements of
+columns (GONE_STYLES: HOME then has the standard row). A theme file that still has them opens, and they do nothing.
 
 A picture's blur of 0 shows it sharp; the other values start at 12.
 
@@ -133,6 +134,7 @@ LAYOUT = tuple(k for s, k in NUMBERS if s == 'layout')
 GAMES = tuple(k for s, k in NUMBERS if s == 'games')
 GAME_MOVES = ('none', 'flip', 'tumble', 'spin', 'bounce', 'hop', 'swing', 'stretch')      # of a game when it is selected
 BAR_BACKS = ('fitted', 'screen')
+GONE_STYLES = ['stagger', 'split', 'diamond', 'stairs', 'arc', 'gallery']         # of columns; in themes made with v0.1.0-beta.9 and beta.10
 GONE_LAYOUT = ('free', 'buttons', 'row_x', 'title_x', 'faces_x', 'faces_y', 'hud_x', 'hud_y')      # of free placement
 TITLE_STYLES = ('regular', 'bold', 'slanted', 'wide', 'narrow', 'spaced', 'hidden')
 ICON_SIZE = (40.0, 24.0, 60.0)             # default, lowest, highest
@@ -291,6 +293,8 @@ class Theme:
             if k not in ('format', 'name', 'author', 'light', 'dark', 'cursor', 'corners', 'layout', 'picture', 'gradient', 'motion', 'icons',
                          'icon_set', 'digits', 'title', 'games', 'bar', 'columns', 'dock', 'stage', 'footer', 'buttons', 'splash'):
                 raise ThemeError('unknown section %r' % k)
+        if isinstance(data.get('columns'), dict) and data['columns'].get('style') in GONE_STYLES:
+            data = {k: v for k, v in data.items() if k != 'columns'}
         if data.get('format', FORMAT) != FORMAT:
             raise ThemeError('theme format %r is not supported (this version reads %d)' % (data['format'], FORMAT))
         for k in ('name', 'author'):

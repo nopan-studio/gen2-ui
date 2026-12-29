@@ -402,6 +402,13 @@ class Themes(unittest.TestCase):
         data = {k: v for k, v in ready.built_in()[0].items() if k != 'splash'}
         self.assertEqual(ready_splash.pictures(data), ready.built_in()[0]['splash'])
 
+    def test_gone_arrangements(self):
+        """A theme with an arrangement of beta.10 that is gone still opens, with the standard row."""
+        for style in theme.GONE_STYLES:
+            th = theme.Theme({'columns': {'style': style, 'side': 'right'}, 'buttons': ['album', 'power'], 'dark': {'accent': '#ff0000'}})
+            self.assertIsNone(th.columns)
+            self.assertEqual((th.buttons, th.shown(1, 'accent')), (('album', 'power'), (255, 0, 0)))
+
     def test_ready_side_bar(self):
         """Themes with the bar at a side say so, and none is inside the app."""
         from gen2ui import ready
