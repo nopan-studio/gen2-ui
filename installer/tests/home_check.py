@@ -78,7 +78,8 @@ def files():
     base = p(*('N_Icon_%02d' % i for i in range(13)), 'N_ScrollArea', 'N_ScrollWindow', 'T_Blank', 'N_GameRoot', 'N_Game', 'L_BtnFlc', 'L_BtnChangeUser',
              'N_System', 'N_MyPage', 'L_ChildLock', 'L_Hud', *('L_BtnAccount_%02d' % i for i in range(8)), *(b[1] for b in custom_icon.BUTTONS.values()))
     plain = ('usd1', bytes(usd.shape(31, 50.0)))
-    out = {'blyt/RdtBase.bflyt': layout([*looks(), *base, *p('P_NavPill', tag='pic1'), plain, *p('P_Last', tag='pic1')]),
+    out = {'blyt/RdtBase.bflyt': layout([*looks(), *base, *p('P_NavPill', tag='pic1'), plain, *p('P_Last', tag='pic1'),
+                                         ('grp1', b'G_Root'.ljust(34, b'\0') + pack('<H', 1) + b'N_Root'.ljust(24, b'\0'))]),
            'blyt/BgNml.bflyt': layout([*looks()[:1], *looks()[1:], *p('P_Bg_00', tag='pic1'), plain, *p('N_Last')])}
     for n, _, _ in custom_icon.BUTTONS.values():
         out['blyt/%s.bflyt' % n] = layout([*p('N_Tip', 'N_BtnFocusKey'), *p('P_NavMask', 'P_NavRing', tag='pic1'), *p('B_Hit', tag='bnd1')])
@@ -99,6 +100,12 @@ def files():
     keys = [(0.0, -270.0, 0.0), (8.0, 270.0, 0.0)]
     out['anim/RdtBase_BtnChangeUserPos.bflan'] = animation(flan.flpa('N_BtnChangeUser', [(flan.TX, keys)]))
     out['anim/RdtBase_MyPage.bflan'] = animation(flan.flpa('L_ChildLock', [(flan.TX, keys)]))
+    for i, n in enumerate(home_stage.ROOT_ANIMS):            # as many keys as on the console, or fewer
+        fade, back = ([(4.0 * k, round(rnd.uniform(0, 255), 1), 2.0) for k in range(c)] for c in (1 + i, 1 + i % 3))
+        out['anim/RdtBase_%s.bflan' % n] = animation(
+            flan.entry('N_Root', [flan.tag(b'FLPA', [flan.hermite_curve(t, [(0.0, 0.97, 0.004), (9.0, 1.0, 0.0)]) for t in (flan.SX, flan.SY)]),
+                                  flan.tag(b'FLVC', [flan.hermite_curve(flan.ALPHA, fade)])]),
+            flan.entry('L_BgNml', [flan.tag(b'FLVC', [flan.hermite_curve(flan.ALPHA, back)])]))
     for n in ('FocusKey', 'UnfocusKey'):
         out['anim/RdtBtnIconGame_%s.bflan' % n] = animation(flan.flpa('N_Root', [(flan.SX, keys)]))
     return out

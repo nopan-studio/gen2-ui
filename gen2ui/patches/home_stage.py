@@ -9,7 +9,8 @@ Layout (Migush), Chainsaw Layout (KKerim) and Diamond (Akai), all in ThemezerNX/
   stageAt (index.html) does the same arithmetic as `resolve`; tests/test_units.py compares them.
 - the band and the panel are new pictures in BgNml, over the plain background and the theme's picture, with palette
   entries of their own (BAND_ID, PANEL_ID). Games that scroll would pass over a panel beside them, so such a one (`over`) is
-  drawn a second time in N_System, under the buttons;
+  drawn a second time between the games and the buttons. HOME fades and zooms all of that when it opens and closes; there the
+  second panel would let the games through and its edge would move, so it stands still and only what is on it fades (`steady`);
 - a button's background is a copy of the bar's own (P_NavPill), inside N_System, so it is over the games and under the icon;
 - a pill is one button whose touch area and cursor are as large as its background. Its name is the tip that otherwise shows
   while the button is selected: the program fades that in and out with two animations, which here keep it visible. They
@@ -49,6 +50,10 @@ NAME_W = {'online': 246.0, 'news': 58.0, 'shop': 166.0, 'album': 66.0, 'share': 
           'settings': 86.0, 'power': 124.0}
 PILLS_LONG = 610.0                         # all pills together are not longer
 LAUNCHER = 'launcher'
+OVER = 'P_ThemeOver_%02d'
+# HOME's animations of everything (group G_Root), and the parts of N_Root that fade one by one over a panel that stands still
+ROOT_ANIMS = ('Enter', 'GameIn', 'GameOut', 'GameOutHideCnt', 'StarterEnter', 'SystemAppletIn', 'SystemAppletOut')
+FADES = ('N_GameRoot', 'N_System', 'L_ChildLock', 'N_Balloon', 'N_MyPage', 'L_Hud', 'L_BalloonCtrl')
 MOVES = ('games', 'bar', 'more', 'faces', 'hud', 'band')         # what a theme can move
 
 # groups: buttons from `at`, `step` apart, up to `most`; `last`: the last one is at `at`, the others before it.
@@ -390,17 +395,22 @@ def base(lyt, r):
     i = flyt.find(ps, 'pic1', 'P_NavPill')
     data = ps[i + 1][1] if ps[i + 1][0] == 'usd1' else None
     new = []
-    for n, back in enumerate(over(r)):
-        new += _back(pill, 'P_ThemeOver_%02d' % n, back, unpack_from('<H', pill, flyt.MATERIAL)[0])
     for n, (x, y, w, h) in enumerate(r['plates']):
         p = bytearray(pill)
         flyt.set_name(p, 'P_ThemePlate_%02d' % n)
         flyt.set_translate(p, x, y)
         flyt.set_size(p, w, h)
         new += [('pic1', p), ('usd1', bytearray(usd.build(usd.round_radius(h / 2)(usd.parse(bytes(data)) if data else []))))]
+    above = []
+    for n, back in enumerate(over(r)):
+        above += _back(pill, OVER % n, back, unpack_from('<H', pill, flyt.MATERIAL)[0])
     pill[0] &= ~1
     j = i + 1 + (data is not None)
     ps[j:j] = new
+    if above:
+        j = flyt.find(ps, 'pan1', 'N_System')
+        ps[j:j] = above
+        flyt.group_add(ps, 'G_Root', [*FADES, *(OVER % n for n in range(len(above) // 2))])
     return flyt.rebuild(lyt, ps)
 
 
@@ -443,6 +453,31 @@ def _hold(anim, pane):
                     for i in range(n):
                         pack_into('<2f', d, pai + at + o + c + 16 + 12 * i, 255.0, 0.0)
     return bytes(d)
+
+
+def steady(anim, panels):
+    """An animation of everything on HOME in which N_Root neither fades nor zooms: its parts fade instead, and the panels over
+    the games do what the background does."""
+    d = bytearray(anim)
+    pai, table, ents = flan.entries(anim)
+    fades = {}
+    for at, e in zip(unpack_from('<%dI' % len(ents), anim, pai + table), ents):
+        name = flan.entry_name(e)
+        for o in unpack_from('<%dI' % e[28], e, 32):
+            for c in unpack_from('<%dI' % e[o + 4], e, o + 8):
+                _, target, kind, n = unpack_from('<BBHH', e, o + c)
+                if kind != 2:
+                    continue
+                fade = e[o:o + 4] == b'FLVC' and target == flan.ALPHA
+                if fade:
+                    fades[name] = [unpack_from('<3f', e, o + c + 12 + 12 * i) for i in range(n)]
+                if name == 'N_Root' and (fade or e[o:o + 4] == b'FLPA' and target in (flan.SX, flan.SY)):
+                    for i in range(n):
+                        pack_into('<2f', d, pai + at + o + c + 16 + 12 * i, 255.0 if fade else 1.0, 0.0)
+    ents = flan.entries(bytes(d))[2]
+    for name, like in [(n, 'N_Root') for n in FADES] + [(OVER % n, 'L_BgNml') for n in range(panels)]:
+        ents.append(flan.entry(name, [flan.tag(b'FLVC', [flan.hermite_curve(flan.ALPHA, fades[like])])]))
+    return flan.with_entries(bytes(d), pai, table, ents)
 
 
 def _back(like, name, back, material):
@@ -493,6 +528,10 @@ def arrange(files, r):
     edit('RdtBase', lambda lyt: base(lyt, r))
     if r['backs']:
         _behind(files, r['backs'])
+    if over(r):
+        for n in ROOT_ANIMS:
+            k = 'anim/RdtBase_%s.bflan' % n
+            files[k] = steady(files[k], len(over(r)))
     for name, b in r['buttons'].items():
         edit(BUTTONS[name][0], lambda lyt, b=b: button(lyt, b, r['held']))
 

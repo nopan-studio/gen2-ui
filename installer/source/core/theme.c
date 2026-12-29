@@ -1453,8 +1453,74 @@ static bool stage_backs(const Stage *s, Members *m) {
     return ok;
 }
 
-// The backgrounds of the buttons and of the clock: copies of the bar's own, which is not shown. Under them a panel
-// beside the row of games that scrolls once more, so that the games go under it (over).
+// HOME's parts that fade one by one over a panel that stands still, and its animations of everything (FADES, ROOT_ANIMS)
+static const char *const FADES[] = {"N_GameRoot", "N_System", "L_ChildLock", "N_Balloon", "N_MyPage", "L_Hud", "L_BalloonCtrl"};
+static const char *const ROOT_ANIMS[] = {"Enter", "GameIn", "GameOut", "GameOutHideCnt", "StarterEnter", "SystemAppletIn", "SystemAppletOut"};
+enum { N_FADES = sizeof FADES / sizeof *FADES, N_ROOT_ANIMS = sizeof ROOT_ANIMS / sizeof *ROOT_ANIMS, FADE_KEYS = 16 };
+
+// N_Root neither fades nor zooms: its parts fade instead, and the panels over the games do what the background does (steady).
+static bool steady(Members *m, const char *way, int panels) {
+    char file[64];
+    snprintf(file, sizeof file, "anim/RdtBase_%s.bflan", way);
+    size_t n;
+    uint8_t *d = edit(m, file, &n), *c;
+    Anim a;
+    NEED(d && anim_open(&a, d, n) && a.count);
+    uint32_t from = a.pai + a.table, more = N_FADES + panels, old = 4 * a.count, it = 0;
+    NEED(rd32le(d + from) == a.table + old);                 // the entries follow the table directly
+    uint8_t fade[2][12 * FADE_KEYS];                         // of N_Root, of the background
+    int keys[2], k;
+    for (int i = 0; i < 2; i++) {
+        it = 0;
+        NEED((c = anim_curve(&a, i ? "L_BgNml" : "N_Root", "FLVC", 16, &it, &keys[i])) && keys[i] <= FADE_KEYS);
+        memcpy(fade[i], c, 12 * keys[i]);
+    }
+    for (int target = 6; target < 8; target++) {
+        it = 0;
+        while ((c = anim_curve(&a, "N_Root", "FLPA", target, &it, &k))) for (int i = 0; i < k; i++) { wrf(c + 12 * i + 4, 1); wrf(c + 12 * i + 8, 0); }
+    }
+    it = 0;
+    while ((c = anim_curve(&a, "N_Root", "FLVC", 16, &it, &k))) for (int i = 0; i < k; i++) { wrf(c + 12 * i + 4, 255); wrf(c + 12 * i + 8, 0); }
+    Buf b = {0};
+    bool ok = buf_put(&b, d, from + old) && buf_zero(&b, 4 * more) && buf_put(&b, d + from + old, n - from - old);
+    for (uint32_t i = 0; ok && i < a.count; i++) wr32le(b.p + from + 4 * i, rd32le(d + from + 4 * i) + 4 * more);
+    for (uint32_t i = 0; ok && i < more; i++) {
+        const int like = i >= N_FADES;
+        uint8_t e[60] = {0};                                 // the pane, one block, one curve
+        if (like) snprintf((char *)e, 28, "P_ThemeOver_%02d", (int)i - N_FADES);
+        else snprintf((char *)e, 28, "%s", FADES[i]);
+        e[28] = 1; wr32le(e + 32, 36);
+        memcpy(e + 36, "FLVC", 4); e[40] = 1; wr32le(e + 44, 12);
+        e[49] = 16; wr16(e + 50, 2); wr16(e + 52, keys[like]); wr32le(e + 56, 12);
+        wr32le(b.p + from + old + 4 * i, (uint32_t)b.n - a.pai);
+        ok = buf_put(&b, e, sizeof e) && buf_put(&b, fade[like], 12 * keys[like]);
+    }
+    if (!ok) { buf_free(&b); return false; }
+    wr32le(b.p + 12, (uint32_t)b.n); wr32le(b.p + a.pai + 4, (uint32_t)b.n - a.pai); wr16(b.p + a.pai + 14, a.count + more);
+    return replace(m, file, &b);
+}
+
+// The parts that fade and the panels join the group of those animations.
+static bool fade_group(Layout *l, int panels) {
+    for (int i = 0; i < l->n; i++) {
+        Part *g = &l->s[i];
+        if (memcmp(g->tag, "grp1", 4) || g->n < 36 || strncmp((char *)g->p, "G_Root", 33)) continue;
+        uint8_t *q = realloc(g->p, g->n + 24 * (N_FADES + panels));
+        if (!q) return false;
+        g->p = q;
+        for (int k = 0; k < N_FADES + panels; k++, g->n += 24) {
+            memset(q + g->n, 0, 24);
+            if (k < N_FADES) snprintf((char *)q + g->n, 24, "%s", FADES[k]);
+            else snprintf((char *)q + g->n, 24, "P_ThemeOver_%02d", k - N_FADES);
+        }
+        wr16(q + 34, rd16le(q + 34) + N_FADES + panels);
+        return true;
+    }
+    return false;
+}
+
+// The backgrounds of the buttons and of the clock: copies of the bar's own, which is not shown. A panel beside the row of
+// games that scrolls is there once more, between the games and the buttons, so that the games go under it (over).
 static bool stage_plates(const Stage *s, Members *m) {
     Layout l;
     NEED(lyt_open(&l, m, "blyt/RdtBase.bflyt"));
@@ -1463,16 +1529,6 @@ static bool stage_plates(const Stage *s, Members *m) {
     uint8_t *p = ok ? copy(l.s[i].p, l.s[i].n) : NULL;
     ok = p;
     int at = i + 1 + has;
-    for (int k = 0, n = 0; ok && (s->flags & SF_SCROLL) && k < s->backs; k++) {
-        const StageBox *b = &s->back[k];
-        if (b->x + b->w / 2 > s->left && b->x - b->w / 2 < s->right) continue;
-        uint8_t *q = copy(p, l.s[i].n);
-        char name[24];
-        snprintf(name, sizeof name, "P_ThemeOver_%02d", n++);
-        ok = q && add_back(&l, at, b, name, q, l.s[i].n, rd16le(p + MATERIAL));
-        free(q);
-        at += 2;
-    }
     for (int k = 0; ok && k < s->plates; k++, at += 2) {
         const StageBox *b = &s->plate[k];
         Usd u = {.n = 0};
@@ -1484,10 +1540,21 @@ static bool stage_plates(const Stage *s, Members *m) {
              lyt_insert(&l, at, "pic1", p, l.s[i].n) && lyt_insert(&l, at + 1, "usd1", ub.p, (uint32_t)ub.n);
         buf_free(&ub);
     }
+    const uint32_t size = ok ? l.s[i].n : 0;
     if (ok) l.s[i].p[0] &= ~1;
+    int panels = 0;
+    at = lyt_find(&l, "pan1", "N_System");
+    for (int k = 0; ok && (s->flags & SF_SCROLL) && k < s->backs; k++) {
+        const StageBox *b = &s->back[k];
+        if (b->x + b->w / 2 > s->left && b->x - b->w / 2 < s->right) continue;
+        char name[24];
+        snprintf(name, sizeof name, "P_ThemeOver_%02d", panels);
+        ok = at >= 0 && add_back(&l, at + 2 * panels++, b, name, p, size, rd16le(p + MATERIAL));
+    }
     free(p);
-    ok = ok && lyt_save(&l, m, "blyt/RdtBase.bflyt");
+    ok = ok && (!panels || fade_group(&l, panels)) && lyt_save(&l, m, "blyt/RdtBase.bflyt");
     lyt_free(&l);
+    for (int k = 0; ok && panels && k < N_ROOT_ANIMS; k++) ok = steady(m, ROOT_ANIMS[k], panels);
     return ok;
 }
 

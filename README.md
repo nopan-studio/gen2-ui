@@ -66,7 +66,7 @@ test, with another font than the console's.
   six to nine, depending on the arrangement, and starts with the five to seven recommended ones. Your own choice stays when
   you change the arrangement. If too many are chosen, the least important ones are left out, and the editor names them.
 - Four layouts with every part in a place of its own (Layout, Arrangement): “Named buttons” (buttons with their name in
-  them, and a second, smaller group), “Side panel” (a coloured panel with the profiles and buttons; the games go under it from Gen2 Installer 1.9.1 on), “Bottom band” (a few
+  them, and a second, smaller group), “Side panel” (a coloured panel with the profiles and buttons; the games go under it from Gen2 Installer 1.9.1 on, and it stands still while HOME opens from 1.9.2 on), “Bottom band” (a few
   games on a coloured band, the clock in it) and “Diamonds” (games turned by 45 degrees). You can drag the
   games, each group of buttons, the profiles and the clock, and choose the colours of the band and the panel. It needs
   Gen2 Installer 1.9.0.
