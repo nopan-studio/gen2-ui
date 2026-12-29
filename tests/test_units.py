@@ -381,7 +381,7 @@ class Themes(unittest.TestCase):
                 behind = black + (white - black) * pixels
                 self.assertGreaterEqual(contrast(th.shown(b, 'text'), behind), 4.5, (name, b))
                 title = th.title_colours[b] if th.title_colours else th.shown(b, 'accent')
-                band = behind if th.columns or th.dock else behind[26:56]          # a moon at this height: then as well as any text
+                band = behind if th.columns or th.dock or th.stage else behind[26:56]          # a moon at this height: then as well as any text
                 self.assertGreaterEqual(contrast(title, band), min(4.4, contrast(th.shown(b, 'text'), band) - .01), (name, b, 'title'))
 
     def test_ready_start_up(self):

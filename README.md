@@ -81,7 +81,7 @@ test, with another font than the console's.
   set with sliders or by dragging; whatever would cover another touch area, or put one out of the D-pad's reach, moves out
   of the way. Eleven ready arrangements (Dock, Bar below, Compact, Deck, Cinema and more) are a start for the
   sliders. It needs Gen2 Installer 1.7.1.
-- Forty-four of the ready-made themes use arrangements of this kind (side bar, dock or own places).
+- Sixty of the ready-made themes use arrangements of this kind (side bar, dock or own places).
 - Can change the start-up pictures: hekate's boot logo, Atmosphère's splash screen and the Switch logo. Every ready-made
   theme but the standard look brings its own. They are optional: Gen2 Installer 1.6.0 uses them only when you turn them on while installing, keeps
   the old ones and [puts them back](installer/README.md#start-up-pictures).
