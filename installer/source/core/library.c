@@ -44,6 +44,7 @@ bool library_read(const char *root, const char *file, Theme *t, uint8_t **data, 
 
 static int by_name(const void *a, const void *b) {
     const LibTheme *x = a, *y = b;
+    if (x->built_in != y->built_in) return x->built_in ? 1 : -1;
     int c = strcasecmp(x->t.name, y->t.name);
     return c ? c : strcmp(x->file, y->file);
 }
@@ -54,7 +55,20 @@ void library_free(Library *l) {
     l->e = NULL; l->n = 0;
 }
 
-static void load_folder(Library *l, const char *root, const char *dir, bool built_in) {
+// Keeps the look, not the whole file.
+static void keep_look(LibTheme *e, const Theme *t) {
+    e->t = *t;
+    e->own_cursor = t->cursor_colours;
+    for (int i = 0; i < THEME_BUTTONS; i++) { if (t->icon[i]) e->shapes |= 1 << i; e->t.icon[i] = NULL; }
+    for (int i = 0; i < SPLASH_COUNT; i++) { if (t->splash[i]) e->splashes |= 1 << i; e->t.splash[i] = NULL; }
+    e->t.palette = e->t.still = e->t.rainbow = e->t.flvc = e->t.picture = e->t.preview = NULL;
+    uint8_t *own = t->preview ? malloc(160 * 90 * 3) : NULL;
+    if (own) memcpy(own, t->preview, 160 * 90 * 3);
+    e->t.preview = own;
+}
+
+// before: what was loaded last time. The app's own themes cannot have changed, so they are not read again.
+static void load_folder(Library *l, Library *before, const char *root, const char *dir, bool built_in) {
     DIR *d = opendir(dir);
     if (!d) return;
     for (struct dirent *de; l->n < MAX_THEMES && (de = readdir(d));) {
@@ -62,35 +76,20 @@ static void load_folder(Library *l, const char *root, const char *dir, bool buil
         LibTheme *e = realloc(l->e, (l->n + 1) * sizeof *e);
         if (!e) break;
         l->e = e; e += l->n++;
+        int old = built_in ? library_find(before, de->d_name) : -1;
+        if (old >= 0 && before->e[old].built_in) {
+            *e = before->e[old];
+            before->e[old].t.preview = NULL;                     // moved
+            continue;
+        }
         memset(e, 0, sizeof *e);
         snprintf(e->file, sizeof e->file, "%s", de->d_name);
         e->built_in = built_in;
         Theme t;
         uint8_t *data;
         if (library_read(root, e->file, &t, &data, &e->why)) {
-            const uint8_t *small = t.preview;                    // keep the look, not the whole file
-            uint8_t *own = small ? malloc(160 * 90 * 3) : NULL;
-            if (own) memcpy(own, small, 160 * 90 * 3);
-            memcpy(e->t.colours, t.colours, sizeof t.colours);
-            memcpy(e->t.cursor, t.cursor, sizeof t.cursor);
-            memcpy(e->t.icon_colours, t.icon_colours, sizeof t.icon_colours);
-            e->t.title_style = t.title_style; e->t.title_colour = t.title_colour;
-            memcpy(e->t.title_rgb, t.title_rgb, sizeof t.title_rgb);
-            memcpy(e->t.name, t.name, sizeof t.name);
-            memcpy(e->t.author, t.author, sizeof t.author);
-            e->t.shown_tiles = t.shown_tiles;
-            e->t.has_layout = t.has_layout;
-            memcpy(e->t.layout, t.layout, sizeof t.layout);
-            e->t.has_games = t.has_games;
-            memcpy(e->t.games, t.games, sizeof t.games);
-            e->t.game_width = t.game_width; e->t.game_drop = t.game_drop;
-            e->t.bar_screen = t.bar_screen; e->t.bar_thick = t.bar_thick; e->t.bar_border = t.bar_border;
-            memcpy(e->t.border_rgb, t.border_rgb, sizeof t.border_rgb);
-            e->t.preview = own; e->t.preview_strength = t.preview_strength;
-            e->t.has_gradient = t.has_gradient;
-            memcpy(e->t.gradient, t.gradient, sizeof t.gradient);
-            e->t.has_from = t.has_from;
-            memcpy(e->t.from, t.from, sizeof t.from);
+            keep_look(e, &t);
+            e->size = rd32le(data + 8) + 16;                     // theme_parse compared it with the file's
             e->why = NULL;
             free(data);
         }
@@ -101,10 +100,12 @@ static void load_folder(Library *l, const char *root, const char *dir, bool buil
 
 void library_load(Library *l, const char *root) {
     char dir[512];
-    library_free(l);
+    Library before = *l;
+    *l = (Library){.serial = before.serial + 1};
     snprintf(dir, sizeof dir, "%s/" THEMES_DIR, root);
-    load_folder(l, root, dir, false);
-    if (library_built_in) load_folder(l, root, library_built_in, true);
+    load_folder(l, &before, root, dir, false);
+    if (library_built_in) load_folder(l, &before, root, library_built_in, true);
+    library_free(&before);
     if (l->n) qsort(l->e, l->n, sizeof *l->e, by_name);
 }
 
@@ -139,7 +140,14 @@ bool library_store(const char *root, const char *file, const uint8_t *d, size_t 
     if (!f) return fail(why, "cannot write to the SD card");
     bool ok = fwrite(d, 1, n, f) == n;
     ok = fclose(f) == 0 && ok;
-    if (ok) { remove(path); ok = rename(part, path) == 0; }      // FAT: rename does not replace
+    if (ok) {                                                    // FAT: rename does not replace
+        char old[520];
+        snprintf(old, sizeof old, "%s.old", path);
+        remove(old);
+        bool had = rename(path, old) == 0;
+        ok = rename(part, path) == 0;
+        if (had) { if (ok) remove(old); else rename(old, path); }  // the theme that was there stays if the new one cannot
+    }
     if (!ok) { remove(part); return fail(why, "cannot write to the SD card"); }
     return true;
 }

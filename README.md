@@ -22,7 +22,7 @@ look of its successor, in your own colours, icons and HOME layout.
 
 ## Screenshots
 
-**The theme editor**: 64 ready-made themes, 45 of them with a picture (six in pixel art), or change every colour yourself.
+**The theme editor**: 76 ready-made themes, 50 of them with a picture (six in pixel art), or change every colour yourself.
 
 ![Theme editor with the Catppuccin theme](docs/screenshots/editor.png)
 
@@ -47,15 +47,20 @@ test, with another font than the console's.
   settings and more. The light and the dark system theme both work.
 - Changes colours, cursor ring, corners, tile size and spacing, the button bar, and the HOME background: one colour, a
   gradient or your own picture.
-- Replaces the HOME icons: sixteen icon sets, seven styles of the classic icons, or your own pictures. Each moves
+- Replaces the HOME icons: twenty icon sets, seven styles of the classic icons, or your own pictures. Each moves
   in its button's own way when you press it: the gear turns, the shop swings, the controller shakes. For every button
   you can choose another icon, movement and size.
 - Gives the game titles another style (bold, slanted, wide, narrow, spaced or hidden) and colour.
 - Games you have not selected can be smaller, narrower, fainter, lower, tilted or hidden,
   and a game can flip, spin, hop or swing when you select it. The button bar can be thicker, span the whole width, have
   a border, or go without its button names.
-- Draw your own HOME background in the editor, with a mouse, a finger or a pen.
-- Changes **no system file**. Everything goes on the SD card in `atmosphere/contents`, and Atmosphère loads it at boot.
+- Draw your own HOME background in the editor, with a mouse, a finger or a pen, or take all colours from your picture.
+- **Test:** the button bar at a side and the first games at fixed places (a grid, circles, one large game and more). The
+  other games are in All Software. It needs Gen2 Installer 1.5.0.
+- Can change the start-up pictures: hekate's boot logo, Atmosphère's splash screen and the Switch logo. Every ready-made
+  theme but the standard look brings its own. They are optional: Gen2 Installer 1.6.0 uses them only when you turn them on while installing, keeps
+  the old ones and [puts them back](installer/README.md#start-up-pictures).
+- Changes **no system file**. Everything goes on the SD card, all but the start-up pictures in `atmosphere/contents`, and Atmosphère loads it at boot.
 
 > Status: early development. **For firmware 23.5.0 and 23.6.0** (their system files are identical). Other versions are
 > not supported. Many themes and layout options have only been tested on a computer so far. Use it at your own risk and
@@ -117,10 +122,16 @@ Choose one.
 
 1. Pick a ready-made theme on the left, or start from "Standard".
 2. Change it on the right. Each button of the rail opens one kind of setting: **Colours**, **Cursor and dialogs**, and for
-   HOME **Background**, **Games**, **Game title**, **Button bar**, **Icons** and **Top bar**. Or click a part of the preview
-   to open its settings. You can also drag the parts of HOME, except while **Colours** is open.
+   HOME **Background**, **Layout**, **Games**, **Game title**, **Button bar**, **Icons** and **Top bar**. Or click a part of
+   the preview to open its settings. While one of the HOME sections is open you can also drag the parts of HOME.
+   Out of ideas? **Ideas** makes a random theme that can be read (you choose what it keeps), has minimalist looks for the
+   theme you are editing, and takes one part of another theme, such as only its icons.
 3. Switch between "Light theme" and "Dark theme" above the preview: each has its own colours.
-4. **Save preset** keeps it in the editor. The download button saves a theme file you can share.
+4. **Save preset** keeps it in the editor. The download button saves a theme file you can share; drop such a file, or a
+   picture for the background, on the page to open it. Hold the eye button to compare with the theme you started from.
+   Press `?` for the keyboard shortcuts.
+
+The first start draws the pictures of the ready-made themes, which takes about half a minute. You can already work meanwhile.
 
 ### Put it on the console with Gen2 Installer
 
@@ -240,6 +251,7 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
 | `gen2ui/ready.py` | The ready-made themes, and which of them are inside Gen2 Installer |
 | `gen2ui/scenes.py`, `gen2ui/rice_scenes.py`, `gen2ui/pixel_scenes.py`, `gen2ui/scene_art.py` | The pictures of the ready-made themes, drawn from code |
 | `gen2ui/gradient.py` | The gradients for the HOME background |
+| `gen2ui/splash.py`, `gen2ui/ready_splash.py` | The start-up pictures, in the form the console stores them; those of the ready-made themes, drawn from code |
 | `gen2ui/device.py` | Compiles a theme for Gen2 Installer (`.g2t`) |
 | `gen2ui/mtp.py`, `gen2ui/assets/mtp.ps1`, `gen2ui/assets/wpd.cs` | Sends themes to, or installs a build on, a Switch connected over MTP |
 | `installer/` | [Gen2 Installer](installer/README.md), the homebrew app (C) |

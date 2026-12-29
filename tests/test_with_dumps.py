@@ -179,6 +179,60 @@ class HomeLayout(unittest.TestCase):
         self.assertEqual((at['L_BtnSplay'][0], at['P_NavPill'][0]), (30, 0))
         self.assertFalse(flyt.pane(flyt.parts(f['blyt/RdtBtnShop.bflyt']), 'N_Tip')[0] & 1)
 
+    def test_columns(self):
+        """Every touch area on the screen, none on another, and no game moves when the program scrolls."""
+        from struct import unpack_from
+        from gen2ui.patches import home_columns as C, home_layout as H
+        std = self.home()
+
+        def boxes(f, scrolled=0.0):
+            """{pane: (left, bottom, right, top)} on the screen of the touch areas."""
+            hits = {}
+            names = {'L_BtnLR': 'LR', 'L_BtnNoti': 'Ntf', 'L_BtnShop': 'Shop', 'L_BtnPvr': 'Pvr', 'L_BtnSplay': 'Splay',
+                     'L_BtnCtrl': 'Ctrl', 'L_BtnVgc': 'Vgc', 'L_BtnSet': 'Set', 'L_BtnPow': 'Pow', 'L_BtnFlc': 'FullLauncher',
+                     **{'N_Icon_%02d' % i: 'IconGame' for i in range(12)}, **{'L_BtnAccount_%02d' % i: 'MyPage' for i in range(8)}}
+            stack, last = [], (0.0, 0.0, 1.0, 1.0)
+            for t, p in flyt.parts(f['blyt/RdtBase.bflyt']):
+                if t == 'pas1':
+                    stack.append(last)
+                elif t == 'pae1':
+                    stack.pop()
+                elif t in flyt.PANE_TAGS:
+                    X, Y, SX, SY = stack[-1] if stack else (0.0, 0.0, 1.0, 1.0)
+                    (x, y, _), (sx, sy), n = flyt.translate(p), unpack_from('<2f', p, flyt.SCALE), flyt.pane_name(p)
+                    x += scrolled if n == 'N_Game' else 0
+                    last = (X + SX * x, Y + SY * y, SX * sx, SY * sy)
+                    if n in names and (p[0] & 1 or 'Account' in n):          # the program shows the profiles there are
+                        hit = flyt.pane(flyt.parts(f['blyt/RdtBtn%s.bflyt' % names[n]]), 'B_Hit', ('bnd1',))
+                        (hx, hy, _), (w, h) = flyt.translate(hit), flyt.size(hit)
+                        cx, cy, w, h = last[0] + last[2] * hx, last[1] + last[3] * hy, w * last[2] / 2, h * last[3] / 2
+                        hits[n] = (cx - w, cy - h, cx + w, cy + h)
+            return hits
+        grids = [{'style': g, 'count': n, 'rows': r} for g in C.GRIDS for r in (2, 3) for n in range(1, C.MOST[r] + 1)]
+        for where in ({**c, 'side': side} for side in ('left', 'right') for c in (*grids, *({'style': x} for x in C.STYLES if x not in C.GRIDS))):
+            th, f = theme.Theme({'columns': where}), dict(std)
+            H.arrange(f, th.layout, th.games, th.bar)
+            C.arrange(f, th.columns, th.bar)
+            at = boxes(f)
+            self.assertEqual(len(at), len(C.places(th.columns)[0]) + 1 + 9 + 8, where)
+            for n, (x0, y0, x1, y1) in at.items():
+                self.assertTrue(-640 <= x0 and x1 <= 640 and -287 <= y0 and y1 <= 360, (where, n, at[n]))
+                for m, (u0, v0, u1, v1) in at.items():
+                    self.assertFalse(n < m and x0 < u1 - .01 and u0 < x1 - .01 and y0 < v1 - .01 and v0 < y1 - .01, (where, n, m))
+            bar = [(b[1] + b[3]) / 2 for n, b in at.items() if n[:5] == 'L_Btn' and n[5:8] not in ('Acc', 'Flc')]
+            self.assertEqual(len(bar), 9)
+            for n, (x0, y0, x1, y1) in at.items():         # games beside a button; the bar within the height that worked
+                if n[:6] == 'N_Icon' or n == 'L_BtnFlc':
+                    self.assertLess(min(abs((y0 + y1) / 2 - y) for y in bar), 0.01, (where, n))
+                elif 'Account' not in n:
+                    self.assertTrue(-277 <= y0 and y1 <= 223, (where, n, y0, y1))
+            for n, b in boxes(f, 3000.0).items():
+                self.assertTrue(all(abs(x - y) < 0.1 for x, y in zip(b, at[n])), n)
+            window = flyt.pane(flyt.parts(f['blyt/RdtBase.bflyt']), 'N_ScrollWindow')
+            self.assertEqual(flyt.size(window)[0], C.WIDE)
+        for bad in ({'count': 5}, {'rows': 4}, {'count': 4, 'rows': 2}, {'side': 'top'}, {'count': True}, {'style': 'x'}, {'style': 'hero', 'count': 2}):
+            self.assertRaises(theme.ThemeError, theme.Theme, {'columns': bad})
+
     def test_icons(self):
         """Every button with an own icon and colour, on the built archive."""
         import base64

@@ -345,21 +345,15 @@ def _bolt_power(s):
 
 # ---- cozy -------------------------------------------------------------------------------------
 
-def _sprout_blob(s):
-    s.fill(_bezier((20, 11.4), (29, 11.4), (29, 20), (33.4, 25)) + _bezier((33.4, 25), (40, 33), (34, 36), (28, 34.4)) + _bezier((28, 34.4), (23, 36.6), (17, 36.6), (12, 34.4)) +
-           _bezier((12, 34.4), (6, 36), (0, 33), (6.6, 25)) + _bezier((6.6, 25), (11, 20), (11, 11.4), (20, 11.4)))
-    s.line((20, 13), (20, 8.4), pen=2.4)
-    s.oval(15.6, 6.4, 4.6, 2.6, 24)
-    s.oval(24.4, 6.4, 4.6, 2.6, -24)
-    _eyes(s, 20, 21.4, 4.4, 1.4)
-    s.cut_line(*_arc(20, 21.6, 6, 4.6, 25, 155), pen=1.8)
-
-
-def _neighbours(s):
-    s.place(_sprout_blob, 29.4, 13.6, .6)
-    s.place(_sprout_blob, 14.2, 24.4, .9, cut=True)
-    s.cut_dot(14.2, 26, 9)
-    s.place(_sprout_blob, 14.2, 23.8, .74)
+def _cottage(s):
+    """Somebody is at home."""
+    s.fill(_box(25.4, 6.4, 30.6, 16, .8))
+    s.poly([(20, 3.8), (37.4, 19.4), (35.4, 22.4), (4.6, 22.4), (2.6, 19.4)], [3, 1.6, 1.6, 1.6, 1.6])
+    s.fill(_box(7.2, 20, 32.8, 36, 3))
+    s.cut_line((3, 23.6), (37, 23.6), pen=1.9)
+    s.cut([(11.4, 37), (11.4, 30.4), *_arc(15.2, 30.4, 3.8, 3.8, 180, 360), (19, 37)])
+    s.cut_dot(26.2, 30, 2.9)
+    s.cut_dot(20, 14.4, 2.5)
 
 
 def _mailbox(s):
@@ -456,7 +450,7 @@ SETS = {
     'retro': (_dish, _radio, _cash_register, _instant_camera, _link_cable, _joystick, _cartridge, _knob, _rocker),
     'arcade': (_pixel_globe, _pixel_paper, _pixel_bag, _pixel_photo, _pixel_swap, _pixel_pad, _pixel_cartridge, _pixel_gear, _pixel_power),
     'monsters': (_trainers, _spotted, _shop, _monster_photo, _trade, _handheld, _trading_card, _wide_gear, _bolt_power),
-    'cozy': (_neighbours, _mailbox, _market_stall, _pegged_photo, _gift, _soft_pad, _leaf_cards, _tools, _bed),
+    'cozy': (_cottage, _mailbox, _market_stall, _pegged_photo, _gift, _soft_pad, _leaf_cards, _tools, _bed),
 }
 # as rounded.FIT: (scale, middle x, middle y), so that every icon looks as big as the others and sits in the middle
 FIT = {
@@ -466,7 +460,7 @@ FIT = {
     'monsters': {'online': (0.96, 20.0, 20.3), 'news': (0.99, 20.0, 19.2), 'shop': (0.95, 20.0, 20.0),
         'album': (0.93, 20.0, 20.0), 'share': (1.02, 20.0, 20.0), 'controllers': (1.00, 19.9, 19.9),
         'cards': (0.97, 20.0, 20.0), 'settings': (0.97, 20.0, 20.0), 'power': (1.01, 20.0, 20.1)},
-    'cozy': {'online': (0.92, 20.6, 19.8), 'news': (0.98, 20.3, 20.2), 'shop': (0.93, 20.0, 20.2), 'album': (0.89, 20.0, 19.9),
+    'cozy': {'online': (0.95, 20.0, 19.9), 'news': (0.98, 20.3, 20.2), 'shop': (0.93, 20.0, 20.2), 'album': (0.89, 20.0, 19.9),
         'share': (0.98, 20.0, 20.7), 'controllers': (0.99, 20.0, 20.0), 'cards': (0.97, 19.9, 19.4),
         'settings': (0.97, 18.9, 19.3), 'power': (0.94, 19.8, 20.3)},
 }

@@ -42,7 +42,8 @@ static Result section_read(Romfs *r, u64 off, void *dst, u64 size) {
     return rc;
 }
 
-Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, const Keys *k, const char **stage) {
+// Reads the NCA's header and prepares reading its RomFS or ExeFS section.
+static Result open_section(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, const Keys *k, bool exefs, const char **stage) {
     memset(r, 0, sizeof *r);
     r->cs = cs;
     r->cid = *cid;
@@ -68,9 +69,10 @@ Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, cons
     for (int i = 0; i < 4; i++) {
         const u8 *fs = hdr + 0x400 + i * 0x200;
         if (!rd32(hdr + 0x240 + i * 0x10)) continue;
-        if (fs[2] == 0 && fs[3] == 3) { sec = i; break; }   // RomFS, IVFC hashes
+        if (exefs ? fs[2] == 1 && (fs[3] == 2 || fs[3] == 6)    // partition, SHA-256 or SHA3-256 hashes
+                  : fs[2] == 0 && fs[3] == 3) { sec = i; break; }   // RomFS, IVFC hashes
     }
-    if (sec < 0) return fail(stage, "no RomFS section", BAD);
+    if (sec < 0) return fail(stage, exefs ? "no ExeFS section" : "no RomFS section", BAD);
     const u8 *fs = hdr + 0x400 + sec * 0x200;
     if (fs[4] != 3) return fail(stage, "section is not AES-CTR", BAD);
     if (rd64(fs + 0x178 + 8)) return fail(stage, "compressed section", BAD);    // compression table size
@@ -79,8 +81,13 @@ Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, cons
     rc = keys_decrypt_entry(k, kidx, gen, hdr + 0x300 + 2 * 0x10, r->key);  // entry 2: CTR key
     if (R_FAILED(rc)) return fail(stage, "key area key", rc);
     for (int i = 0; i < 8; i++) r->ctr_hi[i] = fs[0x140 + 7 - i];
-    r->base = (u64)rd32(hdr + 0x240 + sec * 0x10) * 0x200 + rd64(fs + 0x90);  // IVFC level 6
+    r->base = (u64)rd32(hdr + 0x240 + sec * 0x10) * 0x200 + rd64(fs + (exefs ? 0x40 : 0x90));  // the data after its hashes; IVFC level 6
+    return 0;
+}
 
+Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, const Keys *k, const char **stage) {
+    Result rc = open_section(r, cs, cid, k, false, stage);
+    if (R_FAILED(rc)) return rc;
     u8 rh[0x50];
     rc = section_read(r, 0, rh, sizeof rh);
     if (R_FAILED(rc)) return fail(stage, "read RomFS header", rc);
@@ -137,6 +144,32 @@ Result romfs_read(Romfs *r, const char *path, u8 **out, u64 *size) {
         *out = buf; *size = sz;
         return 0;
     }
+}
+
+Result exefs_read(NcmContentStorage *cs, const NcmContentId *cid, const Keys *k, const char *name, u8 **out, u64 *size, const char **stage) {
+    Romfs s;
+    u8 h[0x10];
+    Result rc = open_section(&s, cs, cid, k, true, stage);
+    if (R_FAILED(rc)) return rc;
+    if (R_FAILED(rc = section_read(&s, 0, h, sizeof h))) return fail(stage, "read ExeFS header", rc);
+    u32 count = rd32(h + 4), names = rd32(h + 8), table = count * 0x18;
+    if (memcmp(h, "PFS0", 4) || count > 64 || names > 0x10000) return fail(stage, "ExeFS header", BAD);
+    u8 *t = calloc(1, table + names + 1);
+    if (!t) return fail(stage, "out of memory", MAKERESULT(Module_Libnx, LibnxError_OutOfMemory));
+    rc = section_read(&s, sizeof h, t, table + names);
+    u64 off = 0, n = 0;
+    for (u32 i = 0; R_SUCCEEDED(rc) && i < count && !n; i++) {
+        u32 o = rd32(t + 0x18 * i + 16);
+        if (o < names && !strcmp((char *)t + table + o, name)) { off = rd64(t + 0x18 * i); n = rd64(t + 0x18 * i + 8); }
+    }
+    free(t);
+    if (R_FAILED(rc)) return fail(stage, "read ExeFS table", rc);
+    if (!n || n > 64 << 20) return fail(stage, "not in the ExeFS", MAKERESULT(Module_Libnx, LibnxError_NotFound));
+    u8 *d = malloc(n);
+    if (!d) return fail(stage, "out of memory", MAKERESULT(Module_Libnx, LibnxError_OutOfMemory));
+    if (R_FAILED(rc = section_read(&s, sizeof h + table + names + off, d, n))) { free(d); return fail(stage, "read ExeFS file", rc); }
+    *out = d; *size = n;
+    return 0;
 }
 
 #define LIST_PATH 256

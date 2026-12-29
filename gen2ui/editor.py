@@ -12,6 +12,8 @@ must name this address as its host and every API call must carry the token given
 A desktop app can run this as its helper process (`--app`, docs/DESKTOP.md): it reads the address from
 the first line of output and closes the editor by closing its standard input.
 """
+import glob
+import hashlib
 import json
 import os
 import re
@@ -29,8 +31,125 @@ from . import device as console, icons, lan, mtp, theme
 
 ASSETS = os.path.join(os.path.dirname(__file__), 'assets', 'editor')
 FILES = {'allo.woff2': 'font/woff2', 'favicon.ico': 'image/x-icon', 'icon.svg': 'image/svg+xml'}
-MAX_BODY = 4 << 20                          # a theme with a picture and nine icons stays below
+MAX_BODY = 6 << 20                          # a theme with its picture, three start-up pictures and nine icons stays below
 MAX_THEMES = 128 << 20                      # many of them, to send
+
+
+# ---- what takes long to draw is kept in a cache folder: the icon sets (seconds) and the pictures of the ready-made
+# themes (half a minute). The page opens without the latter and asks for them.
+
+def cache_folder():
+    base = os.environ.get('LOCALAPPDATA') if os.name == 'nt' else os.environ.get('XDG_CACHE_HOME')
+    return os.path.join(base or os.path.join(os.path.expanduser('~'), '.cache'), 'gen2ui', 'cache')
+
+
+def _version(*sources):
+    """Changes with the code that draws: a cache of older code is not used."""
+    if getattr(sys, 'frozen', False):
+        at = os.stat(sys.executable)
+        return '%x-%x' % (at.st_size, at.st_mtime_ns)
+    h, here = hashlib.sha1(), os.path.dirname(__file__)
+    for path in sorted(p for s in sources for p in glob.glob(os.path.join(here, s))):
+        with open(path, 'rb') as f:
+            h.update(f.read())
+    return h.hexdigest()[:16]
+
+
+def _write(path, text):
+    """All of the file or nothing: a crash or a full disk does not leave half of it."""
+    data = text.encode()                                    # raises before a file is touched
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    f = tempfile.NamedTemporaryFile(dir=os.path.dirname(path), suffix='.part', delete=False)
+    try:
+        with f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(f.name, path)
+    except BaseException:
+        os.unlink(f.name)
+        raise
+
+
+def _cached(name):
+    """(path, what it holds or None)"""
+    path = os.path.join(cache_folder(), name + '.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            return path, json.load(f)
+    except (OSError, ValueError):
+        return path, None
+
+
+def _cache(path, data):
+    try:
+        for old in glob.glob(os.path.join(glob.escape(os.path.dirname(path)), os.path.basename(path).split('-')[0] + '-*.json')):
+            os.remove(old)
+        _write(path, json.dumps(data))
+    except OSError:                                         # only slower without it
+        pass
+
+
+class _Drawn:
+    """Made once, when it is first asked for."""
+
+    def __init__(self, make):
+        self._make, self._lock, self._made = make, threading.Lock(), None
+
+    def __call__(self):
+        with self._lock:
+            if self._made is None:
+                self._made = self._make()
+            return self._made
+
+
+@_Drawn
+def schema():
+    """theme.schema without the ready-made themes, and the places of every side bar arrangement."""
+    path, data = _cached('schema-' + _version('icon*.py', 'rounded.py', 'theme.py', 'splash.py', 'gradient.py', 'patches/custom_icon.py', 'patches/home_layout.py'))
+    if data is None:
+        data = theme.schema(ready_made=False)
+        _cache(path, data)
+    return {**data, 'columns': columns()}
+
+
+@_Drawn
+def ready_made():
+    from . import scenes
+    if getattr(sys, 'frozen', False):                       # the desktop app has them
+        from . import ready
+        return ready.themes()
+    path, data = _cached('pictures-' + _version('scene*.py', '*_scenes.py', 'ready_splash.py', 'splash.py', 'gradient.py', 'icon*.py', 'rounded.py', 'theme.py'))
+    if isinstance(data, dict):
+        for k, v in data.items():
+            scenes.DRAWN.setdefault(k, v)
+    before = len(scenes.DRAWN)
+    from . import ready                                     # draws those that are missing
+    made = ready.themes()
+    if len(scenes.DRAWN) > before:
+        _cache(path, scenes.DRAWN)
+    return made
+
+
+def columns():
+    """The arrangements with the button bar at a side, for the page: every style there is in patches.home_columns, with
+    the places its preview is drawn from. Places are (x, y, size), px from the middle of the screen, y up."""
+    from .patches import home_columns as C
+    out = {}
+    for style in C.STYLES:
+        grid = style in C.GRIDS
+        rows = range(C.ROWS[1], C.ROWS[2] + 1) if grid else (C.ROWS[0],)
+        for n, count in ((r, c) for r in rows for c in (range(C.COUNT[1], C.MOST[r] + 1) if grid else (C.COUNT[0],))):
+            cols = {'style': style, 'count': count, 'rows': n}
+            look, sides = C.shape(cols), {}
+            for side in ('left', 'right'):
+                games, launcher = C.places({**cols, 'side': side})
+                sides[side] = {'games': games, 'launcher': launcher}
+            out.setdefault(style, []).append({
+                **({'count': count, 'rows': n} if grid else {}), 'standard': (count, n) == (C.COUNT[0], C.ROWS[0]),
+                'size': look['size'], 'font': look['font'], 'title_y': look['title_y'],
+                'bar': [C.button_y({**cols, 'side': 'left'}, i) for i in range(9)], **sides})
+    return {'styles': out, 'round': [s for s in C.STYLES if s in getattr(C, 'CIRCLES', ('round',))], 'bar_x': C.BAR_X, 'bar_scale': C.BAR_SCALE}
 
 
 def presets_folder():
@@ -49,12 +168,26 @@ class Presets:
     is already in the folder; names for new files are made here."""
 
     def __init__(self, folder):
-        self.folder, self._lock = folder, threading.Lock()
+        self.folder, self._lock, self._seen = folder, threading.Lock(), {}
+
+    def _load(self, pid):
+        """The checked theme object of a file, None if it is none. Checking opens its pictures, so only after a change."""
+        try:
+            at = os.stat(self._path(pid))
+            key = at.st_mtime_ns, at.st_size, at.st_ino
+            if self._seen.get(pid, (None,))[0] != key:
+                with open(self._path(pid), encoding='utf-8-sig') as f:       # some Windows editors put a mark before the text
+                    data = json.load(f)
+                theme.Theme(data)
+                self._seen[pid] = key, data
+            return self._seen[pid][1]
+        except (OSError, ValueError, RecursionError):       # not JSON, not a theme
+            return None
 
     def _ids(self):
         try:
             return sorted(f[:-5] for f in os.listdir(self.folder) if f.endswith('.json') and not f.startswith('.'))
-        except FileNotFoundError:
+        except OSError:                                     # not there yet, or not to be read: the page opens all the same
             return []
 
     def _path(self, pid):
@@ -63,13 +196,11 @@ class Presets:
     def _read(self):
         good, bad = [], []
         for pid in self._ids():
-            try:
-                with open(self._path(pid), encoding='utf-8') as f:
-                    data = json.load(f)
-                theme.Theme(data)
-                good.append({'id': pid, 'theme': {'name': '', **data}})
-            except (OSError, ValueError):                   # not JSON, not a theme
+            data = self._load(pid)
+            if data is None:
                 bad.append(pid + '.json')
+            else:
+                good.append({'id': pid, 'theme': {'name': '', **data}})
         good.sort(key=lambda p: (p['theme']['name'] or p['id']).casefold())
         return {'folder': self.folder, 'list': good, 'bad': bad}
 
@@ -80,8 +211,12 @@ class Presets:
     def save(self, pid, data):
         """Write over preset `pid`, or make a new one when there is no such preset."""
         name = theme.Theme(data).name                       # raises ThemeError
+        try:
+            text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+            text.encode()
+        except UnicodeEncodeError:
+            raise theme.ThemeError('The name has a character that cannot be saved. Please type it again.') from None
         with self._lock:
-            os.makedirs(self.folder, exist_ok=True)
             ids = self._ids()
             if pid not in ids:
                 taken = {i.lower() for i in ids}
@@ -92,11 +227,7 @@ class Presets:
                 while pid in taken:
                     n += 1
                     pid = '%s-%d' % (stem, n)
-            part = self._path(pid) + '.part'
-            with open(part, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
-                f.write('\n')
-            os.replace(part, self._path(pid))
+            _write(self._path(pid), text)
             return dict(self._read(), id=pid)
 
     def remove(self, pid):
@@ -255,12 +386,17 @@ def card_zip(themes):
 
 
 def _folder(v):
-    return os.path.abspath(os.path.expanduser(v.strip())) if isinstance(v, str) and v.strip() else None
+    v = v.strip().strip('"').strip() if isinstance(v, str) else ''       # Windows copies paths with quotes around them
+    return os.path.abspath(os.path.expanduser(v)) if v else None
 
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != 'nt'                   # on Windows it would let two editors share one port
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError):               # the page was closed or loaded again meanwhile
+            super().handle_error(request, client_address)
 
 
 def make_server(port=0, folder=None, ns1=None, out=None):
@@ -296,11 +432,12 @@ def make_server(port=0, folder=None, ns1=None, out=None):
             return False
 
         def do_GET(self):
+            self.path = self.path.partition('?')[0]
             if self.path == '/':
                 if self._allowed(False):
                     with open(os.path.join(ASSETS, 'index.html'), encoding='utf-8') as f:
                         page = f.read()
-                    boot = json.dumps({'token': token, 'schema': theme.schema(), 'out': _folder(out) or os.path.abspath('build'),
+                    boot = json.dumps({'token': token, 'schema': schema(), 'out': _folder(out) or os.path.abspath('build'),
                                        'ns1': _folder(ns1) or '',
                                        'presets': presets.read()})
                     self._send(200, page.replace('/*BOOT*/null', boot.replace('<', '\\u003c')).encode(),
@@ -312,54 +449,63 @@ def make_server(port=0, folder=None, ns1=None, out=None):
             elif self.path == '/api/build':
                 if self._allowed(True):
                     self._send(200, builder.status())
+            elif self.path == '/api/ready':                 # drawing them the first time takes long
+                if self._allowed(True):
+                    self._send(200, ready_made())
             else:
                 self._send(404, {'error': 'not found'})
+
+        def _body(self):
+            size = self.headers.get('Content-Length') or ''
+            size, most = int(size) if size.isdecimal() else 0, MAX_THEMES if self.path.startswith('/api/send') else MAX_BODY
+            if size > most:                                 # read all the same: a browser that is still sending shows no answer
+                while size > 0 and (got := len(self.rfile.read(min(size, 1 << 20)))):
+                    size -= got
+                raise theme.ThemeError('This is too large. Themes with smaller pictures fit.')
+            try:
+                data = json.loads(self.rfile.read(size))
+            except (ValueError, RecursionError):
+                raise theme.ThemeError('The editor did not understand the request.') from None
+            if not isinstance(data, dict):
+                raise theme.ThemeError('expected an object')
+            return data
 
         def do_POST(self):
             if not self._allowed(True):
                 return
+            jobs = {'/api/check': self._check, '/api/build': self._build, '/api/devices': self._devices,
+                    '/api/send': lambda d: builder.send(d.get('themes'), _device(d.get('device'))),
+                    '/api/send/zip': lambda d: card_zip(_themes(d.get('themes'))),
+                    '/api/icons': lambda d: icons.read(_folder(d.get('ns1')) or ''),
+                    '/api/icons/ns2': lambda d: icons.read_ns2(_folder(d.get('ns2')) or ''),
+                    '/api/presets': lambda d: presets.save(d.get('id'), d.get('theme')),
+                    '/api/presets/remove': lambda d: presets.remove(d.get('id'))}
+            code = 200
             try:
-                size = int(self.headers.get('Content-Length') or 0)
-                if not 0 < size <= (MAX_THEMES if self.path.startswith('/api/send') else MAX_BODY):
-                    raise theme.ThemeError('The theme is empty or too large.')
-                data = json.loads(self.rfile.read(size))
-                if not isinstance(data, dict):
-                    raise theme.ThemeError('expected an object')
-                answer = {'ok': True}
-                if self.path == '/api/check':
-                    theme.Theme(data.get('theme'))
-                elif self.path == '/api/build':
-                    device = _device(data['device']) if data.get('device') is not None else None
-                    builder.start(data.get('theme'), _folder(data.get('ns1')), _folder(data.get('ns2')),
-                                  _folder(data.get('out')), device)
-                elif self.path == '/api/send':
-                    builder.send(data.get('themes'), _device(data.get('device')))
-                elif self.path == '/api/send/zip':
-                    self._send(200, card_zip(_themes(data.get('themes'))), 'application/zip')
-                    return
-                elif self.path == '/api/devices':
-                    if data.get('address'):
-                        answer = {'list': [lan.ask(data['address'])], 'why': None}
-                    else:
-                        answer = dict(zip(('list', 'why'), devices()))
-                elif self.path == '/api/icons':
-                    answer = icons.read(_folder(data.get('ns1')) or '')
-                elif self.path == '/api/icons/ns2':
-                    answer = icons.read_ns2(_folder(data.get('ns2')) or '')
-                elif self.path == '/api/presets':
-                    answer = presets.save(data.get('id'), data.get('theme'))
-                elif self.path == '/api/presets/remove':
-                    answer = presets.remove(data.get('id'))
+                body = self._body()
+                if self.path in jobs:
+                    answer = jobs[self.path](body) or {'ok': True}
                 else:
-                    self._send(404, {'error': 'not found'})
-                    return
-            except ValueError as e:                         # ThemeError, IconError, MtpError, LanError, bad JSON
-                self._send(400, {'error': str(e)})
-                return
+                    code, answer = 404, {'error': 'not found'}
+            except ConnectionError:
+                raise
+            except ValueError as e:                         # ThemeError, IconError, MtpError, LanError
+                code, answer = 400, {'error': str(e)}
             except OSError as e:
-                self._send(500, {'error': 'Could not change the presets folder: %s' % e})
-                return
-            self._send(200, answer)
+                code, answer = 500, {'error': ('Could not change the presets folder: %s' if self.path.startswith('/api/presets') else '%s') % e}
+            except Exception as e:                          # shown in the page: without an answer it says that the editor is closed
+                code, answer = 500, {'error': 'Something went wrong in the editor (%s: %s).' % (type(e).__name__, e)}
+            self._send(code, answer, *(['application/zip'] if isinstance(answer, bytes) else []))
+
+        def _check(self, d):
+            theme.Theme(d.get('theme'))
+
+        def _build(self, d):
+            builder.start(d.get('theme'), _folder(d.get('ns1')), _folder(d.get('ns2')), _folder(d.get('out')),
+                          _device(d['device']) if d.get('device') is not None else None)
+
+        def _devices(self, d):
+            return {'list': [lan.ask(d['address'])], 'why': None} if d.get('address') else dict(zip(('list', 'why'), devices()))
 
     server = Server(('127.0.0.1', port), Handler)
     server.token, server.builder = token, builder

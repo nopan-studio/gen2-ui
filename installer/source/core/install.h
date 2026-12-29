@@ -1,6 +1,7 @@
 #pragma once
 #include "pack.h"
 #include "parts.h"
+#include "splash.h"
 
 // Install / uninstall / restore on an SD card root ("sdmc:" on the console, a folder in tests).
 typedef bool (*StockReader)(void *ctx, const PackTarget *t, uint8_t **data, size_t *n, const char **why);
@@ -18,6 +19,8 @@ typedef struct {
     uint32_t nstock;
     const Theme *theme;      // installed with the layout parts; NULL: the standard look
     const char *theme_file;  // its name in the library, kept in the install marker
+    LogoFinder logo; void *logo_ctx;     // NULL: the Switch logo cannot be changed
+    uint32_t *splash_failed; // gets a bit for each start-up picture that could not be changed; may be NULL
 } Env;
 
 // Titles that install_parts writes whole: when such a title gets a file, its other stock files go to the

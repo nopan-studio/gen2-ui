@@ -10,7 +10,7 @@ from .icon_themes import _blocks
 from .rounded import _arc, _box, _corners
 
 PIXEL = 2                                                   # on the 40 x 40 grid: three of the console's own pixels
-PITCH, DOT = 2, .97                                         # from dot to dot, and a whole dot's radius
+PITCH, DOT = 2, 1.05                                        # from dot to dot, and a whole dot's radius
 
 
 def _pixels(art):

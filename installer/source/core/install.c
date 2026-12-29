@@ -10,6 +10,7 @@
 #include "prosnd.h"
 
 #define PATHMAX 512
+#define NO_SPLASH "the start-up pictures cannot be put back: try again"
 static bool fail(const char **why, const char *w) { *why = w; return false; }
 
 static void mkparents(const char *path) {
@@ -105,7 +106,7 @@ static bool stock_copy(const Env *e, const char *rel, const char *sd) {
 }
 
 // Copy every managed file that exists (and the flags of their titles) into backups/<name>.
-static bool backup(const Env *e, const Pack *p, const char *name, int *count) {
+static bool copy_managed(const Env *e, const Pack *p, const char *name, int *count) {
     char src[PATHMAX], dst[PATHMAX];
     *count = 0;
     for (uint32_t i = 0; i < p->nmanaged; i++) {
@@ -127,6 +128,26 @@ static bool backup(const Env *e, const Pack *p, const char *name, int *count) {
         if (!write_all(dst, info, (size_t)l)) return false;
     }
     return true;
+}
+
+// A backup cut short (a full SD card) is taken away again: restored later, it would remove the files it lacks.
+static bool backup(const Env *e, const Pack *p, const char *name, int *count) {
+    char path[PATHMAX];
+    snprintf(path, sizeof path, "%s/" DATA_DIR "/backups/%s", e->root, name);
+    bool there = exists(path);                               // the clock was set back: not ours to delete
+    if (copy_managed(e, p, name, count)) return true;
+    if (!there) rm_tree(path);
+    return false;
+}
+
+// From the first file that is changed until the last, what is there is no install of ours: if it stops in
+// between (SD card error, power), the app says so, and the next install makes a backup and writes every file.
+static void forget(const Env *e) {
+    char path[PATHMAX];
+    marker(e, path);
+    remove(path);
+    list_path(e, path);
+    remove(path);
 }
 
 void backup_system(const Env *e, const char *name, char *out, size_t n) {
@@ -349,6 +370,9 @@ static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t 
 bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs *snd, const char **why) {
     char staging[PATHMAX], path[PATHMAX], dst[PATHMAX];
     if (parts & PARTS_LAYOUT) parts |= PART_BIT(PART_BASE);
+    bool pictures = false;
+    for (int i = 0; e->theme && i < SPLASH_COUNT; i++) pictures |= e->theme->splash[i] != NULL;
+    if (!pictures || !(parts & PARTS_LAYOUT)) parts &= ~PART_BIT(PART_STARTUP);
     if ((parts & PARTS_SOUND) && (!snd || !snd->sys || !snd->ovl)) return fail(why, "the Switch 2 sound files are missing");
     if ((parts & PART_BIT(PART_ICONS)) && (!snd || !snd->art)) return fail(why, "the Switch 2 icons are missing");
     if ((parts & PART_BIT(PART_HUD)) && (!snd || !snd->hud)) return fail(why, "the Switch 2 HUD font is missing");
@@ -410,14 +434,14 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
         if (!backup(e, p, e->stamp, &saved)) { rm_tree(staging); free(jobs); free(keep); return fail(why, "backup failed: nothing was changed"); }
     }
     progress(e, nj + 1, total, "installing");
-    list_path(e, path);
-    remove(path);                                            // until this install is complete, nothing counts as ours
-    ok = remove_managed(e, p, keep) || fail(why, "cannot remove old files (restore the backup)");
+    forget(e);
+    const char *stuck = saved ? "cannot move new files in (restore the backup)" : "the install stopped halfway: install again, or remove Gen2 UI";
+    ok = remove_managed(e, p, keep) || fail(why, saved ? "cannot remove old files (restore the backup)" : stuck);
     for (int i = 0; ok && i < nj; i++) {
         snprintf(path, sizeof path, "%s/%s", staging, job_path(&jobs[i]));
         contents(e, job_path(&jobs[i]), dst);
         mkparents(dst);
-        if (!jobs[i].keep && rename(path, dst) != 0) ok = fail(why, "cannot move new files in (restore the backup)");
+        if (!jobs[i].keep && rename(path, dst) != 0) ok = fail(why, stuck);
         flag_of(e, job_path(&jobs[i]), dst);
         if (ok && !exists(dst) && !write_all(dst, "", 0)) ok = fail(why, "cannot write fsmitm.flag");
     }
@@ -426,6 +450,9 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
     tidy_flags(e, p);
     prune_dirs(e, p);
     rm_tree(staging);
+    // the look is complete without them, so a start-up picture that cannot be changed is only told
+    uint32_t failed = splash_apply(e->root, parts & PART_BIT(PART_STARTUP) ? e->theme : NULL, e->sha1, e->logo, e->logo_ctx);
+    if (e->splash_failed) *e->splash_failed = failed;
     marker(e, path);
     char info[192];
     int l = snprintf(info, sizeof info, "basic\nparts %x\n", (unsigned)parts);
@@ -476,19 +503,17 @@ void installed_theme(const Env *e, char *out, size_t n) {
 }
 
 bool uninstall_all(const Env *e, const Pack *p, const char **why) {
-    char name[64], path[PATHMAX];
+    char name[64];
     snprintf(name, sizeof name, "%s", e->stamp);
     int saved;
     progress(e, 0, 3, "backing up current files");
     if (!backup(e, p, name, &saved)) return fail(why, "backup failed: nothing was changed");
+    if (!splash_restore(e->root, e->sha1)) return fail(why, NO_SPLASH);       // before the rest: then this can be tried again
     progress(e, 1, 3, "removing");
+    forget(e);
     if (!remove_managed(e, p, NULL)) return fail(why, "cannot remove files");
     tidy_flags(e, p);
     prune_dirs(e, p);
-    marker(e, path);
-    remove(path);
-    list_path(e, path);
-    remove(path);
     prune_own(e);
     progress(e, 3, 3, "done");
     return true;
@@ -498,24 +523,22 @@ bool restore_backup(const Env *e, const Pack *p, const char *name, const char **
     char src[PATHMAX], dst[PATHMAX], path[PATHMAX];
     snprintf(path, sizeof path, "%s/" DATA_DIR "/backups/%s", e->root, name);
     if (!exists(path)) return fail(why, "backup not found");
+    if (!splash_restore(e->root, e->sha1)) return fail(why, NO_SPLASH);
     progress(e, 0, 2, "removing current files");
+    forget(e);
     if (!remove_managed(e, p, NULL)) return fail(why, "cannot remove files");
     progress(e, 1, 2, "restoring");
     for (uint32_t i = 0; i < p->nmanaged; i++) {
         snprintf(src, sizeof src, "%s/atmosphere/contents/%s", path, p->managed[i]);
         contents(e, p->managed[i], dst);
-        if (exists(src) && !copy_file(src, dst)) return fail(why, "copy failed");
+        if (exists(src) && !copy_file(src, dst)) return fail(why, "not every file could be put back: restore again");
         snprintf(src, sizeof src, "%s/atmosphere/contents/%.16s/fsmitm.flag", path, p->managed[i]);
         flag_of(e, p->managed[i], dst);
-        if (exists(src) && !exists(dst) && !copy_file(src, dst)) return fail(why, "copy failed");
+        if (exists(src) && !exists(dst) && !copy_file(src, dst)) return fail(why, "not every file could be put back: restore again");
     }
-    if (!fill_titles(e)) return fail(why, "copy failed");
+    if (!fill_titles(e)) return fail(why, "not every file could be put back: restore again");
     tidy_flags(e, p);
     prune_dirs(e, p);
-    marker(e, path);
-    remove(path);
-    list_path(e, path);
-    remove(path);
     progress(e, 2, 2, "done");
     return true;
 }
@@ -540,8 +563,16 @@ int list_backups(const Env *e, char names[][32], int max) {
     if (!d) return 0;
     int n = 0;
     struct dirent *de;
-    while (n < max && (de = readdir(d)))
-        if (de->d_name[0] != '.' && strlen(de->d_name) < 32) snprintf(names[n++], 32, "%s", de->d_name);
+    while ((de = readdir(d))) {
+        if (de->d_name[0] == '.' || strlen(de->d_name) >= 32) continue;
+        int at = n;
+        if (n < max) n++;
+        else {                                               // the folder is in no order: keep the newest ones
+            for (int i = at = 0; i < max; i++) if (strcmp(names[i], names[at]) < 0) at = i;
+            if (max < 1 || strcmp(de->d_name, names[at]) <= 0) continue;
+        }
+        snprintf(names[at], 32, "%s", de->d_name);
+    }
     closedir(d);
     qsort(names, n, 32, cmp_desc);
     return n;

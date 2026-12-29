@@ -6,13 +6,14 @@ everyday: things around the house and the arcade, as lines
 cute:     the same with little faces, filled
 
 modern, geometric, formal and glass are in gen2ui.icon_looks; retro, arcade, monsters and cozy in gen2ui.icon_themes;
-space, sea, tiles and shapes in gen2ui.icon_worlds; quest and dots in gen2ui.icon_grids.
+space, sea, tiles and shapes in gen2ui.icon_worlds; quest and dots in gen2ui.icon_grids; oneline, onecut, brush and
+paper in gen2ui.icon_minimal.
 """
 from functools import lru_cache
 
 import numpy as np
 
-from . import icon_grids as grids, icon_looks as looks, icon_themes as themes, icon_worlds as worlds, rounded
+from . import icon_grids as grids, icon_looks as looks, icon_minimal as minimal, icon_themes as themes, icon_worlds as worlds, rounded
 from .icon_art import _Art
 from .icon_themes import _gear
 from .rounded import _arc, _bezier, _box, _corners
@@ -175,7 +176,7 @@ _BUTTONS = tuple(rounded.ICONS)
 SETS = {name: dict(zip(_BUTTONS, draw)) for name, draw in {
     'everyday': (_friends, _newspaper, _storefront, _camera, _nodes, _arcade, _cartridge, _sliders, _plug),
     'cute': (_cloud, _letter, _bag, _snapshot, _present, _kitty_pad, _game, _smiling_gear, _sleepy_moon),
-}.items()} | {name: dict(zip(_BUTTONS, draw)) for name, draw in (looks.SETS | themes.SETS | worlds.SETS | grids.SETS).items()}
+}.items()} | {name: dict(zip(_BUTTONS, draw)) for name, draw in (looks.SETS | themes.SETS | worlds.SETS | grids.SETS | minimal.SETS).items()}
 NAMES = (*rounded.STYLES, *SETS)
 # as rounded.FIT: (scale, middle x, middle y) of drawings that would look too big, small, high or low
 FIT = {
@@ -192,7 +193,7 @@ def icon(button, px, name):
     """(px, px) uint8 coverage of a button's icon in the set `name`."""
     if name not in SETS:
         return rounded.icon(button, px, name)
-    s = _Art(px / rounded.ICON[0], rounded.PEN, FIT.get((name, button)) or (looks.FIT | themes.FIT | worlds.FIT).get(name, {}).get(button, (1, 20, 20)))
+    s = _Art(px / rounded.ICON[0], rounded.PEN, FIT.get((name, button)) or (looks.FIT | themes.FIT | worlds.FIT | minimal.FIT).get(name, {}).get(button, (1, 20, 20)))
     SETS[name][button](s)
     out = np.uint8(np.round(s.coverage() * 255))
     out.flags.writeable = False

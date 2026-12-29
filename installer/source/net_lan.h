@@ -7,6 +7,7 @@ typedef struct {
     char address[16];                        // "192.168.1.20", "" while there is no network
     int received, refused;                   // since the start
     char last[128], why[96];                 // as in UsbMtpInfo
+    char file[64];
 } LanInfo;
 
 Result lan_start(const char *root, const char *version);

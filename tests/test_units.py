@@ -353,7 +353,7 @@ class Themes(unittest.TestCase):
                 for k, rgb in behind.items():
                     self.assertGreaterEqual(contrast(th.shown(b, 'text'), rgb), 4.5, (t['label'], b, k))
                     if k in ('background', 'first', 'second'):
-                        self.assertGreaterEqual(contrast(th.shown(b, 'subtext'), rgb), 3, (t['label'], b, k))
+                        self.assertGreaterEqual(contrast(th.shown(b, 'subtext'), rgb), 4.4, (t['label'], b, k))
                     if k != 'plate' and k != 'card':
                         self.assertGreaterEqual(contrast(th.shown(b, 'accent'), rgb), 3, (t['label'], b, k))
 
@@ -379,7 +379,77 @@ class Themes(unittest.TestCase):
                 behind = black + (white - black) * pixels
                 self.assertGreaterEqual(contrast(th.shown(b, 'text'), behind), 4.5, (name, b))
                 title = th.title_colours[b] if th.title_colours else th.shown(b, 'accent')
-                self.assertGreaterEqual(contrast(title, behind[26:56]), 3, (name, b, 'title'))
+                band = behind if th.columns else behind[26:56]          # a moon at this height: then as well as any text
+                self.assertGreaterEqual(contrast(title, band), min(4.4, contrast(th.shown(b, 'text'), band) - .01), (name, b, 'title'))
+
+    def test_ready_start_up(self):
+        """Every ready-made theme but the standard look has its own start-up pictures, small enough for the installers there are."""
+        from gen2ui import device, ready, ready_splash, splash
+        found = {t['label']: t['theme'].get('splash') for t in ready.themes()}
+        self.assertIsNone(found.pop('Standard'))
+        for name, pictures in found.items():
+            self.assertEqual({*pictures}, {*splash.NAMES}, name)
+        self.assertEqual(len({p['hekate'] for p in found.values()}), len(found))
+        for t in ready.themes():
+            for k, im in theme.Theme({'splash': t['theme'].get('splash', {})}).splash.items():
+                self.assertEqual(im.size, splash.SIZES[k], t['label'])
+                if k == 'logo':                              # the screen around it is black
+                    self.assertEqual(im.getpixel((0, 0)), (0, 0, 0), t['label'])
+        largest = max(ready.themes(), key=lambda t: sum(map(len, t['theme'].get('splash', {}).values())))
+        self.assertLess(len(device.compile_theme(largest['theme'])), 4 << 20)                 # Gen2 Installer 1.5.0 takes no more
+        data = {k: v for k, v in ready.built_in()[0].items() if k != 'splash'}
+        self.assertEqual(ready_splash.pictures(data), ready.built_in()[0]['splash'])
+
+    def test_ready_side_bar(self):
+        """Themes with the bar at a side say so, and none is inside the app."""
+        from gen2ui import ready
+        for t in ready.themes():
+            self.assertEqual(ready.SIDE_BAR in t['label'], 'columns' in t['theme'], t['label'])
+        self.assertFalse(any('columns' in t for t in ready.built_in()))
+
+    def test_columns_reach(self):
+        """Side bar: what is selected can go to every game and button and back, by the nearest touch area in the direction pressed;
+        nothing overlaps, and a title of usual length above a selected game of the open styles meets no other game."""
+        from gen2ui import reach
+        from gen2ui.patches import home_columns as C
+        ways = (1, 0), (-1, 0), (0, 1), (0, -1)
+
+        def next_to(boxes, i, dx, dy):
+            x, y, _, _ = boxes[i]
+            found = []
+            for j, (u, v, _, _) in enumerate(boxes):
+                along, off = (u - x) * dx + (v - y) * dy, abs((u - x) * dy) + abs((v - y) * dx)
+                if along > 1 and off <= 2 * along:
+                    found.append((along + 2 * off, j))
+            return min(found)[1] if found else None
+        styles = [{'style': g, 'count': n, 'rows': r} for g in C.GRIDS for r in C.MOST for n in range(1, C.MOST[r] + 1)]
+        styles += [{'style': s} for s in C.STYLES if s not in C.GRIDS]
+        for cols in ({**s, 'side': side} for s in styles for side in ('left', 'right')):
+            cols = theme.Theme({'columns': cols}).columns
+            look, (games, last), side = C.shape(cols), C.places(cols), -1 if cols['side'] == 'left' else 1
+            self.assertTrue(40 <= look['step'] <= 60 and -60 <= look['middle'] <= 20 and len(games) <= 12, cols)
+            self.assertTrue(all(100 <= w <= 420 for _, _, w in (*games, last)), cols)
+            boxes = [(x, y, w * reach.HIT, w * reach.HIT) for x, y, w in games] + [(last[0], last[1], last[2] / 2, last[2] / 2)]
+            boxes += [(side * C.BAR_X, C.button_y(cols, i), 28, look['step'] / 2 - 1) for i in range(9)]
+            for i, (x, y, w, h) in enumerate(boxes):
+                for u, v, a, b in boxes[:i]:
+                    self.assertTrue(abs(x - u) >= w + a - .01 or abs(y - v) >= h + b - .01, (cols, i))
+            to = [{next_to(boxes, i, *way) for way in ways} - {None} for i in range(len(boxes))]
+            for i in range(len(boxes)):
+                seen, todo = {i}, [i]
+                while todo:
+                    new = to[todo.pop()] - seen
+                    seen |= new
+                    todo += new
+                self.assertEqual(len(seen), len(boxes), (cols, i))
+            if cols['style'] not in ('strip', 'stairs', 'arc', 'gallery'):
+                continue
+            for i, (x, y, w) in enumerate(games):
+                k = w / look['size']
+                middle, half, room = y + k * (look['size'] / 2 + 34 + look['title_y']), k * look['font'] / 2, 85 * k
+                self.assertLess(middle + half, 255, (cols, i))                     # under the profiles
+                for u, v, a, b in boxes[:i] + boxes[i + 1:]:
+                    self.assertTrue(abs(x - u) >= room + a or abs(middle - v) >= half + b, (cols, i))
 
     @staticmethod
     def _arrangements(count):
@@ -503,6 +573,36 @@ class Themes(unittest.TestCase):
                            ({'icon_set': 'cute', 'icons': {'shop': {'size': 50}}}, 2)):
             self.assertEqual(device.compile_theme(t)[4], version, t)
 
+    def test_splash(self):
+        import base64
+        import io
+        import zlib
+        from PIL import Image
+        from gen2ui import device, splash
+
+        def url(im):
+            b = io.BytesIO()
+            im.save(b, 'PNG')
+            return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+        im = Image.new('RGB', (1280, 720), (0, 0, 255))
+        im.paste((255, 0, 0), (0, 0, 40, 40))                                 # the corner at the top left
+        up = Image.frombytes('RGB', (720, 1280), splash.pixels(im, 'hekate'))
+        self.assertEqual((up.getpixel((5, 1270)), up.getpixel((5, 5))), ((255, 0, 0), (0, 0, 255)))      # a quarter to the left
+        wide = Image.frombytes('RGB', splash.LOGO, splash.pixels(im, 'logo'))
+        self.assertEqual((wide.getpixel((154, 5)), wide.getpixel((154, 175))), ((0, 0, 0), (0, 0, 255)))      # whole, on black
+        clear = Image.new('RGBA', splash.LOGO, (255, 255, 255, 0))
+        data = {'splash': {'atmosphere': url(im), 'logo': url(clear)}}
+        self.assertEqual(set(theme.Theme(data).splash), {'atmosphere', 'logo'})
+        self.assertEqual(theme.Theme(data).splash['logo'].getextrema(), ((0, 0),) * 3)
+        out = device.compile_theme(data)
+        at = out.index(b'SPLA')
+        n = int.from_bytes(out[at + 4:at + 8], 'little')
+        self.assertEqual((out[at + 8], zlib.decompress(out[at + 9:at + 8 + n])), (1, splash.pixels(im, 'atmosphere')))
+        self.assertEqual(out[4], 1)                          # optional: an older app does without
+        self.assertEqual(device.compile_theme({'splash': {}})[4], 1)
+        for bad in ({'fusee': url(im)}, {'logo': 'x'}, {'hekate': url(Image.new('RGB', (1300, 20)))}):
+            self.assertRaises(theme.ThemeError, theme.Theme, {'splash': bad})
+
     def test_press_movements(self):
         """Every button has one, at rest at both ends, and the installer's table is the same."""
         import re
@@ -610,6 +710,10 @@ class Lan(unittest.TestCase):
 
 
 class Editor(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        editor.schema()                                                  # draws the icon sets once, so no request waits for it
+
     def setUp(self):
         import tempfile
         import threading
@@ -636,6 +740,65 @@ class Editor(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(self.server.token, page)
         self.assertNotIn('/*BOOT*/null', page)
+        self.assertEqual(self.ask('GET', '/?x')[0], 200)
+
+    def test_page_does_not_wait_for_the_pictures(self):
+        """Drawing the ready-made themes takes half a minute the first time."""
+        import subprocess
+        code = ("import sys, threading; from gen2ui import editor, theme; from unittest import mock\n"
+                "with mock.patch.object(theme, 'schema', return_value={}), mock.patch.object(editor, '_cache'), mock.patch.object(editor, '_cached', return_value=('', None)):\n"
+                "    editor.schema()\nprint('gen2ui.ready' in sys.modules)")
+        run = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True,
+                             cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual(run.stdout.strip(), 'False')
+        from unittest import mock
+        with mock.patch.object(editor, 'ready_made', return_value=[{'label': 'A'}]):
+            self.assertEqual(json.loads(self.ask('GET', '/api/ready')[1]), [{'label': 'A'}])
+        self.assertEqual(self.ask('GET', '/api/ready', token='')[0], 403)
+
+    def test_columns(self):
+        """The page gets the places of every side bar arrangement, and a theme takes each of them."""
+        from gen2ui.patches import home_columns as C
+        got = editor.columns()
+        self.assertEqual(tuple(got['styles']), C.STYLES)
+        for style, found in got['styles'].items():
+            self.assertEqual(sum(v['standard'] for v in found), 1)
+            for v in found:
+                for side in ('left', 'right'):
+                    cols = theme.Theme({'columns': {'style': style, 'side': side, **{k: v[k] for k in ('count', 'rows') if k in v}}}).columns
+                    self.assertEqual((v[side]['games'], v[side]['launcher']), C.places(cols))
+
+    def test_strange_requests(self):
+        """Every request gets an answer in plain words, never a closed connection."""
+        import http.client
+        port = self.server.server_address[1]
+
+        def raw(body, length=None):
+            c = http.client.HTTPConnection('127.0.0.1', port, timeout=20)
+            self.addCleanup(c.close)
+            c.putrequest('POST', '/api/check')
+            c.putheader('X-Token', self.server.token)
+            c.putheader('Content-Length', length or str(len(body)))
+            c.endheaders(body)
+            r = c.getresponse()
+            return r.status, json.loads(r.read())['error']
+        for body in (b'', b'[1]', b'{"theme":', b'\xff\xfe', b'[' * 100000):
+            self.assertEqual(raw(body)[0], 400, body[:20])
+        self.assertEqual(raw(b'{}', 'x')[0], 400)
+        self.assertIn('too large', raw(b' ' * (editor.MAX_BODY + 1))[1])
+        code, d = self.ask('POST', '/api/presets', {'theme': {'name': '\ud800'}})
+        self.assertEqual((code, 'cannot be saved' in d), (400, True))
+        self.assertFalse(os.path.exists(self.presets) and os.listdir(self.presets))                # nothing half written
+        self.assertEqual(editor._folder(' "%s" ' % self.presets), self.presets)
+
+    def test_preset_with_a_mark(self):
+        """A preset that Notepad saved again starts with a byte order mark."""
+        os.makedirs(self.presets)
+        with open(os.path.join(self.presets, 'a.json'), 'w', encoding='utf-8-sig') as f:
+            f.write('{"name": "A"}')
+        d = self.save(theme={'name': 'B'})
+        self.assertEqual(([p['id'] for p in d['list']], d['bad']), (['a', 'b'], []))
+        self.assertEqual(theme.load(os.path.join(self.presets, 'a.json')).name, 'A')
 
     def test_other_sites_kept_out(self):
         self.assertEqual(self.ask('GET', '/', host='evil.example')[0], 403)
@@ -813,7 +976,7 @@ class Editor(unittest.TestCase):
         self.addCleanup(p.kill)
         url = json.loads(p.stdout.readline())['url']
         self.assertNotIn(':%d/' % taken, url)
-        with urllib.request.urlopen(url, timeout=10) as r:
+        with urllib.request.urlopen(url, timeout=60) as r:
             page = r.read().decode()
         self.assertIn(json.dumps(self.presets), page)
         self.assertIn(json.dumps(self.presets + '-app'), page)
