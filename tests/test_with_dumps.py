@@ -207,7 +207,7 @@ class HomeLayout(unittest.TestCase):
 
     def test_columns(self):
         """Every touch area on the screen, none on another, and no game moves when the program scrolls."""
-        from gen2ui.patches import home_columns as C, home_layout as H
+        from gen2ui.patches import footer, home_columns as C, home_layout as H
         std = self.home()
         grids = [{'style': g, 'count': n, 'rows': r} for g in C.GRIDS for r in (2, 3) for n in range(1, C.MOST[r] + 1)]
         for where in ({**c, 'side': side} for side in ('left', 'right') for c in (*grids, *({'style': x} for x in C.STYLES if x not in C.GRIDS))):
@@ -217,7 +217,7 @@ class HomeLayout(unittest.TestCase):
             at = self.boxes(f)
             self.assertEqual(len(at), len(C.places(th.columns)[0]) + 1 + len(th.buttons) + 8, where)
             for n, (x0, y0, x1, y1) in at.items():
-                self.assertTrue(-640 <= x0 and x1 <= 640 and -287 <= y0 and y1 <= 360, (where, n, at[n]))
+                self.assertTrue(-640 <= x0 and x1 <= 640 and footer.ICON[1] + footer.ICON[3] - 360 <= y0 and y1 <= 360, (where, n, at[n]))      # over the footer
                 for m, (u0, v0, u1, v1) in at.items():
                     self.assertFalse(n < m and x0 < u1 - .01 and u0 < x1 - .01 and y0 < v1 - .01 and v0 < y1 - .01, (where, n, m))
             bar = [(b[1] + b[3]) / 2 for n, b in at.items() if n[:5] == 'L_Btn' and n[5:8] not in ('Acc', 'Flc')]

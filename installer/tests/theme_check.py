@@ -133,7 +133,14 @@ def cases():
         yield 'buttons-row-%d' % n, {'buttons': some, 'bar': {'back': 'screen', 'names': n != 4}}
         yield 'buttons-side-%d' % n, {'buttons': some, 'columns': {'style': 'hero', 'side': 'right'}}
         yield 'buttons-top-%d' % n, {'buttons': some, 'columns': {'style': 'library', 'bar': 'top'}}
+    yield 'columns-size', {'columns': {'style': 'shelf', 'bar': 'top', 'size': 217.5}, 'icon_set': 'modern', 'icons': {k: {'size': 55} for k in theme.ICONS}}
     yield 'columns-12', {'columns': {'count': 4, 'rows': 3}, 'layout': {'bar_opacity': 40, 'top_y': 5}, 'icon_set': 'rounded'}
+    # every part at a place the theme chose, with games that stay and with games that scroll
+    yield 'free-grid', {'stage': {'style': 'free', 'size': 150, 'games': [[-430, 90], [-250, 90], [-430, -90], [-250, -90]], 'launcher': [-70, -90], 'button': 60, 'title': 'below',
+                                  'places': {k: [560, 130 - 80 * i] for i, k in enumerate(('news', 'shop', 'album', 'settings', 'power'))},
+                                  'blocks': {'panel': [600, 0, 180, 760]}, 'panel': both(rnd)}, 'buttons': ['news', 'shop', 'album', 'settings', 'power']}
+    yield 'free-row', {'stage': {'style': 'free', 'scroll': True, 'size': 210, 'games': [[0, 60]], 'plates': False, 'way': 'left', 'faces_at': [90, 300], 'people': 3,
+                                 'blocks': {'band': [0, -280, 1320, 200]}}, 'bar': {'names': False}}
     yield 'icon-options', {'icon_set': 'cute', 'icons': {k: options(rnd) for k in theme.ICONS}}
     yield 'moves', {'icon_set': 'solid', 'icons': {k: {'press': m, 'size': 53.7} for k, m in zip(theme.ICONS, [*custom_icon.MOVES][::-1])}}
     for seed in range(1, 7):

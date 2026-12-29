@@ -118,6 +118,80 @@ class Stage(unittest.TestCase):
                 theme.Theme({'stage': {}, **other})
         self.assertEqual(theme.Theme({'stage': {'style': 'pills', 'move': {'games': [500, -500]}}}).stage['move']['games'], (0.0, -10.0))
 
+    @staticmethod
+    def _free(seed, count):
+        """Stage sections with parts anywhere: most cannot be used, some can."""
+        rnd = random.Random(seed)
+        for i in range(count):
+            d = {'style': S.FREE, 'size': rnd.choice((90, 120, 160)), 'button': rnd.choice((44, 64)), 'people': rnd.randint(1, 8), 'way': rnd.choice(tuple(S.FREE_WAYS)),
+                 'scroll': rnd.random() < .4, 'faces': rnd.random() < .6, 'plates': rnd.random() < .5}
+            if i % 3:
+                d['games'] = [[rnd.randint(-560, 560), rnd.randint(-60, 200)] for _ in range(rnd.randint(1, 3))]
+                d['launcher'] = [rnd.randint(-600, 600), rnd.randint(-100, 200)]
+            if i % 4 == 0:
+                d['places'] = {n: [rnd.randint(-560, 560), rnd.choice((-200, -150, 230))] for n in rnd.sample(list(theme.ICONS), 3)}
+            if i % 5 == 0:
+                d['hud'], d['faces_at'] = [rnd.randint(-400, 640), rnd.choice((298, -260))], [rnd.randint(-600, 600), rnd.choice((300, -240))]
+            if rnd.random() < .4:
+                d['blocks'], d['band'] = {'band': [0, -280, 1320, 200]}, {'light': '#112233'}
+            yield {'stage': d, 'buttons': rnd.sample(list(theme.ICONS), rnd.randint(1, 9)), **({'footer': {'shown': False}} if rnd.random() < .3 else {})}
+
+    def test_free(self):
+        """A theme that places every part itself opens only if the console can use it; then it is as sound as the other stages."""
+        good = 0
+        for t in [{'stage': {'style': S.FREE}}, *self._free(5, 700)]:
+            try:
+                d = theme.Theme(t).stage
+            except theme.ThemeError as e:
+                self.assertTrue(str(e).startswith('stage: '), e)
+                continue
+            good += 1
+            boxes = [b for b in S.touch(d) if not (b[0].startswith('profile') and int(b[0][8:]) >= d['people'])]
+            for i, (n, x, y, w, h) in enumerate(boxes):
+                self.assertTrue(d['scroll'] and n.startswith('game') or abs(x) + w / 2 <= 640.1 and abs(y) + h / 2 <= 360.1, (t, n))
+                for m, u, v, a, b in boxes[:i]:
+                    self.assertTrue(abs(x - u) >= (w + a) / 2 - .02 or abs(y - v) >= (h + b) / 2 - .02, (t, n, m))
+        self.assertGreater(good, 60)
+        for wrong, why in (({'games': [[0, 0], [10, 0]]}, 'covers'), ({'hud': [900, 0]}, 'screen'), ({'games': []}, '1 to 12'), ({'people': 2.5}, 'whole'), ({'way': 'in'}, 'way'),
+                           ({'size': 20}, 'size'), ({'games': [[float('nan'), 0]]}, 'numbers'), ({'blocks': {'band': [0, 0, 0, 0]}}, 'width'), ({'move': {}}, 'move'),
+                           ({'scroll': True, 'places': {'news': [-590, -200]}}, 'scroll')):
+            with self.assertRaisesRegex(theme.ThemeError, why, msg=wrong):
+                theme.Theme({'stage': {'style': S.FREE, **wrong}})
+
+    def test_free_page(self):
+        """The page allows what a build allows, draws it at the same places, and finds room for what is in the way."""
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node is not installed')
+        with open(os.path.join(os.path.dirname(editor.__file__), 'assets', 'editor', 'index.html'), encoding='utf-8') as f:
+            code = re.search(r'const STAGE = .*?\n}\n(?=const backColour)', f.read(), re.S).group(0)
+        asked = [{'stage': {'style': S.FREE}, 'buttons': list(theme.ICONS)}, *self._free(6, 500)]
+        script = ('const [S, ask] = JSON.parse(require("fs").readFileSync(0, "utf8")), barKeys = t => t.buttons, iconColour = c => ({light: null, dark: null, ...c});\n%s\n'
+                  'console.log(JSON.stringify(ask.map(t => { const all = {...t, stage: stageOf(t.stage), bar: {names: true}, footer: {icon: null, shown: t.footer?.shown ?? true}};'
+                  'const bad = freeProblem(all), at = stageAt(all), slim = stageSlim(all.stage); return {bad, at, slim, room: makeRoom(all), made: stageSlim(all.stage)}; })));' % code)
+        schema = {'stage': editor.stage(), 'footer': {'icon': footer.ICON, 'hints': footer.HINTS, 'move': footer.MOVE}}
+        got = json.loads(subprocess.run([node, '-e', script], input=json.dumps([schema, asked]), capture_output=True, text=True, check=True).stdout)
+        made = 0
+        for t, page in zip(asked, got, strict=True):
+            try:
+                r = S.resolve(theme.Theme(t).stage)
+            except theme.ThemeError as e:
+                self.assertIsNotNone(page['bad'], (t, e))
+            else:
+                self.assertIsNone(page['bad'], t)
+                self.assertEqual(S.resolve(theme.Theme({**t, 'stage': page['slim']}).stage), r)
+                pairs = [(page['at']['games'], r['games']), ([page['at']['launcher'] or []], [r.get('launcher', ())]), ([[b['x'], b['y'], b['k'], b['w']] for b in page['at']['buttons'].values()], [(*b[:3], b[5]) for b in r['buttons'].values()]),
+                         ([[f['x'], f['y'], f['w'] / 60] for f in page['at']['faces'] or []], [(*p, r['faces']['k']) for p in r['faces']['at']] if r['faces'] else []),
+                         ([[b[k] for k in 'xywh'] for b in page['at']['backs']], [b[:4] for b in r['backs']])]
+                for mine, want in pairs:
+                    self.assertEqual([len(p) for p in mine], [len(p) for p in want], t)
+                    for a, b in zip([n for p in mine for n in p], [n for p in want for n in p]):
+                        self.assertAlmostEqual(a, b, places=6, msg=t)
+            if page['room']:
+                made += 1
+                theme.Theme({**t, 'stage': page['made']})
+        self.assertGreater(made, 400)
+
     def test_page_matches_build(self):
         """The page draws everything where the build puts it, and what it saves of a stage means the same."""
         node = shutil.which('node')

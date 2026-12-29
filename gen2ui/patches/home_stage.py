@@ -8,7 +8,8 @@ Layout (Migush), Chainsaw Layout (KKerim) and Diamond (Akai), all in ThemezerNX/
   layouts. A .g2t file holds the numbers of `resolve` (device.py STAG), so a new stage needs no newer app. The editor's
   stageAt (index.html) does the same arithmetic as `resolve`; tests/test_units.py compares them.
 - the band and the panel are new pictures in BgNml, over the plain background and the theme's picture, with palette
-  entries of their own (BAND_ID, PANEL_ID);
+  entries of their own (BAND_ID, PANEL_ID). Games that scroll would pass over a panel beside them, so such a one (`over`) is
+  drawn a second time in N_System, under the buttons;
 - a button's background is a copy of the bar's own (P_NavPill), inside N_System, so it is over the games and under the icon;
 - a pill is one button whose touch area and cursor are as large as its background. Its name is the tip that otherwise shows
   while the button is selected: the program fades that in and out with two animations, which here keep it visible. They
@@ -20,6 +21,11 @@ Layout (Migush), Chainsaw Layout (KKerim) and Diamond (Akai), all in ThemezerNX/
 - games that scroll keep the way of home_layout, only the row's left end can be further in. The others stay in place as in
   home_columns.
 
+- `free` is the stage without places of our own: the theme says where every game, every button, the profiles, the clock and two
+  coloured blocks are. What the program needs still holds, so `problem` names what is wrong with a theme's places: something off
+  the screen, touch areas that meet, a button the games would scroll for, or a part the cursor cannot get to. The editor keeps
+  the same rules while a part is dragged. For the console it is a stage like the others (STAG), so it needs no newer app.
+
 Numbers are px of a 1280 x 720 screen from its middle, y up.
 """
 from struct import pack_into, unpack_from
@@ -29,12 +35,13 @@ from ..reach import ROW_Y
 from . import home_layout as H
 from .home_columns import IMPORTANT, SQUEEZE, WIDE, hit, launcher
 
-BAND_ID, PANEL_ID = 25, 55                 # palette entries of the band and the panel; the build takes them off the panes that had them
+BAND_ID, PANEL_ID = 25, 116                # palette entries of the band and the panel; the build takes them off the panes that had them
 HUD = (584.0, 298.0)                       # where signal and battery end on the standard HOME
 HUD_W = 284.0                              # from there to the left: the battery, the signal and a clock with AM or PM
 OUT = 20.0                                 # a band goes this far over the screen's edge
 TITLE_ROOM = 68.0                          # from a title over a game to one under it, besides the game's size
 TIP = 0.88                                 # a name's scale, as under the standard bar
+ICON_ROOM = 87.5                           # size of a button's background for an icon of its own size
 FOCUS = 8.0                                # the cursor is this much larger than a button's background
 PILL_ICON, PILL_TEXT, PILL_END = 30.0, 54.0, 20.0      # in a pill: middle of the icon, start of the name; after the name
 # about how wide the names are in English, at the size in a pill (`names` makes room for longer ones)
@@ -73,7 +80,7 @@ STAGES = {
         'buttons': ('album', 'controllers', 'settings', 'power'),
         'faces': {'on': True, 'k': 0.62, 'first': None, 'at': (-585.0, 308.0), 'step': (0.0, -50.0), 'touch': (48.0, 48.0), 'name': (150.0, 0.0)},
         'hud': (-132.0, -323.0), 'status': None, 'lock': (580.0, 300.0),
-        'band': (-532.0, -223.0), 'panel': None, 'pads': (84.0, 0.0), 'bare': {'games': (0.0, -62.0), 'band': (0.0, -62.0), 'hud': (-100.0, 0.0)},
+        'band': (-640.0, -215.0), 'panel': None, 'pads': (84.0, 0.0), 'bare': {'games': (0.0, -62.0), 'band': (0.0, -60.0), 'hud': (-100.0, 0.0)},
         'move': {'games': (0, 0, -6, 180), 'bar': (-14, 14, -10, 20), 'faces': (-14, 14, -10, 10), 'hud': (-10, 0, -8, 16), 'band': (0, 0, -40, 160)}},
     'diamonds': {
         'games': (5, 3, 7), 'size': (95.0, 80.0, 95.0), 'step': (140.0 / 95.0, 73.0 / 95.0), 'y': -195.0, 'title': None, 'turn': 45.0, 'right': 480.0, 'launcher': None,
@@ -84,13 +91,29 @@ STAGES = {
         'band': None, 'panel': None, 'bare': {'hud': (-106.0, 0.0)},
         'move': {'games': (-10, 50, -60, 280), 'bar': (0, 0, -15, 330), 'faces': (0, 200, -40, 20), 'hud': (0, 0, -10, 5)}},
 }
-STYLES = tuple(STAGES)
+FREE = 'free'
+STYLES = (*STAGES, FREE)
+FREE_NUMBERS = {                           # default, lowest, highest
+    'size': (160.0, 90.0, 320.0), 'button': (64.0, 44.0, 100.0), 'face': (48.0, 34.0, 60.0), 'people': (4, 1, 8)}
+FREE_GAP = 14.0                            # between games that scroll
+FREE_WINDOW = (-540.0, 540.0)              # and the ends they scroll between, which hold every button
+FREE_AT = {                                # where everything is until a theme says otherwise
+    'games': tuple((-500.0 + 180 * i, 40.0) for i in range(6)), 'launcher': (556.0, 40.0), 'faces': (-590.0, 300.0), 'hud': HUD,
+    'buttons': {n: (-360.0 + 90 * i, -200.0) for i, n in enumerate(NAME_W)}}
+FREE_WAYS = {'right': (1, 0), 'left': (-1, 0), 'down': (0, -1), 'up': (0, 1)}          # of the profiles, from the first one
+FREE_BLOCKS = {'band': BAND_ID, 'panel': PANEL_ID}
+FREE_TITLES = ('above', 'below')
+RIM = 3.0                                  # a touch area goes this far over what is drawn
 NAMES = (100.0, 80.0, 160.0)               # room for the names in pills, %: default, lowest, highest
 
 
 def room(style):
     """How many buttons there are places for."""
-    return min(9, sum(g['most'] for g in STAGES[style]['groups']))
+    return 9 if style == FREE else min(9, sum(g['most'] for g in STAGES[style]['groups']))
+
+
+def recommended(style):
+    return tuple(NAME_W) if style == FREE else STAGES[style]['buttons']
 
 
 def fit(style, names):
@@ -101,8 +124,8 @@ def fit(style, names):
 
 def layout(v, d):
     """The layout values (theme.Theme.layout) with those the stage decides itself."""
-    s = STAGES[d['style']]
-    return {**v, 'tile_size': d['size'], 'tile_gap': s.get('gap', 14.0), 'row_y': 0.0, 'bar_x': 0.0, 'bar_y': 0.0,
+    gap = FREE_GAP if d['style'] == FREE else STAGES[d['style']].get('gap', 14.0)
+    return {**v, 'tile_size': d['size'], 'tile_gap': gap, 'row_y': 0.0, 'bar_x': 0.0, 'bar_y': 0.0,
             'bar_spacing': H.BAR_STEP, 'top_y': 0.0, 'top_inset': 0.0}
 
 
@@ -113,6 +136,8 @@ def pill_width(name, d, plate):
 
 def resolve(d):
     """The places of everything on HOME for a theme's stage section with every value filled in."""
+    if d['style'] == FREE:
+        return _resolve_free(d)
     s, own, size = STAGES[d['style']], list(d['buttons']), d['size']
     bare = {} if d.get('footer', True) else s.get('bare', {})
 
@@ -186,12 +211,109 @@ def resolve(d):
     return out
 
 
+def _resolve_free(d):
+    size, w, face = d['size'], d['button'], d['face']
+    out = {'scroll': d['scroll'], 'turn': 0.0, 'title': d['title'], 'size': size, 'buttons': {}, 'plates': [], 'held': False,
+           'touch': None if d['scroll'] else (size + 2 * RIM,) * 2}
+    if d['scroll']:
+        out['window'], out['games'] = FREE_WINDOW, [(FREE_WINDOW[0] + size / 2, d['games'][0][1])]
+    else:
+        out['games'], out['launcher'] = [tuple(p) for p in d['games']], (*d['launcher'], launcher_size(size))
+    for n in d['buttons']:
+        x, y = d['places'][n]
+        half = NAME_W[n] / 2 + 14                           # its name, under it or over it, stays on the screen
+        name = (max(half - 640, min(640 - half, x)) - x, (w / 2 + 20) * (1 if y < -270 else -1)) if d['named'] else (None, None)
+        plate = w if d['plates'] else 0.0
+        out['buttons'][n] = (x, y, w / ICON_ROOM, 0.0, 0.0, plate, plate, w + 2 * RIM, w + 2 * RIM, *name)
+    out['plates'] = [(b[0], b[1], b[5], b[6]) for b in out['buttons'].values() if b[5]]
+    x, y = out['hud'] = d['hud']
+    out['lock'] = (x - HUD_W - 22 if x - HUD_W - 22 > -620 else min(x + 22, 620.0), y)
+    out['faces'] = None
+    if d['faces']:
+        (x, y), (dx, dy), step = d['faces_at'], FREE_WAYS[d['way']], face + 12
+        # those there is no room for stay on the screen
+        spots = [(x + i * step * dx, y + i * step * dy) for i in range(8)]
+        spots[d['people']:] = [(max(-610.0, min(610.0, u)), max(-330.0, min(330.0, v))) for u, v in spots[d['people']:]]
+        out['faces'] = {'k': face / 60, 'at': spots, 'touch': (face + 2 * RIM,) * 2,
+                        'name': None if dy or not d['named'] else (0.0, (face / 2 + 20) * (1 if y < 0 else -1))}
+    out['backs'] = [(*d['blocks'][k], FREE_BLOCKS[k]) for k in FREE_BLOCKS if d['blocks'].get(k)]
+    return out
+
+
+def over(r):
+    """The backs beside the row of games that scrolls: the games go under them."""
+    return [b for b in r['backs'] if r['scroll'] and (b[0] + b[2] / 2 <= r['window'][0] or b[0] - b[2] / 2 >= r['window'][1])]
+
+
+def launcher_size(size):
+    """The size of All Software beside games of this size."""
+    return max(80.0, min(160.0, 0.7 * size))
+
+
+def cursors():
+    """Ways the console may choose what a direction selects: its rule is not known, so an arrangement has to work with all.
+    Each takes the boxes [(x, y, half width, half height)], the selected one and the direction."""
+    def ahead(boxes, i, way, wide):
+        x, y, w, h = boxes[i]
+        for j, (u, v, a, b) in enumerate(boxes):
+            along, off = (u - x) * way[0] + (v - y) * way[1], abs((u - x) * way[1]) + abs((v - y) * way[0])
+            beside = off < ((h + b) if way[0] else (w + a))      # their touch areas share a line in this direction
+            if along > 1 and off <= wide * along:
+                yield j, along, off, beside
+
+    def least(cost, wide):
+        return lambda boxes, i, way: min(((cost(along, off, beside), j) for j, along, off, beside in ahead(boxes, i, way, wide)), default=(0, None))[1]
+    return {'weighted': least(lambda along, off, _: along + 2 * off, 2), 'straight': least(lambda along, off, _: along * along + off * off, 2),
+            'in line': least(lambda along, off, beside: (not beside, along + off), 2)}
+
+
+def lost(boxes):
+    """The first box that cannot be reached from another one, or cannot get back, with one of the cursor's possible rules; or None."""
+    for goes in cursors().values():
+        to = [{goes(boxes, i, way) for way in ((1, 0), (-1, 0), (0, 1), (0, -1))} - {None} for i in range(len(boxes))]
+        back = [{i for i, t in enumerate(to) if j in t} for j in range(len(boxes))]
+        for ways in (to, back):                             # all from the first one, and the first one from all
+            seen, todo = {0}, [0]
+            while todo:
+                more = ways[todo.pop()] - seen
+                seen |= more
+                todo += more
+            if len(seen) < len(boxes):
+                return min({*range(len(boxes))} - seen)
+    return None
+
+
+def problem(d, icon=(0.0, 0.0)):
+    """What is wrong with the places of a free stage, in words, or None. icon: how far the footer's console picture is moved."""
+    from .footer import HINTS, ICON
+    parts = [b for b in touch(d) if not (b[0].startswith('profile') and int(b[0][8:]) >= d['people'])]
+    x, y = d['hud']
+    still = [('the clock', x - HUD_W / 2, y, HUD_W, 30.0)]
+    if d['footer']:
+        for name, (left, low, w, h), (dx, dy) in (('the controller icon', ICON, icon), ('the button hints', HINTS, (0.0, 0.0))):
+            still.append((name, left + w / 2 - 640 + dx, low + h / 2 - 360 + dy, w, h))
+    if d['scroll']:                                         # the row goes over the whole screen
+        parts = [b for b in parts if not b[0].startswith('game')] + [('the games', 0.0, d['games'][0][1], 1280.0, d['size'] * 33 / 32)]
+    every = parts + still
+    for i, (n, x, y, w, h) in enumerate(every):
+        if abs(x) + w / 2 > 640.01 or abs(y) + h / 2 > 360.01:
+            return '%s is not on the screen' % n
+        for m, u, v, a, b in every[:i]:
+            if abs(x - u) < (w + a) / 2 - .01 and abs(y - v) < (h + b) / 2 - .01:
+                return '%s covers %s' % (n, m)
+        if d['scroll'] and n in NAME_W and not FREE_WINDOW[0] <= x - w / 2 <= x + w / 2 <= FREE_WINDOW[1]:
+            return 'the games would scroll when %s is selected: it has to be %g px from the side' % (n, 640 - FREE_WINDOW[1])
+    boxes = [b for b in touch(d) if not (b[0].startswith('profile') and int(b[0][8:]) >= d['people'])]
+    i = lost([(x, y, w / 2, h / 2) for _, x, y, w, h in boxes])
+    return None if i is None else 'the D-pad cannot get to %s and back' % boxes[i][0]
+
+
 def touch(d):
-    """[(name, x, y, w, h)] of the touch areas on the screen, for the tests; games that scroll as they are at first."""
+    """[(name, x, y, w, h)] of the touch areas on the screen; games that scroll as they are at first."""
     r = resolve(d)
     out = [('game %d' % i, x, y, *(r['touch'] or (d['size'] * 33 / 32,) * 2)) for i, (x, y) in enumerate(r['games'])]
     if r['scroll']:
-        step = d['size'] + STAGES[d['style']]['gap']
+        step = d['size'] + (FREE_GAP if d['style'] == FREE else STAGES[d['style']]['gap'])
         out += [('game %d' % i, out[0][1] + i * step, *out[0][2:]) for i in range(1, 12) if out[0][1] + i * step < 640]
     else:
         x, y, w = r['launcher']
@@ -268,6 +390,8 @@ def base(lyt, r):
     i = flyt.find(ps, 'pic1', 'P_NavPill')
     data = ps[i + 1][1] if ps[i + 1][0] == 'usd1' else None
     new = []
+    for n, back in enumerate(over(r)):
+        new += _back(pill, 'P_ThemeOver_%02d' % n, back, unpack_from('<H', pill, flyt.MATERIAL)[0])
     for n, (x, y, w, h) in enumerate(r['plates']):
         p = bytearray(pill)
         flyt.set_name(p, 'P_ThemePlate_%02d' % n)
@@ -321,6 +445,20 @@ def _hold(anim, pane):
     return bytes(d)
 
 
+def _back(like, name, back, material):
+    """A band or a panel: a pane with a material like the bar's, and what gives it its colour."""
+    x, y, w, h, colour = back
+    p = bytearray(like)
+    flyt.set_name(p, name)
+    p[2] = 255
+    flyt.set_translate(p, x, y)
+    flyt.set_size(p, w, h)
+    pack_into('<HH', p, flyt.MATERIAL, material, 1)
+    flyt.set_uvs(p, 0, 0, 1, 0, 0, 1, 1, 1)
+    p[flyt.VERTEX_COLORS:flyt.VERTEX_COLORS + 16] = b'\xff' * 16
+    return [('pic1', p), ('usd1', bytearray(usd.build(usd.bind([colour])([]))))]
+
+
 def _behind(files, backs):
     """The band and the panel, in BgNml."""
     from_ps = flyt.parts(files['blyt/RdtBase.bflyt'])
@@ -339,16 +477,8 @@ def _behind(files, backs):
         i = names.index('P_ThemePicture')
     j = i + 2 if ps[i + 1][0] == 'usd1' else i + 1
     new = []
-    for n, (x, y, w, h, colour) in enumerate(backs):
-        p = bytearray(like)
-        flyt.set_name(p, 'P_ThemeBack_%02d' % n)
-        p[2] = 255
-        flyt.set_translate(p, x, y)
-        flyt.set_size(p, w, h)
-        pack_into('<HH', p, flyt.MATERIAL, mi, 1)
-        flyt.set_uvs(p, 0, 0, 1, 0, 0, 1, 1, 1)
-        p[flyt.VERTEX_COLORS:flyt.VERTEX_COLORS + 16] = b'\xff' * 16
-        new += [('pic1', p), ('usd1', bytearray(usd.build(usd.bind([colour])([]))))]
+    for n, back in enumerate(backs):
+        new += _back(like, 'P_ThemeBack_%02d' % n, back, mi)
     ps[j:j] = new
     files[k] = flyt.rebuild(files[k], ps)
 

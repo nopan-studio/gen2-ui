@@ -446,13 +446,15 @@ class Themes(unittest.TestCase):
         styles += [{'style': s} for s in C.STYLES if s not in C.GRIDS]
         rnd = random.Random(3)
         for cols, own in (({**s, 'side': side, 'bar': bar, 'bar_y': rnd.uniform(-70, 70)}, own) for s in styles for side in ('left', 'right') for bar in C.BARS for own in range(1, 10)):
+            cols['size'] = rnd.choice((90, 100, 300, 400, None, rnd.uniform(100, 260))) or C.shape({**{'count': 3, 'rows': 2}, **cols})['size']
             th = theme.Theme({'columns': cols, 'buttons': rnd.sample(list(theme.ICONS), own)})
             cols = th.columns
             look, (games, last), along, step = C.shape(cols), C.places(cols), C.bar_sign(cols), C.step(cols)
             n = len(cols['buttons'])
             self.assertEqual(n, min(own, C.room(cols)))
             self.assertTrue(step >= 46 and len(games) <= 12, cols)
-            self.assertTrue(all(100 <= w <= 420 for _, _, w in (*games, last)), cols)
+            self.assertEqual({w for _, _, w in games}, {look['size']}, cols)     # the console gives no game a size of its own
+            self.assertAlmostEqual(min(x for x, _, _ in games), -max(x for x, _, _ in games))
             boxes = [(x, y, w * reach.HIT, w * reach.HIT) for x, y, w in games] + [(last[0], last[1], last[2] / 2, last[2] / 2)]
             first = len(boxes)
             boxes += [(*C.button_at(cols, i), *((step / 2 - 1, 28) if along else (28, min(step, C.BUTTON_H) / 2 - 1))) for i in range(n)]
@@ -472,7 +474,7 @@ class Themes(unittest.TestCase):
                         seen |= more
                         todo += more
                     self.assertEqual({*range(len(boxes))} - seen, set(), (name, cols, i))
-            if cols['style'] in ('grid', 'round', 'hero'):
+            if cols['style'] in ('grid', 'round'):
                 continue
             for i, (x, y, w) in enumerate(games):
                 k = w / look['size']
@@ -835,7 +837,7 @@ class Editor(unittest.TestCase):
         if not node:
             self.skipTest('node is not installed')
         html = open(os.path.join(os.path.dirname(editor.__file__), 'assets', 'editor', 'index.html'), encoding='utf-8').read()
-        code = re.search(r'const barHeight = .*?\nconst where = ', html, re.S).group(0)[:-len('const where = ')]
+        code = re.search(r'const SIDE = S.columns, .*?\nconst where = ', html, re.S).group(0)[:-len('const where = ')]
         rnd, cases = random.Random(9), []
         for style in ('grid', 'round', 'hero', 'library', 'front', 'shelf', 'strip'):
             for side in ('left', 'right'):
@@ -844,10 +846,13 @@ class Editor(unittest.TestCase):
                         cols = {'style': style, 'side': side, 'bar': bar, 'bar_y': y}
                         if style in C.GRIDS:
                             cols.update(count=rnd.randint(1, 3), rows=rnd.randint(2, 3))
+                        if rnd.random() < .7:
+                            low, high = C.size_limits({'count': 3, 'rows': 2, **cols})
+                            cols['size'] = rnd.uniform(low, high)
                         cases.append(cols)
-        script = ('const SIDE = {along: %s}, variant = c => DATA[c.style].find(v => (v.count === c.count && v.rows === c.rows) || !("rows" in v));\nconst DATA = %s;\n%s\n'
+        script = ('const S = {columns: %s}, stage = null;\n%s\n'
                   'const cases = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(JSON.stringify(cases.map(c => { const lim = alongLimits(c); return [lim, lieAt({ ...c, bar_y: Math.max(lim[0], Math.min(lim[1], c.bar_y)) })]; })));'
-                  % (json.dumps(editor.columns()['along']), json.dumps(editor.columns()['styles']), code))
+                  % (json.dumps(editor.columns()), code))
         got = json.loads(subprocess.run([node, '-e', script], input=json.dumps(cases), capture_output=True, text=True, check=True).stdout)
         for ask, (limits, lay) in zip(cases, got):
             cols = theme.Theme({'columns': {k: v for k, v in ask.items() if k != 'bar_y'}}).columns
@@ -922,6 +927,8 @@ class Editor(unittest.TestCase):
                 for _ in range(6):
                     own = rnd.sample(list(theme.ICONS), rnd.randint(1, 9)) if rnd.random() < .8 else None
                     data = {'columns': {'style': 'grid', **style, 'side': rnd.choice(('left', 'right')), 'bar': bar}} if style is not None else {}
+                    if style is not None and rnd.random() < .6:
+                        data['columns']['size'] = rnd.uniform(90, 270)
                     if own:
                         data['buttons'] = own
                     th = theme.Theme(data)
@@ -932,7 +939,7 @@ class Editor(unittest.TestCase):
         script = ('const S = %s, num = k => S.numbers[k], standard = sect => Object.fromEntries(Object.entries(S.numbers).filter(([k]) => k.startsWith(sect + ".")).map(([k, v]) => [k.slice(sect.length + 1), v[0]]));\n%s\n%s\n'
                   'const cases = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(JSON.stringify(cases.map(c => { const t = { columns: sideBar(c.columns), dock: null, buttons: buttonList(c.buttons), layout: standard("layout"), corners: standard("corners"), bar: standard("bar") }, p = place(t);'
                   ' return Object.fromEntries(KEYS.map((k, i) => [k, p.button(i)]).filter(([, b]) => b).map(([k, b]) => [k, [b.x - 640, 360 - b.y]])); })));'
-                  % (json.dumps({k: v for k, v in editor.schema().items() if k in ('columns', 'dock', 'numbers', 'icons')}), code, place[:place.index('\n}\n') + 3].replace('function place', 'const GAMES_DRAWN = 6; function place')))
+                  % (json.dumps({k: v for k, v in editor.schema().items() if k in ('columns', 'dock', 'stage', 'footer', 'numbers', 'icons')}), code, place[:place.index('\n}\n') + 3].replace('function place', 'const GAMES_DRAWN = 6; function place')))
         got = json.loads(subprocess.run([node, '-'], input=script.replace('JSON.parse(require("fs").readFileSync(0, "utf8"))', json.dumps(cases)), capture_output=True, text=True, check=True).stdout)
         for ask, built, page in zip(cases, want, got):
             self.assertEqual({*built}, {*page}, ask)

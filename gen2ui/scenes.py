@@ -15,7 +15,8 @@ import sys
 import numpy as np
 
 from . import calm_scenes, pixel_scenes, rice_scenes
-from .scene_art import H, W, X, Y, _around, _disc, _glow, _lay, _line, _rgb, _sky, _specks, _stars, _under
+from .rice_scenes import _curve
+from .scene_art import H, W, X, Y, _around, _disc, _drawn, _glow, _lay, _line, _rgb, _sky, _specks, _stars, _under
 
 
 def dunes(c, rnd):
@@ -412,8 +413,165 @@ def dots(c, rnd):
     return im
 
 
+def _lens(x, y, angle, long, wide, n=22):
+    """The outline of a pointed leaf that starts at (x, y) and points along `angle`."""
+    t = np.linspace(0, 1, n)
+    w = wide * np.sin(np.pi * t) ** .85
+    ca, sa = np.cos(angle), np.sin(angle)
+    return [(x + ca * t[i] * long - sa * w[i], y + sa * t[i] * long + ca * w[i]) for i in range(n)] + \
+           [(x + ca * t[i] * long + sa * w[i], y + sa * t[i] * long - ca * w[i]) for i in range(n - 1, -1, -1)]
+
+
+def ghost(c, rnd):
+    """What an electronic paper screen still shows of the page before: lines of text in two columns, very faint."""
+    im = np.empty((H, W, 3), np.float32)
+    im[:] = c[0]
+    boxes = []
+    for x, y0, wide in ((36, 168, 196), (730, 168, 196)):
+        boxes.append((x, y0 - 34, wide * .55, 13))                                     # the heading
+        y = y0
+        while y < 500:
+            if rnd.random() < .14:
+                y += 12
+                continue
+            last = rnd.random() < .16
+            boxes.append((x, y, wide * (rnd.uniform(.25, .65) if last else rnd.choice([1, 1, .97, .94])), 4.5))
+            y += 14
+    _lay(im, c[1], _drawn(lambda p: [p.box(*b) for b in boxes]))
+    _lay(im, c[1], _drawn(lambda p: [p.box(0, 128, W, 1.5), p.box(0, 518, W, 1.5)]) * .7)      # the running head and foot
+    return im
+
+
+def transit(c, rnd):
+    """A map of the lines of a city railway, across the middle of the picture: ground, water, four lines, the white of the
+    stations, their rim. The stations where two lines meet are larger."""
+    im = np.empty((H, W, 3), np.float32)
+    im[:] = c[0]
+    river = _curve((-40, 340), (200, 250), (360, 470), (600, 390), n=40) + _curve((600, 390), (780, 320), (880, 470), (1000, 410), n=40)[1:]
+    _lay(im, c[1], _drawn(lambda p: p.line(river, 56)))
+    lines = (
+        (c[2], ((-20, 280), (140, 280), (220, 200), (420, 200), (500, 120), (700, 120), (780, 200), (980, 200))),
+        (c[3], ((-20, 100), (320, 100), (420, 200), (500, 280), (540, 280), (980, 280))),
+        (c[4], ((160, 100), (220, 160), (220, 200), (220, 300), (300, 380))),
+        (c[5], ((700, 90), (700, 120), (620, 200), (540, 280), (540, 380))),
+    )
+    stops = {}
+    for colour, way in lines:
+        _lay(im, colour, _drawn(lambda p: p.line(way, 8)))
+        for point in way:
+            stops[point] = stops.get(point, 0) + 1
+    for (x, y), n in stops.items():
+        if 0 < x < W and 0 < y < H:
+            r = 12 if n > 1 else 6.5
+            _lay(im, c[7], _drawn(lambda p: p.dot(x, y, r + 3)))
+            _lay(im, c[6], _drawn(lambda p: p.dot(x, y, r)))
+    return im
+
+
+def specimen(c, rnd):
+    """A pressed sprig at each edge, on paper that has yellowed at its edges: paper (2), leaf, vein, stem, a second leaf, shade."""
+    im = _sky(c[:2])
+    _lay(im, c[6], (1 - _glow(480, 270, 520)) * .55)
+    leaves, veins, stems = [], [], []
+
+    def sprig(base, tip, bend, count, long, wide, side=1, tilt=.9):
+        way = _curve(base, (base[0] + bend, base[1] - 120), (tip[0] - bend * .6, tip[1] + 140), tip, n=40)
+        stems.append(way)
+        for k in range(count):
+            at = (k + .6) / (count + .4)
+            i = int(at * (len(way) - 1))
+            (x0, y0), (x1, y1) = way[i], way[min(i + 1, len(way) - 1)]
+            heading = np.arctan2(y1 - y0, x1 - x0)
+            for s in (-1, 1):
+                size = (1.05 - .65 * at) * rnd.uniform(.9, 1.1)
+                a = heading + s * tilt * (.8 + .3 * at) + rnd.normal(0, .06) + (.2 * side if k % 2 == s % 2 else 0)
+                leaves.append((len(leaves) % 2, _lens(x0, y0, a, long * size, wide * size)))
+                veins.append([(x0, y0), (x0 + np.cos(a) * long * size * .86, y0 + np.sin(a) * long * size * .86)])
+        leaves.append((0, _lens(*way[-1], np.arctan2(way[-1][1] - way[-3][1], way[-1][0] - way[-3][0]), long * .5, wide * .55)))
+    sprig((70, 600), (150, 40), 90, 8, 120, 24)
+    sprig((900, 600), (800, 90), -70, 11, 78, 15, -1, .62)
+    _lay(im, c[4], _drawn(lambda p: [p.line(w, 3.2) for w in stems]))
+    for k, colour in enumerate((c[2], c[5])):
+        _lay(im, colour, _drawn(lambda p: [p.area(poly) for kind, poly in leaves if kind == k]))
+    _lay(im, c[3], _drawn(lambda p: [p.line(v, 1.5) for v in veins]) * .8)
+    return im
+
+
+def overprint(c, rnd):
+    """Two inks printed one over the other on paper, the second a little off: paper, then what each ink lets through of the
+    paper's light. Where they meet they mix."""
+    def cover(distance, turn):                              # a printed edge is never quite straight, and a large area never quite even
+        edge = 1.6 * (np.sin(Y / 11 + turn) + np.sin(X / 17 + 2 * turn) + np.sin((X + Y) / 7 + 3 * turn)) / 3
+        return np.clip(distance + edge + .5, 0, 1) * (.93 + .07 * np.sin(X / 37 + Y / 23 + turn))
+    first = cover(np.maximum(_disc(905, 480, 240), _disc(40, 560, 150)), 1)
+    second = cover(np.maximum(_disc(70, 530, 230), _disc(770, 560, 150)), 4)
+    second = np.roll(second, (-5, 7), (0, 1))                # printed a little off
+    grain = .95 + .05 * rnd.random((H, W))
+    paper = np.empty((H, W, 3), np.float32)
+    paper[:] = c[0]
+    return paper * grain[..., None] * (1 - (1 - c[1] / 255) * first[..., None]) * (1 - (1 - c[2] / 255) * second[..., None])
+
+
+def vessels(c, rnd):
+    """Pots on a table before a wall, lit from the left: wall (2), table, the shadow, then a light and a shaded colour for each pot."""
+    im = _sky(c[:2], 380)
+    _lay(im, c[2], Y - 404 + .5)
+
+    def pot(x, base, high, width, light, shade):
+        t = np.clip((base - Y) / high, 0, 1)
+        half = width(t) * high
+        nx = np.clip((X - x) / np.maximum(half, 1), -1, 1)
+        body = np.minimum(half - np.abs(X - x), np.minimum(Y - (base - high), base - Y)) + .5
+        dark = np.clip(.5 + .62 * nx, 0, 1) ** 1.3 + .12 * np.exp(-((nx - .93) / .08) ** 2)           # the light comes from the left
+        _lay(im, c[3], np.exp(-((Y - base - 3) / 9) ** 2) * np.clip(1 - np.abs(X - x - half.max() * .55) / (half.max() * 1.7), 0, 1) * .55)
+        _lay(im, light + (shade - light) * np.clip(dark, 0, 1)[..., None], body)
+
+    def bottle(t, belly=.3, neck=.075):
+        u = np.clip(t / .74, 0, 1)
+        body = np.clip(np.sin(np.pi * (.2 + .8 * u)), 0, None) ** .9
+        return np.where(t < .74, neck + (belly - neck) * body, neck + .02 * (t - .74) / .26)
+    pot(800, 470, 270, bottle, c[4], c[5])
+    pot(655, 456, 140, lambda t: bottle(t, .4, .17), c[6], c[7])
+    pot(900, 462, 80, lambda t: .3 + .17 * t ** 1.3, c[8], c[9])
+    return im
+
+
+def twill(c, rnd):
+    """Woven cloth with a seam across it and two rows of stitches: threads (2), the shade of the seam, the stitching."""
+    ridge = .5 + .5 * np.sin((X + Y) * 2 * np.pi / 10 + .8 * np.sin(X / 70 + Y / 130))           # the twill's diagonal, a little uneven
+    warp = np.interp(X[0], np.arange(0, W + 40, 40), rnd.random(W // 40 + 1))[None, :] * .35 + .65      # threads that are lighter or darker, in bands
+    im = c[0] + (c[1] - c[0]) * (ridge * warp)[..., None]
+    for y in (84, 482):
+        _lay(im, c[2], np.exp(-((Y - y) / 2.4) ** 2) * .55)                         # the fold of the seam
+        _lay(im, c[1], np.exp(-((Y - y - 4) / 2.2) ** 2) * .5)
+        for dy in (-11, 12):
+            at = y + dy
+            _lay(im, c[3], _drawn(lambda p: [p.box(x, at - 1.8, 17, 3.6) for x in np.arange(-3 + 6 * (dy > 0), W, 25)]))
+            _lay(im, c[2], _drawn(lambda p: [p.box(x, at + 1.8, 17, 1.6) for x in np.arange(-3 + 6 * (dy > 0), W, 25)]) * .5)
+    return im
+
+
+def citrus(c, rnd):
+    """Two halves of fruit, cut across and cropped by the edge: the ground, then rind, pith and flesh of each."""
+    im = np.empty((H, W, 3), np.float32)
+    im[:] = c[0]
+
+    def half(x, y, r, segments, rind, pith, flesh, light):
+        d, a = np.hypot(X - x, Y - y), np.arctan2(Y - y, X - x)
+        _lay(im, rind, r - d + .5)
+        _lay(im, pith, r * .93 - d + .5)
+        _lay(im, flesh, r * .84 - d + .5)
+        f = (a / (2 * np.pi) * segments) % 1
+        _lay(im, pith, (3.4 - np.minimum(f, 1 - f) * 2 * np.pi * d / segments) * np.clip((r * .84 - d) / 2, 0, 1))
+        _lay(im, light, np.clip(1 - np.abs(((a * segments * 3 / (2 * np.pi)) % 1) - .5) * 4, 0, 1) * np.clip((r * .82 - d) / 40, 0, 1) * .35)
+        _lay(im, pith, r * .07 - d + .5)
+    half(900, 500, 250, 10, c[1], c[2], c[3], c[4])
+    half(60, 430, 150, 8, c[5], c[6], c[7], c[8])
+    return im
+
+
 SCENES = {f.__name__: f for f in (dunes, peaks, sea, sunset, city, aurora, icebergs, forest, shapes, ribbons, planets, reef, blossom, grid, hills,
-                                  snow, scales, crystal, galaxy, contours, leaves, dots)} | pixel_scenes.SCENES | rice_scenes.SCENES | calm_scenes.SCENES
+                                  snow, scales, crystal, galaxy, contours, leaves, dots, ghost, transit, specimen, overprint, vessels, twill, citrus)} | pixel_scenes.SCENES | rice_scenes.SCENES | calm_scenes.SCENES
 
 
 DRAWN = {}                                                  # the pictures so far

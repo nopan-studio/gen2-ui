@@ -29,3 +29,7 @@ $B $PACK $ST $R uninstall > /dev/null
 $B $PACK $ST $R parts 6 > /dev/null                    # HOME + lock screen only
 [ -e $C/010000000000081E/romfs/lyt/ColorTable ] && [ -e $C/0100000000001000/romfs/lyt/ResidentMenu.szs ] && [ ! -e $C/0100000000001000/romfs/lyt/Set.szs ] && \
     [ ! -e $C/0100000000001007 ] && echo "parts: HOME, lock screen and palette only"
+# A start-up picture that cannot be put back is told and does not stop the removal; what is kept of it stays
+mkdir -p $R/switch/gen2/splash; echo note > $R/switch/gen2/splash/atmosphere.bin; echo old > $R/switch/gen2/splash/package3-splash.bin
+$B $PACK $ST $R uninstall > /dev/null && [ ! -e $C/0100000000001000 ] && [ -e $R/switch/gen2/splash/package3-splash.bin ] && \
+    echo "uninstall: not stopped by a start-up picture"

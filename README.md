@@ -22,13 +22,13 @@ look of its successor, in your own colours, icons and HOME layout.
 
 ## Screenshots
 
-**The theme editor**: 76 ready-made themes, 50 of them with a picture (six in pixel art), or change every colour yourself.
+**The theme editor**: 100 ready-made themes, 57 of them with a picture (six in pixel art), or change every colour yourself.
 
 ![Theme editor with the Catppuccin theme](docs/screenshots/editor.png)
 
-| Games | Buttons |
+| Start: a colour, then a design | Check: every screen, light and dark |
 | --- | --- |
-| ![Games section](docs/screenshots/editor-layout.png) | ![Buttons section, with the button bar at a side](docs/screenshots/editor-icons.png) |
+| ![Start, with designs made from one colour](docs/screenshots/editor-start.png) | ![Check, with every screen in both console themes](docs/screenshots/editor-check.png) |
 | **Ready-made themes** | **Send to Switch** |
 | ![Ready-made themes](docs/screenshots/gallery.png) | ![Send to Switch window](docs/screenshots/send.png) |
 
@@ -56,18 +56,24 @@ test, with another font than the console's.
   a border, or go without its button names.
 - Draw your own HOME background in the editor, with a mouse, a finger or a pen, or take all colours from your picture.
 - The button bar at a side, along the top or along the bottom, and the first games at fixed places: seven
-  arrangements, such as a grid, circles, a shelf or one large game. The other games are in All Software. The first and
-  the last button of a side bar always have a game or All Software beside them, so the D-pad reaches them. A bar along
-  the top or the bottom moves up and down, and stops where the games or the edge of the screen would meet it. The editor holds
+  arrangements, such as a grid, circles, a shelf or one game over a row. The other games are in All Software. The games are in
+  the middle of the screen. A slider makes them all larger or smaller, and ends where they would meet a title, the bar or the
+  edge of the screen; the console gives no single game a size of its own. The first and the last button of a side bar always
+  have a game or All Software beside them, so the D-pad reaches them. A bar along the top or the bottom moves up and down, and
+  stops where the games or the edge of the screen would meet it. The editor holds
   back what would make the cursor fight with the bar, and says so under the picture. It needs Gen2 Installer 1.8.0.
 - Choose the HOME buttons and their order, in every arrangement. The standard row has all nine. A bar at a side has room for
   six to nine, depending on the arrangement, and starts with the five to seven recommended ones. Your own choice stays when
   you change the arrangement. If too many are chosen, the least important ones are left out, and the editor names them.
 - Four layouts with every part in a place of its own (Layout, Arrangement): “Named buttons” (buttons with their name in
-  them, and a second, smaller group), “Side panel” (a coloured panel with the profiles and buttons), “Bottom band” (a few
+  them, and a second, smaller group), “Side panel” (a coloured panel with the profiles and buttons; the games go under it from Gen2 Installer 1.9.1 on), “Bottom band” (a few
   games on a coloured band, the clock in it) and “Diamonds” (games turned by 45 degrees). You can drag the
   games, each group of buttons, the profiles and the clock, and choose the colours of the band and the panel. It needs
   Gen2 Installer 1.9.0.
+- The “Free” layout (Layout, Arrangement): put every game, every button, the profiles and the clock where you want them, starting
+  from the arrangement you have now. Drag a part, or hold Shift to move all games or all buttons; parts line up with each other.
+  Choose 1 to 12 games at fixed places or a row that scrolls, their size, and up to two coloured blocks behind them. The editor
+  does not let a part cover another one, leave the screen or get out of the D-pad's reach. It needs Gen2 Installer 1.9.0.
 - The controller icon at the bottom left can be dragged to any place, in every layout, or hidden together with the
   button hints. The console has one footer for HOME and System Settings, so both change. It needs Gen2 Installer 1.9.0.
 - The “Dock” layout: a row of small games, and a bar with only the buttons you choose. The bar goes over the
@@ -75,7 +81,7 @@ test, with another font than the console's.
   set with sliders or by dragging; whatever would cover another touch area, or put one out of the D-pad's reach, moves out
   of the way. Eleven ready arrangements (Dock, Bar below, Compact, Deck, Cinema and more) are a start for the
   sliders. It needs Gen2 Installer 1.7.1.
-- Thirty-six of the ready-made themes use these arrangements.
+- Forty-four of the ready-made themes use arrangements of this kind (side bar, dock or own places).
 - Can change the start-up pictures: hekate's boot logo, Atmosphère's splash screen and the Switch logo. Every ready-made
   theme but the standard look brings its own. They are optional: Gen2 Installer 1.6.0 uses them only when you turn them on while installing, keeps
   the old ones and [puts them back](installer/README.md#start-up-pictures).
@@ -139,16 +145,21 @@ Choose one.
 
 ### Make a theme
 
-1. Pick a ready-made theme from **Themes** below the preview, or start from "Standard". Your own presets are there too.
-2. Change it on the left. For HOME there are **Layout** (the arrangement, and every size and place), **Buttons** (the
-   buttons, their icon set and the bar behind them), **Games** (the tiles and the title) and **Background**. **Colours** and
-   **Cursor, dialogs** are for every screen, and **Start-up** has the pictures shown while the console starts. Or click a
-   part of the preview to open its settings. While **Layout** is open you can also drag the parts of HOME.
-   **Buttons** also hides buttons and puts them in another order: drag a row, or an icon in the preview.
-   Out of ideas? **Ideas** makes a random theme that can be read (you choose what it keeps), has minimalist looks for the
-   theme you are editing, and takes one part of another theme, such as only its icons.
-3. Switch between "Light theme" and "Dark theme" above the preview: each has its own colours.
-4. **Save preset** keeps it in the editor. The download button saves a theme file you can share; drop such a file, or a
+The steps are on the left, from **Start** to **Check**. You can take them in any order; a dot marks the ones your theme changes.
+
+1. **Start**. *New*: pick a colour, then one of ten designs made from it, or start from a picture. *Themes*: the ready-made
+   ones and your own presets. *Remix*: a random theme that can be read (you choose what it keeps), minimalist looks for the
+   theme you are editing, or one part of another theme, such as only its icons.
+2. **Colours**. One hue and a strength colour the whole palette, light and dark. Then change single colours, there or in the
+   palette under the preview, which is always at hand. **Match** makes the light theme from the dark one, or the other way round.
+3. The rest of the design: **Background**, **Layout** (the arrangement, and every size and place), **Buttons** (the buttons,
+   their icon set and the bar behind them), **Games** (the tiles and the title), **Cursor, dialogs** and **Start-up** (the
+   pictures shown while the console starts). Or click a part of the preview to open its settings. While **Layout** is open
+   you can also drag the parts of HOME. **Buttons** also hides buttons and puts them in another order: drag a row, or an icon
+   in the preview.
+4. **Check** shows every screen in light and dark at once, and lists what is left to do: colours that are hard to read, a
+   theme that has only one of its two sides, parts the D-pad cannot reach, and the Gen2 Installer version it needs.
+5. **Save preset** keeps the theme in the editor. The download button saves a theme file you can share; drop such a file, or a
    picture for the background, on the page to open it. Hold the eye button to compare with the theme you started from.
    Press `?` for the keyboard shortcuts.
 
@@ -310,7 +321,7 @@ theme file format is described in [`gen2ui/theme.py`](gen2ui/theme.py).
   Oxocarbon, Poimandres, Iceberg, Zenburn, Shades of Purple, Andromeda, Vesper, Everblush, Osaka Jade, Miasma, Monokai
   Pro Ristretto, Omarchy's Ethereal, Hackerman and Matte Black, Nightfox, Carbonfox, Eldritch, Cyberdream, Melange,
   Challenger Deep, Fairyfloss, Firewatch, Decay and Aura, of Google's Material Design 3 ("Material You") and of Apple's
-  iOS; `gen2ui/ready.py` links to each. The pictures are our own drawings. Google, Apple and Nothing have no part in
+  iOS; `gen2ui/ready.py` links to each. Ten of the themes (Broadsheet, Paperwhite, Transit, Herbarium, Two Ink, Unstyled, Ceramic, Large Print, Selvedge, Citrus) are our own designs and borrow no colours. The pictures are our own drawings. Google, Apple and Nothing have no part in
   this project.
 - Thanks to 761699368 (moderator, tekqart forum) and haydn213 for their help
   with testing 2on1 UI.

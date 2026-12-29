@@ -1007,7 +1007,6 @@ static const char *const MSG[][LANG_COUNT] = {
     {"cannot remove old files (restore the backup)", "无法删除旧文件（请恢复备份）", "古いファイルを削除できません（バックアップを復元してください）", "Alte Dateien können nicht entfernt werden (Backup wiederherstellen)", "Impossible de supprimer les anciens fichiers (restaure la sauvegarde)"},
     {"cannot move new files in (restore the backup)", "无法放入新文件（请恢复备份）", "新しいファイルを置けません（バックアップを復元してください）", "Neue Dateien können nicht abgelegt werden (Backup wiederherstellen)", "Impossible de mettre en place les nouveaux fichiers (restaure la sauvegarde)"},
     {"cannot write fsmitm.flag", "无法写入 fsmitm.flag", "fsmitm.flag を書き込めません", "fsmitm.flag kann nicht geschrieben werden", "Impossible d'écrire fsmitm.flag"},
-    {"the start-up pictures cannot be put back: try again", "无法恢复启动画面：请重试", "起動画面を元に戻せません。もう一度お試しください", "Die Startbilder können nicht zurückgesetzt werden: Versuche es noch einmal", "Impossible de rétablir les images de démarrage : réessaie"},
     {"cannot remove files", "无法删除文件", "ファイルを削除できません", "Dateien können nicht entfernt werden", "Impossible de supprimer les fichiers"},
     {"backup not found", "找不到备份", "バックアップが見つかりません", "Backup nicht gefunden", "Sauvegarde introuvable"},
     {"not every file could be put back: restore again", "有文件未能放回：请重新恢复", "一部のファイルを戻せませんでした。もう一度復元してください", "Nicht alle Dateien konnten zurückgespielt werden: Stelle das Backup noch einmal wieder her", "Certains fichiers n'ont pas pu être remis en place : restaure à nouveau la sauvegarde"},

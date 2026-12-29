@@ -17,10 +17,12 @@ have a game or All Software beside them, whatever up and down do there. The othe
 many fit as leave STEP px from one to the next (`room`). A theme that names no buttons gets the recommended ones (`recommended`).
 
 The bar can also lie along the top or the bottom (`bar`: H_STEP apart at most, H_SCALE, H_Y from the middle). The places of the games
-are then those of the arrangement, moved to the middle of the screen and up or down until they and their titles are
+are then those of the arrangement, moved up or down until they and their titles are
 between the bar and the other edge (`places`), and the bar can be moved up or down (`bar_y`, within `along_limits`); an
 arrangement that does not fit there is not offered with that bar. It is never longer than H_HALF_LONG each way: the clock and the
 footer's hints are beside it.
+
+The theme can make the games larger or smaller (`size`, within `size_limits`). Whatever the bar does, the games together are in the middle of the screen across; All Software is beside them (`_side_places`).
 
 So only the first games are on HOME, newest first; the others are in All Software. Where the games are is the style
 (STYLES): grid and round are `count` x `rows` games, row by row; the others have fixed places. The line "switch user" under a game has no room and is hidden.
@@ -47,27 +49,30 @@ SHAPES = {
     # grid and round, by rows; across: between two games
     2: dict(high=108.0, low=-186.0, size=208.0, across=20.0, font=24.0, title_y=-6.0, launcher=150.0),
     3: dict(high=152.0, low=-224.0, size=129.0, across=22.0, font=18.0, title_y=-12.0, launcher=120.0),
-    # places: (x, height from 0: `high` to 1: `low`, size if another) of the games, the last one of All Software.
-    # Nearest to the bar (at the left as written here) is something at both ends, 0 and 1, and nothing is between them and the bar
-    # hero: the title of the large game grows with it, so that game is in the middle, where a long one has room
-    'hero': dict(high=122.0, low=-192.0, size=180.0, font=18.0, title_y=-12.0, launcher=120.0,
-                 places=((40, .5, 392.0), (-266, 0), (358, 0), (-266, 1), (358, 1), (532, 1))),
-    # shelf: All Software is over the first game
-    'shelf': dict(high=140.0, low=-190.0, size=190.0, font=24.0, title_y=-6.0, launcher=120.0,
-                  places=((-274, 1), (-68, 1), (138, 1), (344, 1), (-274, 0))),
-    # strip: one large game over a thin row
-    'strip': dict(high=58.0, low=-236.0, size=110.0, font=18.0, title_y=-12.0, launcher=120.0,
-                  places=((40, 0, 248.0), (-274, 1), (-117, 1), (40, 1), (197, 1), (354, 1), (-274, 0))),
-    # front: a front page: one large game, three beside it, a row under them
-    'front': dict(high=66.0, low=-228.0, size=129.0, font=18.0, title_y=-12.0, launcher=120.0,
-                  places=((-210, 0, 250.0), (30, 0), (190, 0), (350, 0), (-270, 1), (-110, 1), (50, 1), (210, 1), (370, 1))),
+    # places: (column from the middle, height from 0: `high` to 1: `low`) of the games. All Software is after the last one, or over the
+    # first game of the row (ENDS). Nearest to the bar is something at both ends, 0 and 1, and nothing is between them and the bar
+    # All games are as large as each other: a console takes only the place from N_Icon_00 and the others, not a scale (seen on one)
+    # hero: three games over two
+    'hero': dict(high=112.0, low=-190.0, size=200.0, across=22.0, font=22.0, title_y=-6.0, launcher=120.0,
+                 places=((-1, 0), (0, 0), (1, 0), (-.5, 1), (.5, 1))),
+    'shelf': dict(high=140.0, low=-190.0, size=190.0, across=16.0, font=21.0, title_y=-6.0, launcher=120.0,
+                  places=((-1.5, 1), (-.5, 1), (.5, 1), (1.5, 1))),
+    # strip: one game over a row; larger than `most` the D-pad does not find All Software from every button of a bar at a side
+    'strip': dict(most=172.0, high=134.0, low=-210.0, size=150.0, across=12.0, font=18.0, title_y=-12.0, launcher=120.0,
+                  places=((0, 0), (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1))),
+    # front: eight games in two rows
+    'front': dict(high=126.0, low=-198.0, size=168.0, across=16.0, font=18.0, title_y=-12.0, launcher=120.0,
+                  places=tuple((x, i) for i in (0, 1) for x in (-1.5, -.5, .5, 1.5))),
     # library: ten games in two rows
-    'library': dict(high=138.0, low=-216.0, size=144.0, font=20.0, title_y=-8.0, launcher=110.0,
-                    places=(*((x, i) for i in (0, 1) for x in (-274, -111, 52, 215, 378)), (530, .5))),
+    'library': dict(high=138.0, low=-216.0, size=144.0, across=19.0, font=20.0, title_y=-8.0, launcher=110.0,
+                    places=tuple((x, i) for i in (0, 1) for x in range(-2, 3))),
 }
 STYLES = ('grid', 'round', *(k for k in SHAPES if isinstance(k, str)))
 GRIDS = ('grid', 'round')
+ENDS = ('shelf', 'strip')                  # All Software is over the first game with a bar at a side, at the end of the row with another
 LAUNCHER_GAP = 30.0
+SIZE_LEAST, SIZE_MOST = 100.0, 260.0      # of a game, whatever the arrangement (`size_limits`)
+TITLE_HALF = 6.7                           # half a rather long title (26 letters), of its font's size: it does not reach a bar at a side
 WINDOW_Y, WINDOW_H = -27.0, 540.0          # of the scroll window: all games and the whole bar, not the profiles
 WIDE, SQUEEZE = 100000.0, 1e-5
 BUTTON_H = 90.0                            # a touch area is not higher than this, however far the buttons are apart
@@ -77,14 +82,41 @@ H_HALF_LONG = 300.0                        # it ends here, at most, on both side
 H_HALF, H_GAP = 28.0, 8.0                  # half a button's touch area across the bar; the room kept between it and the games
 H_TITLE = 330.0                            # a title ends here, at most, on the other side
 H_MOST = 60.0                              # the bar can be moved this far from H_Y, if the games and the screen's edge allow it
-AREA_X, TITLE_ROOM = 40.0, 274.0           # middle of the room beside the bar; the first column is at most this far from
-                                           # the middle of the screen, so that a long title does not reach the bar
 NAME_X = 185.0                             # from a button to the middle of its name
 SCREEN_W, SCREEN_H, OVER = 1280.0, 720.0, 240.0
 
 
 def shape(cols):
-    return SHAPES[cols['rows'] if cols['style'] in GRIDS else cols['style']]
+    """The values of SHAPES for the theme's size of the games (cols['size']). Larger games keep the outer ends of the rows where
+    they are, so the rows come nearer to each other; smaller ones keep the rows."""
+    s = SHAPES[cols['rows'] if cols['style'] in GRIDS else cols['style']]
+    size = cols.get('size', s['size'])
+    if size == s['size']:
+        return s
+    grown = max(size - s['size'], 0.0) / 2
+    return {**s, 'size': size, 'low': s['low'] + grown, 'high': s['high'] - grown * (cols['style'] != 'shelf')}
+
+
+def size_limits(cols):
+    """(smallest, largest) size of the games: titles stay clear of the row above, and the row of the bar, of the screen's edge."""
+    std = {k: v for k, v in cols.items() if k != 'size'}
+    size = shape(std)['size']
+    while size < shape(std).get('most', SIZE_MOST) and _room_for({**std, 'size': size + 1}):
+        size += 1
+    return SIZE_LEAST, size
+
+
+def _room_for(cols):
+    s, along, rows = shape(cols), bar_sign(cols), cols['rows'] if cols['style'] in GRIDS else 2
+    games, last = _side_places(cols) if not along else (along_raw(cols)[0][:-1], along_raw(cols)[0][-1])
+    title = s['size'] / 2 + 34 + s['title_y'] + s['font'] / 2          # from a game's middle to the upper end of its title
+    under = last[2] / 2 if cols['style'] == 'shelf' else s['size'] / 2          # half of what is in the row above
+    if (s['high'] - s['low']) / (rows - 1) < title + under + 4:
+        return False
+    first = max(abs(x) for x, _, _ in games)
+    if not along and max(first + s['size'] / 2 + 10, first + s['font'] * TITLE_HALF) > BAR_X - 35:
+        return False
+    return max(abs(last[0]) + last[2] / 2, first + s['size'] / 2) <= SCREEN_W / 2 - 15
 
 
 def bar_of(cols):
@@ -107,8 +139,8 @@ def room(cols):
 def recommended(cols):
     """The buttons a theme with this arrangement gets when it names none: the most important ones there is good room for,
     as they are ordered on the console."""
-    s = shape(cols)
-    n = MANY if bar_sign(cols) else min(MANY, int((s['high'] - s['low']) / GOOD_STEP) + 1)
+    s = shape({k: v for k, v in cols.items() if k != 'size'})
+    n = MANY if bar_sign(cols) else min(MANY, int((s['high'] - s['low']) / GOOD_STEP) + 1, room(cols))
     return _keep(STANDARD, n)
 
 
@@ -197,36 +229,41 @@ def places(cols):
 
 
 def along_raw(cols):
-    """The places of the arrangement for a bar along an edge: in the middle of the screen across, as drawn up and down; the
+    """The places of the arrangement for a bar along an edge, as drawn up and down; the
     lowest end of their touch areas, and the highest end of those or of the titles of the games."""
     from ..reach import HIT
     games, last = _side_places(cols)
-    all_, look = (*games, last), shape(cols)
-    spans = [(x - w * HIT, x + w * HIT) for x, _, w in all_]
-    dx = -(min(a for a, _ in spans) + max(b for _, b in spans)) / 2
-    low, high = [], []
-    for _, y, w in all_:
-        k = w / look['size']
-        low.append(y - w * HIT)
-        high.append(max(y + w * HIT, y + k * (look['size'] / 2 + 34 + look['title_y']) + k * look['font'] / 2))
-    return [(x + dx, y, w) for x, y, w in all_], min(low), max(high)
+    look = shape(cols)
+    title = look['size'] / 2 + 34 + look['title_y'] + look['font'] / 2
+    low = min(*(y - w * HIT for _, y, w in games), last[1] - last[2] * HIT)
+    high = max(*(y + title for _, y, _ in games), last[1] + last[2] * HIT)
+    if cols['style'] in ENDS:
+        last = _after(games, 1 if cols['side'] == 'left' else -1, last[2])
+    return [*games, last], low, high
 
 
 def _side_places(cols):
+    """The games together in the middle of the screen across, All Software beside them on the side away from the bar."""
     side, s = 1 if cols['side'] == 'left' else -1, shape(cols)
 
     def y(level):
         return s['high'] + (s['low'] - s['high']) * level
-    size, last = s['size'], s['launcher']
+    size, last, pitch = s['size'], s['launcher'], s['size'] + s['across']
     if 'places' in s:
-        out = [(side * p[0], y(p[1]), p[2] if len(p) > 2 else size) for p in s['places']]
-        return out[:-1], (*out[-1][:2], last)
-    # row by row from left to right; All Software after the last row, on the side away from the bar
-    n, pitch = cols['count'], size + s['across']
-    left = max(AREA_X - (n * pitch - s['across'] + LAUNCHER_GAP + last) / 2 + size / 2, -TITLE_ROOM)
-    across = [side * (left + c * pitch) for c in range(n)][::side]
-    out = [(x, y(r / (cols['rows'] - 1)), size) for r in range(cols['rows']) for x in across]
-    return out[:H.SLOTS], (side * (left + (n - 1) * pitch + size / 2 + LAUNCHER_GAP + last / 2), out[-1][1], last)
+        out = [(side * u * pitch, y(level), size) for u, level in s['places']]
+        if cols['style'] in ENDS:                           # over the first game of the row
+            return out, (min(x * side for x, _, _ in out) * side, y(0), last)
+    else:                                                   # row by row from left to right
+        n = cols['count']
+        across = [side * (c - (n - 1) / 2) * pitch for c in range(n)][::side]
+        out = [(x, y(r / (cols['rows'] - 1)), size) for r in range(cols['rows']) for x in across]
+    return out[:H.SLOTS], _after(out, side, last)
+
+
+def _after(games, side, size):
+    """All Software after the last row, on the side away from the bar."""
+    x, y, w = max(games, key=lambda g: (-g[1], side * g[0]))
+    return x + side * (w / 2 + LAUNCHER_GAP + size / 2), y, size
 
 
 def _scale(p, x, y):
@@ -238,7 +275,7 @@ def base(lyt, cols, bar=None):
     ps = flyt.parts(lyt)
     panes = {flyt.pane_name(p): p for t, p in ps if t in flyt.PANE_TAGS}
     games, launcher = places(cols)
-    look, all_ = shape(cols), (*games, launcher)
+    all_ = (*games, launcher)
 
     # the games stay where they are
     left, right = min(x - w / 2 for x, _, w in all_), max(x + w / 2 for x, _, w in all_)
@@ -255,7 +292,7 @@ def base(lyt, cols, bar=None):
         p = panes['N_Icon_%02d' % i]
         if i < len(games):
             flyt.set_translate(p, games[i][0] - x0, games[i][1] - y0)
-            _scale(p, *(games[i][2] / look['size'],) * 2)
+            _scale(p, 1.0, 1.0)
         else:
             H.off(p)
     flyt.set_translate(panes['N_Icon_%02d' % H.SLOTS], launcher[0] - x0, launcher[1] - y0)

@@ -139,6 +139,8 @@ static bool hekate_back(const char *root, Sha1Fn sha1) {
 
 // ---- Atmosphère: a part of package3 (fusee_external_package.hpp), changed in place ----
 // Nothing checks this part, and the rest of the file is not touched: a write that stops halfway only spoils the picture.
+// Atmosphère keeps package3 open for reading while the console runs (ams_mitm, amsmitm_initialization.cpp), so there it
+// can be read and not written: what is on the card already counts as written, or a removal could never end.
 #define PACKAGE_SIZE 0x800000L
 #define PACKAGE_HEAD 0x800
 #define SPLASH_AT 0x400000L
@@ -174,16 +176,23 @@ static bool package_look(Package *p, const char *root, Sha1Fn sha1) {
     return ok;
 }
 
-static bool package_write(const Package *p, const uint8_t *px) {
-    FILE *f = fopen(p->file, "r+b");
+static bool package_has(const Package *p, const uint8_t *px) {
+    FILE *f = fopen(p->file, "rb");
     uint8_t *check = malloc(SPLASH_SIZE);
-    bool ok = f && check && !fseek(f, SPLASH_AT, SEEK_SET) && fwrite(px, 1, SPLASH_SIZE, f) == SPLASH_SIZE;
-    if (f) ok = fclose(f) == 0 && ok;
-    f = ok ? fopen(p->file, "rb") : NULL;
-    ok = f && !fseek(f, SPLASH_AT, SEEK_SET) && fread(check, 1, SPLASH_SIZE, f) == SPLASH_SIZE && !memcmp(check, px, SPLASH_SIZE);
+    bool ok = f && check && !fseek(f, SPLASH_AT, SEEK_SET) && fread(check, 1, SPLASH_SIZE, f) == SPLASH_SIZE &&
+              !memcmp(check, px, SPLASH_SIZE);
     if (f) fclose(f);
     free(check);
     return ok;
+}
+
+static bool package_write(const Package *p, const uint8_t *px) {
+    if (package_has(p, px)) return true;
+    FILE *f = fopen(p->file, "r+b");
+    if (!f) return false;
+    bool ok = !fseek(f, SPLASH_AT, SEEK_SET) && fwrite(px, 1, SPLASH_SIZE, f) == SPLASH_SIZE;
+    ok = fclose(f) == 0 && ok;
+    return ok && package_has(p, px);
 }
 
 static bool package_set(const char *root, const uint8_t *rgb, Sha1Fn sha1) {
@@ -386,5 +395,3 @@ uint32_t splash_apply(const char *root, const Theme *t, Sha1Fn sha1, LogoFinder 
     tidy(root);
     return failed;
 }
-
-bool splash_restore(const char *root, Sha1Fn sha1) { return !splash_apply(root, NULL, sha1, NULL, NULL); }

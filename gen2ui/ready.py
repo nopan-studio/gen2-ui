@@ -59,6 +59,10 @@ def _icons(light, dark, size=None):
     return out
 
 
+# for a bar along the top: seven buttons, as recommended, end right at the clock
+TOP_BUTTONS = ['news', 'shop', 'album', 'controllers', 'settings', 'power']
+
+
 def _both(light, dark):
     return {'light': '#' + light, 'dark': '#' + dark}
 
@@ -108,7 +112,7 @@ _THEMES = {
         'f2f2f2 ffffff ffffff ffffff e2e2e2 000000 5c5c5c c4161e bcbcbc 1a7a34',
         '000000 161616 161616 262626 2c2c2c ffffff a8a8a8 ff4a50 484848 4cd964',
         'ffffff e0303a ffffff 8c8c8c', 'dots', ('d71921 000000', 'd71921 ffffff', 50),
-        picture=_picture('dots', '303030 505050 f0f0f0 ff2030', 38),
+        picture=_picture('dots', '303030 505050 f0f0f0 ff2030', 30),
         title={'color': _both('000000', 'ffffff'), 'style': 'spaced'}, corners={'tiles': 28, 'dialog': 24}, games={'size': 84, 'opacity': 90, 'move': 'stretch'},
         bar={'thickness': 112, 'border': 1.5, 'border_color': _both('c8c8c8', '3c3c3c')}, layout={'bar_opacity': 85},
         columns={'style': 'front', 'side': 'right'}, buttons=['settings', 'album', 'controllers', 'news', 'power']),
@@ -182,7 +186,7 @@ _THEMES = {
         '0d1117 161b22 161b22 30363d 21262d f0f6fc 98a0aa 58a6ff 484f58 3fb950',
         '79c0ff d2a8ff ffa657 1f6feb', 'formal', ('0969da 24292f', '1f6feb c9d1d9'),
         corners={'tiles': 12, 'dialog': 12}, games={'opacity': 60}, bar={'border': 1.5, 'border_color': _both('afb8c1', '30363d')},
-        columns={'style': 'library', 'bar': 'top'}),
+        columns={'style': 'library', 'bar': 'top'}, buttons=TOP_BUTTONS),
     'Monokai': _scheme(
         'green pink yellow sublime classic',
         'faf4f2 ede7e5 ede7e5 fffdfc ded5d3 29242a 605b5f bf2f5e a59fa0 1c7d52',
@@ -338,7 +342,7 @@ _THEMES = {
         picture=_picture('blossom', '6f7fa8 9a86a8 b48c9c 626c94 a8a4bc 54424c c4809a b06a88 c8a070', 55),
         title={'color': _both('432534', 'f9e2eb')},
         corners={'tiles': 30, 'dialog': 22}, games={'size': 85, 'opacity': 90, 'move': 'bounce'}, layout={'bar_opacity': 85},
-        columns={'style': 'library', 'bar': 'top'}),
+        columns={'style': 'library', 'bar': 'top'}, buttons=TOP_BUTTONS),
     'Outrun': _scheme(
         'eighties retro grid sunset neon car vaporwave arcade pink cyan',
         'faf0f8 f1dff0 f1dff0 fffaff e6cbe6 2a1440 6a4a7c a01c80 bf9cc4 1a7a5a',
@@ -417,7 +421,7 @@ _THEMES = {
         'eff8f3 dcefe5 dcefe5 fafefc c8e4d5 0b1c16 3c5c50 0c6a3c 98bcaa 0c6a3c',
         '0b0c16 151828 151828 2a2f48 1f253a ddf7ff b5c5db 82fb9c 4a5478 4fe88f',
         '82fb9c 50f7d4 829dd4 26a269', 'pixel', ('0c6a3c 0c6a3c 0c6470', '1f8a50 82fb9c 7cf8f7'),
-        picture=_picture('code', '141c28 182430 2a6a58 50c088 b8ecd0', 51),
+        picture=_picture('code', '141c28 182430 2a6a58 50c088 b8ecd0', 36),
         title={'color': _both('0b2018', '82fb9c')},
         corners={'tiles': 0, 'dialog': 0}, games={'size': 85, 'opacity': 90, 'move': 'flip'}, bar={'back': 'screen', 'border': 2, 'border_color': _both('26a269', '26a269')}, layout={'bar_opacity': 88}),
     'Matte Black': _scheme(
@@ -425,7 +429,7 @@ _THEMES = {
         'f4f3f1 e8e6e2 e8e6e2 fdfdfc dcd9d3 1c1a18 5a5650 9a4e00 b0aca4 4a6a1c',
         '121212 1e1e1e 1e1e1e 333333 2a2a2a eaeaea a8a8ab f59e0b 555555 9cc45c',
         'f59e0b e68e0d ffc107 d35f5f', 'formal', ('9a4e00 1c1a18', 'b86a08 eaeaea f59e0b eaeaea'),
-        picture=_picture('sheets', '262422 34302c 2c2927 3a3430 302c29 28231f e08a20', 52),
+        picture=_picture('sheets', '262422 34302c 2c2927 3a3430 302c29 28231f e08a20', 40),
         title={'color': _both('221d17', 'f3ad38')},
         corners={'tiles': 10, 'dialog': 10}, games={'size': 87, 'opacity': 85, 'move': 'stretch'}, layout={'bar_opacity': 88}),
     'Nightfox': _scheme(
@@ -441,7 +445,7 @@ _THEMES = {
         'f4f4f6 e6e6ea e6e6ea fdfdfe d8d8e0 1c1c22 56565f 2a5cb8 a8a8b4 1a7040',
         '161616 252525 252525 353535 2a2a2a f2f4f8 b6b8bb 78a9ff 535353 46c880',
         'ee5396 be95ff 33b1ff 08bdba', 'sharp', ('b8246a 2a5cb8 b8246a 7038c0 0c6a70', 'c43878 78a9ff f16da6 c8a5ff 2dc7c4 46c880'),
-        picture=_picture('circuit', '24262c 2c2f38 48505f 5a6a88 8a9cc0 d85a94', 52),
+        picture=_picture('circuit', '24262c 2c2f38 48505f 5a6a88 8a9cc0 d85a94', 38),
         title={'color': _both('1d1f29', 'c6d9fb')},
         corners={'tiles': 6, 'dialog': 6}, games={'size': 86, 'opacity': 90, 'move': 'flip'}, bar={'back': 'screen', 'border': 1.5, 'border_color': _both('8a9cc0', '535f78')}, layout={'bar_opacity': 88},
         dock=D.PRESETS['Left side']),
@@ -641,7 +645,7 @@ _THEMES = {
         columns={'style': 'shelf', 'side': 'right'}, title={'style': 'bold', 'color': _both('1e1f21', 'ffd23c')}, corners={'tiles': 0, 'dialog': 0},
         gradient=_gradient('straight', 'ececea 1d1e20', 'c9c9c5 3a3c40', 120), games={'move': 'stretch'}, bar={'back': 'screen'}),
     'Centre Stage': _scheme(
-        'minimal minimalist theatre spotlight red velvet curtain one large game',
+        'minimal minimalist theatre spotlight red velvet curtain one game over a row',
         'f8f0ee f0e1dd f0e1dd fffaf9 e8d0ca 2a1012 6a4644 a01c28 c8a6a0 2f7040',
         '120a0b 221416 221416 351f22 42272b f8ebe8 c9adab ff8c8c 6e4a4d 8ed6a0',
         'ff8c8c f8ebe8 ff8c8c a01c28', 'modern', ('a01c28 a01c28', 'b82c38 f8d4d0', 42),
@@ -700,7 +704,7 @@ _THEMES = {
         columns={'style': 'strip', 'bar': 'bottom'}, title={'color': _both('0a4a49', 'b8f1ea')}, corners={'tiles': 30, 'dialog': 22},
         gradient=_gradient('straight', 'f1f5f2 0c1b1d', 'cfe3de 1b3a3c', 160), games={'move': 'hop'}, bar={'back': 'screen'}),
     'Atrium': _scheme(
-        'minimal minimalist stone terracotta spotlight one large game museum side bar columns',
+        'minimal minimalist stone terracotta eight games museum side bar columns',
         'f6f1ea e9dfd2 e9dfd2 fdfaf5 dccdb8 2a1f14 6a5846 8a4b1f b9a68c 4a6a2c',
         '1a1410 2a2119 2a2119 3c3126 483b2d f4eadb c9b79c e0a066 6d5b45 b4cf8e',
         'e0a066 f0c89a f4eadb 8a4b1f', 'onecut', ('8a4b1f 8a4b1f', 'f4eadb e0a066'),
@@ -711,15 +715,15 @@ _THEMES = {
         'f0f1f3 e1e3e8 e1e3e8 fafbfc d2d5de 1c2029 566075 3a56a8 aab0c0 2f7a3a',
         '111319 1c1f28 1c1f28 2b2f3c 353a4a eaecf2 aeb4c6 8fa8ff 565d72 7ed99a',
         '8fa8ff bccaff eaecf2 3a56a8', 'geometric', ('3a56a8 3a56a8', 'eaecf2 8fa8ff'),
-        columns={'style': 'library', 'bar': 'top'}, title={'color': _both('1f3270', 'd3dcff')}, corners={'tiles': 6, 'dialog': 6},
+        columns={'style': 'library', 'bar': 'top'}, buttons=TOP_BUTTONS, title={'color': _both('1f3270', 'd3dcff')}, corners={'tiles': 6, 'dialog': 6},
         gradient=_gradient('straight', 'f0f1f3 111319', 'dadde5 232736', 120), games={'move': 'stretch'}, bar={'back': 'screen'}),
     'Triptych': _scheme(
-        'minimal minimalist rose graphite large game and a row side bar columns',
-        'f5eff0 eadcdf eadcdf fdf9fa e0c8cd 2a1519 6e4f55 a8324a c4a4ab 2f7a3a',
-        '161012 261a1e 261a1e 38262c 443036 f6e9ec cfb0b7 ff8aa3 6f525a 8ed08a',
-        'ff8aa3 ffc0cf f6e9ec a8324a', 'modern', ('a8324a a8324a', 'f6e9ec ff8aa3'),
-        columns={'style': 'shelf'}, title={'color': _both('6a1a2e', 'ffd0da')}, corners={'tiles': 20, 'dialog': 16},
-        gradient=_gradient('glow', 'f5eff0 161012', 'f0d2d9 4a2630'), games={'move': 'bounce'}, bar={'back': 'screen'}),
+        'minimal minimalist olive khaki moss shelf a row side bar columns',
+        'f4f2e6 e8e5d2 e8e5d2 fcfbf3 dcd8bf 24260f 5e5f45 5f6b12 b8b497 2f7a3a',
+        '15160c 23251a 23251a 34372a 3f4331 f0eedb c9c7a8 c8d466 6b6e55 8ed08a',
+        'c8d466 e6eca0 f0eedb 5f6b12', 'modern', ('5f6b12 5f6b12', 'f0eedb c8d466'),
+        columns={'style': 'shelf'}, title={'color': _both('3e4a08', 'e6eca0')}, corners={'tiles': 20, 'dialog': 16},
+        gradient=_gradient('glow', 'f4f2e6 15160c', 'e6e8c4 3a4018'), games={'move': 'bounce'}, bar={'back': 'screen'}),
     'Signpost': _scheme(
         'minimal minimalist white grey blue named buttons pills band clean',
         'ffffff ececf0 f4f4f7 ffffff dfe1e8 17181c 55585f 0a58c8 b9bcc6 1f7a34',
@@ -750,6 +754,87 @@ _THEMES = {
         '000000 1c1c1c 0a0a0a 141414 1c1c1c ffffff dcdcdc ffe000 b4b4b4 40ff70',
         'e05a00 2f7dff e05a00 2f7dff', 'bold', ('0040b8 000000', '2f6fe0 ffffff'),
         games={'size': 80}, layout={'title_size': 32}, bar={'back': 'screen', 'border': 4, 'border_color': _both('000000', 'ffffff')}),
+    # a new direction each: print, paper, maps, cloth. The pictures (gen2ui.scenes) are made to leave the middle calm; with one picture for both
+    # console themes they are tones and hues that read on the light and on the dark background
+    'Broadsheet': _scheme(
+        'swiss editorial poster newspaper front page paper black red type grid bold one red',
+        'efece4 e4e0d5 e4e0d5 fbf9f4 fbf9f4 141414 55524a c8281c a8a399 141414',
+        '121212 1c1c1c 1c1c1c 2a2a2a 2a2a2a f2efe8 a9a69e ff4a3a 5a5a5a f2efe8',
+        'd8301f d8301f d8301f d8301f', 'sharp', ('c8281c 141414', 'ff4a3a f2efe8'),
+        title={'color': _both('141414', 'f2efe8'), 'style': 'bold'}, corners={'tiles': 0, 'dialog': 0},
+        gradient=_gradient('straight', 'f6f3ec 161616', 'e6e2d6 0c0c0c', 180),
+        games={'move': 'stretch'}, columns={'style': 'front'},
+        bar={'back': 'screen', 'border': 4, 'border_color': _both('c8281c', 'ff4a3a')}),
+    'Paperwhite': _scheme(
+        'monochrome e-ink eink electronic paper reader grey black white ebook ghost minimal',
+        'e2e2dc d6d6cf d6d6cf efefea efefea 111111 444444 111111 8a8a84 2a2a2a',
+        '121211 1f1f1d 1f1f1d 2d2d2a 2d2d2a e6e6e0 a3a39c e6e6e0 5a5a55 cfcfc8',
+        'f0f0ea 20201e f0f0ea 20201e', 'thin', ('111111 111111', 'e6e6e0 e6e6e0'),
+        picture=_picture('ghost', 'e8e8e2 c4c4be', 12), title={'color': _both('111111', 'e6e6e0')}, corners={'tiles': 2, 'dialog': 2},
+        games={'opacity': 85}, dock=dict(games=6, size=118.0, large=174.0, gap=40.0, games_y=-70.0, bar_y=-280.0, bar_size=75.0, bar_step=100.0)),
+    'Transit': _scheme(
+        'night city subway metro rail map lines stations underground navy yellow named',
+        'eef0f3 dfe4eb dfe4eb f8f9fb d3dae5 0f1b2d 46556e 0b5fc0 9aa8bd 1f7a34',
+        '0e1522 18243a 18243a 24344f 2c3e5c eef3fa a2afc4 f5c542 3a4a66 3ec28f',
+        'f5c542 4a8ee8 ef5b5b 3ec28f', 'solid',
+        ('c9302c 0b5fc0 9a6a00 1f8a5a 7a3fa0 c9302c', 'ef5b5b 4a8ee8 f5c542 3ec28f c58cf0 ef5b5b'),
+        picture=_picture('transit', '6a7a98 7a8aa8 5f8fe0 f5c542 ef5b5b 3ec28f f4f6fa 2a3448', 38),
+        title={'color': _both('0b2a55', 'ffe9a0')}, corners={'tiles': 10, 'dialog': 12},
+        stage={'style': 'pills', 'band': _both('dfe4eb', '18243a')}),
+    'Herbarium': _scheme(
+        'botanical print plant herbarium specimen leaves paper green sprig fern olive',
+        'ece5d3 e1d9c2 e1d9c2 f6f1e3 f6f1e3 2a2a1c 5d5a44 2f5a2a b9ae8f 2f7a3a',
+        '131a14 1c261d 1c261d 2a372b 2a372b e8e5d0 aeb59f a8cf8e 4d5a4c 8fd08a',
+        'a8cf8e c9a46c e8e5d0 2f5a2a', 'thin',
+        ('2f5a2a 2f5a2a 8a4a2a 6a5a1a 8a3050 3a6a5a', 'a8cf8e a8cf8e e0a878 d8c878 e098b0 8fd0b8'),
+        picture=_picture('specimen', 'a89c78 8c8264 6a7a4a 4a5a36 5a4a30 7c8c52 6a5e48', 30),
+        title={'color': _both('1f4220', 'cfe6b8')}, corners={'tiles': 6, 'dialog': 8},
+        columns={'style': 'hero', 'bar': 'bottom'}),
+    'Two Ink': _scheme(
+        'risograph duplicator zine print two colour pink blue overprint paper grain',
+        'f4efe4 ebe5d6 ebe5d6 fffdf6 fffdf6 15215e 53527a d1157f b5ada0 1f7a34',
+        '14131c 1e1d2a 1e1d2a 2c2b3d 2c2b3d f3efe6 aeabc4 ff6bc1 4a4960 5ad0e0',
+        'ff48b0 0078bf ff48b0 0078bf', 'everyday', ('d1157f 15215e', 'ff6bc1 5ad0e0'),
+        picture=_picture('overprint', 'a0a098 ff4fae 3f86ff', 36), title={'color': _both('1b2f94', 'ff8fd0')}, corners={'tiles': 14, 'dialog': 14},
+        columns={'style': 'shelf', 'bar': 'top'}, buttons=TOP_BUTTONS),
+    'Unstyled': _scheme(
+        'brutalist raw html web default plain black white blue link thick borders hard',
+        'ffffff e8e8e8 ffffff ffffff ffff99 000000 262626 0000ee 000000 008000',
+        '000000 141414 000000 1c1c1c 333300 ffffff cccccc 7fb0ff ffffff 40ff70',
+        '0000ee 551a8b 0000ee 551a8b', 'bold', ('0000ee 000000', '7fb0ff ffffff'),
+        title={'color': _both('000000', 'ffffff'), 'style': 'bold'}, corners={'tiles': 0, 'dialog': 0},
+        games={'opacity': 100, 'move': 'flip'}, columns={'style': 'grid', 'count': 4, 'rows': 3, 'bar': 'top'}, buttons=TOP_BUTTONS,
+        bar={'back': 'screen', 'border': 6, 'border_color': _both('000000', 'ffffff')}),
+    'Ceramic': _scheme(
+        'soft neutral ceramic glaze pottery bone celadon stoneware plates round calm',
+        'e9e4dc ddd6cb ddd6cb f6f2ec f6f2ec 2e2a26 645d55 4a6f63 bdb5a8 3f7a3a',
+        '1b1917 262320 262320 34302c 34302c efe9df b0a89c 9cc4b6 57514a 8ed08a',
+        '9cc4b6 d9a07c efe9df 4a6f63', 'solid', ('4a6f63 4a6f63 a85a2e 3a5a8a 8a6a1a', '9cc4b6 9cc4b6 e0a37c 8fb0e0 e0c070'),
+        picture=_picture('vessels', 'b4ac9c a49c8c 948a7a 6a6458 a8a090 706a5e a88868 7a5a3c 8ca094 5a7066', 24),
+        title={'color': _both('2a463c', 'cfe8de')}, corners={'tiles': 40, 'dialog': 22},
+        columns={'style': 'round', 'count': 3, 'rows': 2, 'bar': 'bottom'}),
+    'Large Print': _scheme(
+        'accessible high contrast large text big tiles easy read low vision strongest named buttons',
+        'ffffff f0f0f0 ffffff ffffff ffffff 000000 1a1a1a 0033cc 000000 006a1c',
+        '000000 111111 000000 1a1a1a 262626 ffffff f0f0f0 ffe600 ffffff 40ff70',
+        'ffe600 0033cc ffe600 0033cc', 'bold', ('0033cc 000000', 'ffe600 ffffff'),
+        title={'color': _both('000000', 'ffe600'), 'style': 'bold'}, corners={'tiles': 6, 'dialog': 8},
+        layout={'title_size': 34, 'tile_size': 272, 'tile_gap': 32, 'row_y': 4}, bar={'thickness': 100, 'border': 6, 'border_color': _both('000000', 'ffe600')}),
+    'Selvedge': _scheme(
+        'denim indigo jeans cloth twill stitch amber blue textile workwear',
+        'dce5f2 cfdaeb cfdaeb f4f7fc f4f7fc 14203c 455a82 a85a00 8da0c4 2f7a3a',
+        '10182c 1a2442 1a2442 26335a 26335a e9edf7 9fb0d4 f0a43a 3b4a78 7ed99a',
+        'f0a43a e9edf7 f0a43a 5a74b8', 'oneline', ('a85a00 14203c', 'f0a43a e9edf7'),
+        picture=_picture('twill', '3a5a96 506fa8 20304f f0a43a', 34), title={'color': _both('14203c', 'ffd48c')}, corners={'tiles': 10, 'dialog': 10},
+        games={'move': 'hop'}, bar={'thickness': 104, 'border': 3, 'border_color': _both('a85a00', 'f0a43a')}),
+    'Citrus': _scheme(
+        'orange lemon lime fruit slice yellow green flat bright fresh summer',
+        'f1f4d6 e6ebc0 e6ebc0 fcfdea fcfdea 232a0c 56602a b84a00 c3cc96 3f7a1a',
+        '15200f 202d17 202d17 2e3f22 2e3f22 f6f0d0 bdb88a ffa326 4f5e38 9ad94f',
+        'ffa326 9ad94f ffe27a b84a00', 'tiles', ('b84a00 2a2410', 'ffa326 f6f0d0'),
+        picture=_picture('citrus', '78aa6e f08a24 f6e9c4 f4a640 f8c46a f0d048 faf2c0 f4dc68 fff6c8', 34),
+        title={'color': _both('8a3600', 'fff0b8')}, corners={'tiles': 24, 'dialog': 20},
+        columns={'style': 'strip', 'bar': 'top', 'bar_y': 14}, buttons=TOP_BUTTONS),
     'Black': {'words': 'oled dark thin', 'dark': _colours('000000 161616 1b1b1b 262626 2b2b2b e0e0e0 b0b0b0 20ccff 4a4a4a 18c840'),
               'icon_set': 'thin', 'icons': _icons('3a3a3a 3a3a3a', '707070 e0e0e0'), 'games': {'opacity': 30}, 'bar': {'names': False},
               'layout': {'bar_opacity': 0}},

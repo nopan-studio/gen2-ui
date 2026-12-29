@@ -57,6 +57,10 @@ place of the Switch logo depends on the system version; the app knows some and l
 sure, it leaves the logo alone and says so. After a system update, install the theme again. Remove other tools' logo
 patches from `atmosphere/exefs_patches` first: with two, either can win.
 
+Atmosphère keeps `package3` open for as long as the console runs, so the app can normally read this file but not write
+it. Then its splash screen stays as it is, and the app names it at the end; the other two pictures are not affected. A
+picture that cannot be changed never stops an install, a restore or a removal.
+
 **Restore a backup** and **Remove Gen2 UI** go back. The app speaks English, 简体中文, 日本語, Deutsch and Français.
 
 | In `sdmc:/switch/gen2/` | |

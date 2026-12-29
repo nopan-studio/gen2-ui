@@ -118,7 +118,7 @@ def themes(count):
         own = rnd.sample(list(theme.ICONS), rnd.randint(1, 9))
         kind = i % 7
         if kind > 4:
-            style = rnd.choice(home_stage.STYLES)
+            style = rnd.choice(tuple(home_stage.STAGES))
             s = home_stage.STAGES[style]
             t['stage'] = {'style': style, 'size': rnd.uniform(*s['size'][1:]), 'names': rnd.uniform(*home_stage.NAMES[1:]), 'faces': rnd.random() < .7,
                           'move': {k: [rnd.uniform(*m[:2]), rnd.uniform(*m[2:])] for k, m in s['move'].items()}}
@@ -131,10 +131,33 @@ def themes(count):
             t['buttons'] = own
         if kind < 3:
             t['columns'] = {**styles[(i // 7 * 3 + kind) % len(styles)], 'side': rnd.choice(('left', 'right')), 'bar': home_columns.BARS[kind if rnd.random() < .5 else 0],
-                            'bar_y': round(rnd.uniform(-60, 60), 1)}
+                            'bar_y': round(rnd.uniform(-60, 60), 1), **({'size': round(rnd.uniform(90, 270), 1)} if rnd.random() < .6 else {})}
         if rnd.random() < .4:
             t['footer'] = {'icon': [rnd.uniform(*footer.MOVE[:2]), rnd.uniform(*footer.MOVE[2:])], 'shown': rnd.random() < .6}
+        if kind == 3:
+            t = free(rnd, {k: v for k, v in t.items() if k not in ('dock', 'buttons', 'footer')})
         yield t
+
+
+def free(rnd, t):
+    """The theme with every part at a place of its own choice that the console can use."""
+    S = home_stage
+    while True:
+        size, games, spread = rnd.uniform(90, 170), rnd.randint(1, 12), rnd.uniform(1.05, 1.3)
+        cols = max(1, min(games + 1, int(1000 / size / spread)))
+        cells = [[round((c % cols - (cols - 1) / 2) * size * spread, 1), round(170 - c // cols * size * spread, 1)] for c in range(games + 1)]
+        own = rnd.sample(list(theme.ICONS), rnd.randint(1, 9))
+        s = {'style': S.FREE, 'size': size, 'scroll': rnd.random() < .3, 'games': cells[:-1], 'launcher': cells[-1], 'plates': rnd.random() < .6,
+             'title': rnd.choice(S.FREE_TITLES), 'faces': rnd.random() < .7, 'way': rnd.choice(tuple(S.FREE_WAYS)), 'people': rnd.randint(1, 4),
+             'faces_at': [rnd.uniform(-600, 600), rnd.uniform(-320, 320)], 'hud': [rnd.uniform(-350, 630), rnd.choice((300.0, -270.0))],
+             'button': rnd.uniform(44, 70), 'places': {n: [-400 + 95 * i, rnd.choice((-230.0, -240.0))] for i, n in enumerate(own)},
+             'blocks': {k: [rnd.uniform(-600, 600), rnd.uniform(-300, 300), rnd.uniform(20, 1300), rnd.uniform(20, 700)] for k in S.FREE_BLOCKS if rnd.random() < .5}}
+        out = {**t, 'stage': s, 'buttons': own}
+        try:
+            theme.Theme(out)
+            return out
+        except theme.ThemeError:
+            continue
 
 
 def main():

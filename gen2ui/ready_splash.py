@@ -18,7 +18,7 @@ import numpy as np
 
 from . import gradient, icon_sets, scenes, splash, theme
 
-COLOURS = 128, 64, 32                                       # of the background: fewer where the picture would be larger than MOST
+COLOURS = 128, 64, 32, 16                                    # of the background: fewer where the picture would be larger than MOST
 MOST = 300_000                                              # characters of a data URL
 POWER, ROW, GAP = 168, 72, 30                               # px of a 1280 x 720 screen
 

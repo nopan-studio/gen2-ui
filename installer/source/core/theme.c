@@ -1397,6 +1397,24 @@ static bool dock_home(const Theme *t, Members *m) {
 }
 
 // patches/home_stage.py
+// A band or a panel at `at`: `p`, a copy of a pane of `n` bytes, with the colour of the back (_back).
+static bool add_back(Layout *l, int at, const StageBox *b, const char *name, uint8_t *p, uint32_t n, int material) {
+    static const float UV[8] = {0, 0, 1, 0, 0, 1, 1, 1};
+    if (n < UVS + 32) return false;
+    p[2] = 255;
+    memset(p + NAME, 0, 24);
+    snprintf((char *)p + NAME, 24, "%s", name);
+    put(p, b->x, b->y); put_size(p, b->w, b->h);
+    memset(p + VERTEX, 255, 16);
+    wr16(p + MATERIAL, material); wr16(p + MATERIAL + 2, 1);
+    for (int k = 0; k < 8; k++) wrf(p + UVS + 4 * k, UV[k]);
+    Usd u = {.n = 0};
+    Buf ub = {0};
+    bool ok = usd_bind(&u, b->id, 0) && usd_build(&u, &ub) && lyt_insert(l, at, "pic1", p, n) && lyt_insert(l, at + 1, "usd1", ub.p, (uint32_t)ub.n);
+    buf_free(&ub);
+    return ok;
+}
+
 // The band and the panel, in BgNml over the plain background and the theme's picture (_behind).
 static bool stage_backs(const Stage *s, Members *m) {
     Layout base, bg;
@@ -1422,22 +1440,12 @@ static bool stage_backs(const Stage *s, Members *m) {
         int over = lyt_find(&bg, "pic1", "P_ThemePicture");
         if (over >= 0) i = over;
         i += i + 1 < bg.n && !memcmp(bg.s[i + 1].tag, "usd1", 4) ? 2 : 1;
-        p[2] = 255;
-        memset(p + VERTEX, 255, 16);
-        wr16(p + MATERIAL, mi); wr16(p + MATERIAL + 2, 1);
-        static const float UV[8] = {0, 0, 1, 0, 0, 1, 1, 1};
-        for (int k = 0; k < 8; k++) wrf(p + UVS + 4 * k, UV[k]);
     }
     ok = p;
     for (int k = 0; ok && k < s->backs; k++, i += 2) {
-        const StageBox *b = &s->back[k];
-        Usd u = {.n = 0};
-        Buf ub = {0};
-        memset(p + NAME, 0, 24);
-        snprintf((char *)p + NAME, 24, "P_ThemeBack_%02d", k);
-        put(p, b->x, b->y); put_size(p, b->w, b->h);
-        ok = usd_bind(&u, b->id, 0) && usd_build(&u, &ub) && lyt_insert(&bg, i, "pic1", p, size) && lyt_insert(&bg, i + 1, "usd1", ub.p, (uint32_t)ub.n);
-        buf_free(&ub);
+        char name[24];
+        snprintf(name, sizeof name, "P_ThemeBack_%02d", k);
+        ok = add_back(&bg, i, &s->back[k], name, p, size, mi);
     }
     ok = ok && lyt_save(&bg, m, "blyt/BgNml.bflyt");
     free(p);
@@ -1445,7 +1453,8 @@ static bool stage_backs(const Stage *s, Members *m) {
     return ok;
 }
 
-// The backgrounds of the buttons and of the clock: copies of the bar's own, which is not shown.
+// The backgrounds of the buttons and of the clock: copies of the bar's own, which is not shown. Under them a panel
+// beside the row of games that scrolls once more, so that the games go under it (over).
 static bool stage_plates(const Stage *s, Members *m) {
     Layout l;
     NEED(lyt_open(&l, m, "blyt/RdtBase.bflyt"));
@@ -1453,7 +1462,18 @@ static bool stage_plates(const Stage *s, Members *m) {
     bool has = i >= 0 && i + 1 < l.n && !memcmp(l.s[i + 1].tag, "usd1", 4), ok = i >= 0;
     uint8_t *p = ok ? copy(l.s[i].p, l.s[i].n) : NULL;
     ok = p;
-    for (int k = 0, at = i + 1 + has; ok && k < s->plates; k++, at += 2) {
+    int at = i + 1 + has;
+    for (int k = 0, n = 0; ok && (s->flags & SF_SCROLL) && k < s->backs; k++) {
+        const StageBox *b = &s->back[k];
+        if (b->x + b->w / 2 > s->left && b->x - b->w / 2 < s->right) continue;
+        uint8_t *q = copy(p, l.s[i].n);
+        char name[24];
+        snprintf(name, sizeof name, "P_ThemeOver_%02d", n++);
+        ok = q && add_back(&l, at, b, name, q, l.s[i].n, rd16le(p + MATERIAL));
+        free(q);
+        at += 2;
+    }
+    for (int k = 0; ok && k < s->plates; k++, at += 2) {
         const StageBox *b = &s->plate[k];
         Usd u = {.n = 0};
         Buf ub = {0};

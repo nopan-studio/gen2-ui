@@ -10,8 +10,14 @@
 #include "prosnd.h"
 
 #define PATHMAX 512
-#define NO_SPLASH "the start-up pictures cannot be put back: try again"
 static bool fail(const char **why, const char *w) { *why = w; return false; }
+
+// The look is complete without them, so a start-up picture that cannot be changed is only told: it never stops an
+// install, a restore or a removal. What is kept of it stays on the card, and the next of these tries again.
+static void startup(const Env *e, const Theme *t) {
+    uint32_t failed = splash_apply(e->root, t, e->sha1, e->logo, e->logo_ctx);
+    if (e->splash_failed) *e->splash_failed = failed;
+}
 
 static void mkparents(const char *path) {
     char t[PATHMAX];
@@ -450,9 +456,7 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
     tidy_flags(e, p);
     prune_dirs(e, p);
     rm_tree(staging);
-    // the look is complete without them, so a start-up picture that cannot be changed is only told
-    uint32_t failed = splash_apply(e->root, parts & PART_BIT(PART_STARTUP) ? e->theme : NULL, e->sha1, e->logo, e->logo_ctx);
-    if (e->splash_failed) *e->splash_failed = failed;
+    startup(e, parts & PART_BIT(PART_STARTUP) ? e->theme : NULL);
     marker(e, path);
     char info[192];
     int l = snprintf(info, sizeof info, "basic\nparts %x\n", (unsigned)parts);
@@ -508,7 +512,7 @@ bool uninstall_all(const Env *e, const Pack *p, const char **why) {
     int saved;
     progress(e, 0, 3, "backing up current files");
     if (!backup(e, p, name, &saved)) return fail(why, "backup failed: nothing was changed");
-    if (!splash_restore(e->root, e->sha1)) return fail(why, NO_SPLASH);       // before the rest: then this can be tried again
+    startup(e, NULL);
     progress(e, 1, 3, "removing");
     forget(e);
     if (!remove_managed(e, p, NULL)) return fail(why, "cannot remove files");
@@ -523,7 +527,7 @@ bool restore_backup(const Env *e, const Pack *p, const char *name, const char **
     char src[PATHMAX], dst[PATHMAX], path[PATHMAX];
     snprintf(path, sizeof path, "%s/" DATA_DIR "/backups/%s", e->root, name);
     if (!exists(path)) return fail(why, "backup not found");
-    if (!splash_restore(e->root, e->sha1)) return fail(why, NO_SPLASH);
+    startup(e, NULL);
     progress(e, 0, 2, "removing current files");
     forget(e);
     if (!remove_managed(e, p, NULL)) return fail(why, "cannot remove files");

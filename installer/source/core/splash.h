@@ -11,8 +11,6 @@ typedef bool (*LogoFinder)(void *ctx, uint8_t id[32], uint32_t *offset);
 // Puts the theme's start-up pictures in place and those it does not have (t NULL: all) back to what they were.
 // Returns a bit (1 << SPLASH_*) for each that could not be changed; it is then as before.
 uint32_t splash_apply(const char *root, const Theme *t, Sha1Fn sha1, LogoFinder logo, void *ctx);
-// All of them back to what they were; false when one could not be put back (it can be tried again).
-bool splash_restore(const char *root, Sha1Fn sha1);
 
 // Finds the logo in the vi sysmodule's main NSO: by its build id, else as the only thing there that is a grey picture.
 bool splash_find_logo(const uint8_t *nso, size_t n, uint8_t id[32], uint32_t *offset);

@@ -148,6 +148,11 @@ def columns():
             for side in ('left', 'right'):
                 games, launcher = C.places({**cols, 'side': side})
                 sides[side] = {'games': games, 'launcher': launcher}
+            for k, d in (('less', -20), ('more', 20)):            # the page works out other sizes from these: places change evenly with the size
+                sized = {**cols, 'size': look['size'] + d}
+                games, launcher = C.places({**sized, 'side': 'left'})
+                sides[k] = {'games': games, 'launcher': launcher, 'high': C.shape(sized)['high'], 'low': C.shape(sized)['low']}
+            sides['sizes'] = {bar: C.size_limits({**cols, 'side': 'left', 'bar': bar}) for bar in C.BARS}
             sides['along'] = {}                                # along the top or the bottom: as drawn, with the highest and lowest ends
             for side in ('left', 'right'):
                 all_, lo, hi = C.along_raw({**cols, 'side': side})
@@ -156,7 +161,7 @@ def columns():
                 **({'count': count, 'rows': n} if grid else {}), 'standard': (count, n) == (C.COUNT[0], C.ROWS[0]),
                 'size': look['size'], 'font': look['font'], 'title_y': look['title_y'],
                 'high': look['high'], 'low': look['low'], 'room': C.room(cols), 'good': C.recommended(cols), **sides})
-    return {'styles': out, 'round': ['round'], 'bar_x': C.BAR_X, 'bar_scale': C.BAR_SCALE, 'important': C.IMPORTANT, 'button_h': C.BUTTON_H,
+    return {'styles': out, 'round': ['round'], 'bar_x': C.BAR_X, 'bar_scale': C.BAR_SCALE, 'ends': list(C.ENDS), 'launcher_gap': C.LAUNCHER_GAP, 'step': C.STEP, 'important': C.IMPORTANT, 'button_h': C.BUTTON_H,
             'along': {'step': C.H_STEP, 'scale': C.H_SCALE, 'y': C.H_Y, 'half': C.H_HALF, 'gap': C.H_GAP, 'title': C.H_TITLE, 'most': C.H_MOST, 'screen': C.SCREEN_H, 'long': C.H_HALF_LONG, 'good': C.recommended({'style': 'library', 'bar': 'top'})}, 'bars': list(C.BARS)}
 
 
@@ -170,6 +175,7 @@ def stage():
     """The arrangements with every part at a place of its own (patches.home_stage), for the page's stageAt."""
     from .patches import home_stage as G
     return {'styles': G.STAGES, 'names': G.NAMES, 'name_w': G.NAME_W, 'parts': G.MOVES, 'pill': (G.PILL_ICON, G.PILL_TEXT, G.PILL_END), 'long': G.PILLS_LONG,
+            'free': {'numbers': G.FREE_NUMBERS, 'at': G.FREE_AT, 'ways': G.FREE_WAYS, 'gap': G.FREE_GAP, 'window': G.FREE_WINDOW, 'rim': G.RIM, 'icon': G.ICON_ROOM},
             'below': G.TITLE_ROOM, 'out': G.OUT, 'hud': G.HUD_W, 'rooms': {k: G.room(k) for k in G.STYLES}}
 
 
@@ -435,13 +441,13 @@ def make_server(port=0, folder=None, ns1=None, out=None, hosts=()):
         def log_message(self, *args):
             pass
 
-        def _send(self, code, body, kind='application/json; charset=utf-8'):
+        def _send(self, code, body, kind='application/json; charset=utf-8', keep='no-store'):
             if not isinstance(body, bytes):
                 body = json.dumps(body).encode()
             self.send_response(code)
             self.send_header('Content-Type', kind)
             self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Cache-Control', keep)
             self.send_header('X-Frame-Options', 'DENY')
             self.end_headers()
             self.wfile.write(body)
@@ -474,7 +480,7 @@ def make_server(port=0, folder=None, ns1=None, out=None, hosts=()):
             elif self.path[1:] in FILES:
                 if self._allowed(False):
                     with open(os.path.join(ASSETS, self.path[1:]), 'rb') as f:
-                        self._send(200, f.read(), FILES[self.path[1:]])
+                        self._send(200, f.read(), FILES[self.path[1:]], 'private, max-age=86400')
             elif self.path == '/api/build':
                 if self._allowed(True):
                     self._send(200, builder.status())

@@ -3,6 +3,7 @@
 usage (in the repository's folder): python installer/tests/test_splash.py <host_splash> [a real package3]
 """
 import base64
+import hashlib
 import io
 import os
 import random
@@ -239,6 +240,23 @@ def main():
                 assert c.read(old) == had and os.path.getsize(c.path(rel)) == (64 << 20) + 1, rel
             c.write(rel, mine)
             assert c.run() == 0 and c.files() == before, rel
+
+        c = card('locked')                                 # as on the console: package3 is held open, so it can only be read
+        before = c.files()
+        os.chmod(c.path('atmosphere/package3'), 0o444)
+        assert c.run(a, vi) == 2 and c.read('atmosphere/package3') == package
+        assert not os.path.exists(c.path(note)) and not os.path.exists(c.path(kept))        # nothing is left to put back
+        assert c.run() == 0 and c.files() == before
+        head = hashlib.sha1(package[:0x800]).digest()      # what the installers up to 1.9.0 left there: never finished
+        c.write(kept, package[AT:AT + SIZE])
+        c.write(note, head + rnd.randbytes(20) + b'\1')
+        assert c.run() == 0 and c.files() == before
+        os.chmod(c.path('atmosphere/package3'), 0o644)     # ours really is there and it is locked: told, kept for later
+        assert c.run(a, vi) == 0
+        os.chmod(c.path('atmosphere/package3'), 0o444)
+        assert c.run() == 2 and c.read(kept) == package[AT:AT + SIZE]
+        os.chmod(c.path('atmosphere/package3'), 0o644)
+        assert c.run() == 0 and c.files() == before
 
         c = Card(os.path.join(tmp, 'bare'))                # nothing to change: told, and nothing written
         c.write('atmosphere/package3', b'short')
