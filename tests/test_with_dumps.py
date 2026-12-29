@@ -215,18 +215,19 @@ class HomeLayout(unittest.TestCase):
             H.arrange(f, th.layout, th.games, th.bar)
             C.arrange(f, th.columns, th.bar)
             at = self.boxes(f)
-            self.assertEqual(len(at), len(C.places(th.columns)[0]) + 1 + 9 + 8, where)
+            self.assertEqual(len(at), len(C.places(th.columns)[0]) + 1 + len(th.buttons) + 8, where)
             for n, (x0, y0, x1, y1) in at.items():
                 self.assertTrue(-640 <= x0 and x1 <= 640 and -287 <= y0 and y1 <= 360, (where, n, at[n]))
                 for m, (u0, v0, u1, v1) in at.items():
                     self.assertFalse(n < m and x0 < u1 - .01 and u0 < x1 - .01 and y0 < v1 - .01 and v0 < y1 - .01, (where, n, m))
             bar = [(b[1] + b[3]) / 2 for n, b in at.items() if n[:5] == 'L_Btn' and n[5:8] not in ('Acc', 'Flc')]
-            self.assertEqual(len(bar), 9)
-            for n, (x0, y0, x1, y1) in at.items():         # games beside a button; the bar within the height that worked
-                if n[:6] == 'N_Icon' or n == 'L_BtnFlc':
-                    self.assertLess(min(abs((y0 + y1) / 2 - y) for y in bar), 0.01, (where, n))
-                elif 'Account' not in n:
-                    self.assertTrue(-277 <= y0 and y1 <= 223, (where, n, y0, y1))
+            self.assertEqual(len(bar), len(th.buttons))
+            beside = [(b[1] + b[3]) / 2 for n, b in at.items() if n[:6] == 'N_Icon' or n == 'L_BtnFlc']
+            for y in (min(bar), max(bar)):                 # the first and the last button have a game or All Software beside them
+                self.assertLess(min(abs(y - g) for g in beside), 0.01, where)
+            for n, (x0, y0, x1, y1) in at.items():         # the bar within the window the program scrolls
+                if n[:5] == 'L_Btn' and n != 'L_BtnFlc' and 'Account' not in n:
+                    self.assertTrue(C.WINDOW_Y - C.WINDOW_H / 2 <= y0 and y1 <= C.WINDOW_Y + C.WINDOW_H / 2, (where, n, y0, y1))
             for n, b in self.boxes(f, 3000.0).items():
                 self.assertTrue(all(abs(x - y) < 0.1 for x, y in zip(b, at[n])), n)
             window = flyt.pane(flyt.parts(f['blyt/RdtBase.bflyt']), 'N_ScrollWindow')
@@ -310,13 +311,13 @@ class HomeLayout(unittest.TestCase):
         import base64
         import io
         from PIL import Image
-        from gen2ui.patches import custom_icon, home_layout
+        from gen2ui.patches import custom_icon, home_layout, home_stage
         b = io.BytesIO()
         Image.linear_gradient('L').save(b, 'PNG')
         pic = {'image': 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode(), 'blur': 0}
         ids, users = custom_icon.COLOUR_IDS, {}
         look = theme.Theme({'icons': {b: {'color': {'dark': '#123456'}} for b in ids}, 'picture': pic, 'title': {'color': {'dark': '#123456'}}, 'bar': {'border': 2}})
-        mine = {*ids.values(), home_layout.BLACK_ID, home_layout.WHITE_ID, home_layout.TITLE_ID, home_layout.BORDER_ID}
+        mine = {*ids.values(), home_layout.BLACK_ID, home_layout.WHITE_ID, home_layout.TITLE_ID, home_layout.BORDER_ID, home_stage.BAND_ID, home_stage.PANEL_ID}
         with tempfile.TemporaryDirectory() as d:
             for rel in build.build(NS1, None, d, theme=look):
                 raw = _dec(open(os.path.join(d, rel), 'rb').read())

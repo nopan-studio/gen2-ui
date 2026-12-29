@@ -341,7 +341,7 @@ class Themes(unittest.TestCase):
         def contrast(a, b):
             low, high = sorted((light(a), light(b)))
             return (high + .05) / (low + .05)
-        names = [t['label'] for t in ready.themes()]
+        names = [t['theme']['name'] or t['label'] for t in ready.themes()]
         self.assertEqual(len(ready.built_in()), 5)
         self.assertLessEqual({*ready.SHORT, *ready.CREDITS}, {*names})
         for t in ready.themes():
@@ -350,6 +350,8 @@ class Themes(unittest.TestCase):
                 behind = {k: th.shown(b, k) for k in ('background', 'plate', 'dialog', 'card', 'select')}
                 if th.gradient_colours:
                     behind.update(first=th.gradient_from[b], second=th.gradient_colours[b])
+                if th.stage and th.stage['band']:                    # behind the footer and titles under the games
+                    behind['band'] = th.stage['band'][b]
                 for k, rgb in behind.items():
                     self.assertGreaterEqual(contrast(th.shown(b, 'text'), rgb), 4.5, (t['label'], b, k))
                     if k in ('background', 'first', 'second'):
@@ -379,7 +381,7 @@ class Themes(unittest.TestCase):
                 behind = black + (white - black) * pixels
                 self.assertGreaterEqual(contrast(th.shown(b, 'text'), behind), 4.5, (name, b))
                 title = th.title_colours[b] if th.title_colours else th.shown(b, 'accent')
-                band = behind if th.columns else behind[26:56]          # a moon at this height: then as well as any text
+                band = behind if th.columns or th.dock else behind[26:56]          # a moon at this height: then as well as any text
                 self.assertGreaterEqual(contrast(title, band), min(4.4, contrast(th.shown(b, 'text'), band) - .01), (name, b, 'title'))
 
     def test_ready_start_up(self):
@@ -404,50 +406,71 @@ class Themes(unittest.TestCase):
         """Themes with the bar at a side say so, and none is inside the app."""
         from gen2ui import ready
         for t in ready.themes():
-            self.assertEqual(ready.SIDE_BAR in t['label'], 'columns' in t['theme'], t['label'])
-        self.assertFalse(any('columns' in t for t in ready.built_in()))
+            self.assertEqual(any(k in t['label'] for k in (ready.SIDE_BAR, *ready.BAR_PLACES.values())), 'columns' in t['theme'], t['label'])
+            self.assertEqual(ready.DOCK in t['label'], 'dock' in t['theme'], t['label'])
+            self.assertEqual(ready.STAGE in t['label'], 'stage' in t['theme'], t['label'])
+        self.assertFalse(any('columns' in t or 'dock' in t or 'stage' in t for t in ready.built_in()))
+
+    @staticmethod
+    def _cursors():
+        """Ways the console may choose what a direction selects: its rule is not known, so an arrangement has to work with all.
+        Boxes are (x, y, half width, half height)."""
+        def ahead(boxes, i, way, wide):
+            x, y, w, h = boxes[i]
+            for j, (u, v, a, b) in enumerate(boxes):
+                along, off = (u - x) * way[0] + (v - y) * way[1], abs((u - x) * way[1]) + abs((v - y) * way[0])
+                beside = off < ((h + b) if way[0] else (w + a))      # their touch areas share a line in this direction
+                if along > 1 and off <= wide * along:
+                    yield j, along, off, beside
+
+        def least(cost, wide):
+            return lambda boxes, i, way: min(((cost(along, off, beside), j) for j, along, off, beside in ahead(boxes, i, way, wide)), default=(0, None))[1]
+        weighted, straight = least(lambda along, off, _: along + 2 * off, 2), least(lambda along, off, _: along * along + off * off, 2)
+        in_line = least(lambda along, off, beside: (not beside, along + off), 2)
+        return {'weighted': weighted, 'straight': straight, 'in line': in_line}
 
     def test_columns_reach(self):
-        """Side bar: what is selected can go to every game and button and back, by the nearest touch area in the direction pressed;
-        nothing overlaps, and a title of usual length above a selected game of the open styles meets no other game."""
+        """What is selected can go to every game and button and back, with any of the cursor's possible rules; nothing overlaps, and
+        a title of usual length above a selected game of the open styles meets no other game. Seen on a console: up and down
+        never reach the first and the last button of a bar at a side, so here they do not either, and still all is reached."""
         from gen2ui import reach
         from gen2ui.patches import home_columns as C
-        ways = (1, 0), (-1, 0), (0, 1), (0, -1)
-
-        def next_to(boxes, i, dx, dy):
-            x, y, _, _ = boxes[i]
-            found = []
-            for j, (u, v, _, _) in enumerate(boxes):
-                along, off = (u - x) * dx + (v - y) * dy, abs((u - x) * dy) + abs((v - y) * dx)
-                if along > 1 and off <= 2 * along:
-                    found.append((along + 2 * off, j))
-            return min(found)[1] if found else None
         styles = [{'style': g, 'count': n, 'rows': r} for g in C.GRIDS for r in C.MOST for n in range(1, C.MOST[r] + 1)]
         styles += [{'style': s} for s in C.STYLES if s not in C.GRIDS]
-        for cols in ({**s, 'side': side} for s in styles for side in ('left', 'right')):
-            cols = theme.Theme({'columns': cols}).columns
-            look, (games, last), side = C.shape(cols), C.places(cols), -1 if cols['side'] == 'left' else 1
-            self.assertTrue(40 <= look['step'] <= 60 and -60 <= look['middle'] <= 20 and len(games) <= 12, cols)
+        rnd = random.Random(3)
+        for cols, own in (({**s, 'side': side, 'bar': bar, 'bar_y': rnd.uniform(-70, 70)}, own) for s in styles for side in ('left', 'right') for bar in C.BARS for own in range(1, 10)):
+            th = theme.Theme({'columns': cols, 'buttons': rnd.sample(list(theme.ICONS), own)})
+            cols = th.columns
+            look, (games, last), along, step = C.shape(cols), C.places(cols), C.bar_sign(cols), C.step(cols)
+            n = len(cols['buttons'])
+            self.assertEqual(n, min(own, C.room(cols)))
+            self.assertTrue(step >= 46 and len(games) <= 12, cols)
             self.assertTrue(all(100 <= w <= 420 for _, _, w in (*games, last)), cols)
             boxes = [(x, y, w * reach.HIT, w * reach.HIT) for x, y, w in games] + [(last[0], last[1], last[2] / 2, last[2] / 2)]
-            boxes += [(side * C.BAR_X, C.button_y(cols, i), 28, look['step'] / 2 - 1) for i in range(9)]
+            first = len(boxes)
+            boxes += [(*C.button_at(cols, i), *((step / 2 - 1, 28) if along else (28, min(step, C.BUTTON_H) / 2 - 1))) for i in range(n)]
+            self.assertTrue(all(abs(x) + w <= 640 and abs(y) + h <= 360 for x, y, w, h in boxes), cols)
             for i, (x, y, w, h) in enumerate(boxes):
                 for u, v, a, b in boxes[:i]:
                     self.assertTrue(abs(x - u) >= w + a - .01 or abs(y - v) >= h + b - .01, (cols, i))
-            to = [{next_to(boxes, i, *way) for way in ways} - {None} for i in range(len(boxes))]
-            for i in range(len(boxes)):
-                seen, todo = {i}, [i]
-                while todo:
-                    new = to[todo.pop()] - seen
-                    seen |= new
-                    todo += new
-                self.assertEqual(len(seen), len(boxes), (cols, i))
-            if cols['style'] not in ('strip', 'stairs', 'arc', 'gallery'):
+            for name, goes in self._cursors().items():
+                to = []
+                for i in range(len(boxes)):
+                    to.append({goes(boxes, i, way) for way in ((1, 0), (-1, 0))} - {None})
+                    to[-1] |= {goes(boxes, i, way) for way in ((0, 1), (0, -1))} - {None} - (set() if along else {first, first + n - 1})
+                for i in range(len(boxes)):
+                    seen, todo = {i}, [i]
+                    while todo:
+                        more = to[todo.pop()] - seen
+                        seen |= more
+                        todo += more
+                    self.assertEqual({*range(len(boxes))} - seen, set(), (name, cols, i))
+            if cols['style'] in ('grid', 'round', 'hero'):
                 continue
             for i, (x, y, w) in enumerate(games):
                 k = w / look['size']
                 middle, half, room = y + k * (look['size'] / 2 + 34 + look['title_y']), k * look['font'] / 2, 85 * k
-                self.assertLess(middle + half, 255, (cols, i))                     # under the profiles
+                self.assertLess(middle + half, 331 if along else 255, (cols, i))      # under the profiles; on the screen
                 for u, v, a, b in boxes[:i] + boxes[i + 1:]:
                     self.assertTrue(abs(x - u) >= room + a or abs(middle - v) >= half + b, (cols, i))
 
@@ -767,8 +790,163 @@ class Editor(unittest.TestCase):
             self.assertEqual(sum(v['standard'] for v in found), 1)
             for v in found:
                 for side in ('left', 'right'):
-                    cols = theme.Theme({'columns': {'style': style, 'side': side, **{k: v[k] for k in ('count', 'rows') if k in v}}}).columns
+                    ask = {'style': style, 'side': side, **{k: v[k] for k in ('count', 'rows') if k in v}}
+                    cols = theme.Theme({'columns': ask}).columns
                     self.assertEqual((v[side]['games'], v[side]['launcher']), C.places(cols))
+                    all_, lo, hi = C.along_raw(cols)         # along the top or the bottom: as drawn, the page puts them between the bar and the edge
+                    self.assertEqual((v['along'][side]['games'], v['along'][side]['launcher'], v['along'][side]['lo'], v['along'][side]['hi']), (all_[:-1], all_[-1], lo, hi))
+        self.assertEqual(got['bars'], list(C.BARS))
+        for bad in ({'bar': 'left'}, {'bar': 3}):
+            with self.assertRaises(theme.ThemeError):
+                theme.Theme({'columns': bad})
+        self.assertNotIn('bar', theme.Theme({'columns': {'bar': 'side'}}).columns)
+
+    def test_columns_bar_height(self):
+        """A bar along an edge can be moved up and down, and is held where the games and the screen's edge allow."""
+        from gen2ui.patches import home_columns as C
+        for bar, sign in (('top', 1), ('bottom', -1)):
+            ask = {'style': 'grid', 'count': 4, 'rows': 3, 'bar': bar}
+            low, high = C.along_limits(theme.Theme({'columns': ask}).columns)
+            self.assertLess(low, high)
+            for y in (low - 500, low, 0, high, high + 500):
+                cols = theme.Theme({'columns': {**ask, 'bar_y': y}}).columns
+                self.assertAlmostEqual(cols.get('bar_y', 0), max(low, min(high, y)))
+                self.assertIsNotNone(C.places(cols))
+                self.assertLessEqual(abs(C.bar_center(cols)), 360 - C.H_HALF)
+            self.assertGreater(sign * C.bar_center({**ask, 'side': 'left'}), 0)
+        self.assertNotIn('bar_y', theme.Theme({'columns': {'style': 'library', 'bar_y': 30}}).columns)      # at a side it means nothing
+        with self.assertRaises(theme.ThemeError):
+            theme.Theme({'columns': {'style': 'library', 'bar': 'top', 'bar_y': 'high'}})
+
+    def test_columns_page_matches_build(self):
+        """The page puts the games and the bar along an edge where the build does, and holds the bar where it does."""
+        import re
+        import shutil
+        import subprocess
+        from gen2ui.patches import home_columns as C
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node is not installed')
+        html = open(os.path.join(os.path.dirname(editor.__file__), 'assets', 'editor', 'index.html'), encoding='utf-8').read()
+        code = re.search(r'const barHeight = .*?\nconst where = ', html, re.S).group(0)[:-len('const where = ')]
+        rnd, cases = random.Random(9), []
+        for style in ('grid', 'round', 'hero', 'library', 'front', 'shelf', 'strip'):
+            for side in ('left', 'right'):
+                for bar in ('top', 'bottom'):
+                    for y in (-80, -30, 0, 17.5, 55, 90):
+                        cols = {'style': style, 'side': side, 'bar': bar, 'bar_y': y}
+                        if style in C.GRIDS:
+                            cols.update(count=rnd.randint(1, 3), rows=rnd.randint(2, 3))
+                        cases.append(cols)
+        script = ('const SIDE = {along: %s}, variant = c => DATA[c.style].find(v => (v.count === c.count && v.rows === c.rows) || !("rows" in v));\nconst DATA = %s;\n%s\n'
+                  'const cases = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(JSON.stringify(cases.map(c => { const lim = alongLimits(c); return [lim, lieAt({ ...c, bar_y: Math.max(lim[0], Math.min(lim[1], c.bar_y)) })]; })));'
+                  % (json.dumps(editor.columns()['along']), json.dumps(editor.columns()['styles']), code))
+        got = json.loads(subprocess.run([node, '-e', script], input=json.dumps(cases), capture_output=True, text=True, check=True).stdout)
+        for ask, (limits, lay) in zip(cases, got):
+            cols = theme.Theme({'columns': {k: v for k, v in ask.items() if k != 'bar_y'}}).columns
+            for want, page in zip(C.along_limits(cols), limits):
+                self.assertAlmostEqual(want, page, places=6, msg=ask)
+            held = {**cols, 'bar_y': max(limits[0], min(limits[1], ask['bar_y']))}
+            games, last = C.places(held)
+            self.assertIsNotNone(lay, ask)
+            for want, page in zip((*games, last), (*lay['games'], lay['launcher'])):
+                for a, b in zip(want, page):
+                    self.assertAlmostEqual(a, b, places=6, msg=ask)
+
+    def test_buttons(self):
+        """The HOME buttons a theme names, in its order; without any, all nine in the row and the recommended ones beside games at fixed places."""
+        from gen2ui.patches import home_columns as C
+        every = tuple(theme.ICONS)
+        self.assertEqual(every, C.STANDARD)
+        self.assertEqual({*every}, {*C.IMPORTANT})
+        self.assertIsNone(theme.Theme({}).buttons)
+        self.assertIsNone(theme.Theme({'buttons': list(every)}).buttons)                  # as it is anyway: no layout, the same files as before
+        self.assertIsNone(theme.Theme({'buttons': list(every)}).layout)
+        self.assertEqual(theme.Theme({'buttons': ['power', 'album']}).buttons, ('power', 'album'))
+        for style in C.STYLES:
+            cols = theme.Theme({'columns': {'style': style}}).columns
+            self.assertEqual(cols['buttons'], C.recommended(cols))
+            self.assertTrue({'settings', 'album', 'power'} <= {*cols['buttons']} and 5 <= len(cols['buttons']) <= C.room(cols), style)
+            full = theme.Theme({'columns': {'style': style}, 'buttons': list(every[::-1])}).columns['buttons']
+            self.assertEqual(full, tuple(b for b in every[::-1] if b in C.IMPORTANT[:C.room(cols)]))
+            self.assertEqual(theme.Theme({'columns': {'style': style, 'bar': 'top'}, 'buttons': list(every)}).columns['buttons'], every)
+        for bad in ([], ['x'], ['power', 'power'], 'power', [1]):
+            with self.assertRaises(theme.ThemeError, msg=bad):
+                theme.Theme({'buttons': bad})
+
+    def test_buttons_file(self):
+        """The console gets the place of every button before the arrangement; an app that would ignore them says that it is too old."""
+        from struct import unpack_from
+
+        def chunks(data):
+            d, at = device.compile_theme(data), 16
+            out = {'format': unpack_from('<H', d, 4)[0], 'order': []}
+            while at < len(d):
+                n = unpack_from('<I', d, at + 4)[0]
+                out[d[at:at + 4].decode()] = d[at + 8:at + 8 + n]
+                out['order'].append(d[at:at + 4].decode())
+                at += 8 + n
+            return out
+        got = chunks({'buttons': ['power', 'online']})
+        self.assertEqual((got['format'], got['SHOW']), (7, bytes([1, *[255] * 7, 0])))
+        self.assertIn('LAYO', got)
+        got = chunks({'columns': {}})
+        self.assertEqual((got['format'], sorted(got['SHOW'])), (7, [0, 1, 2, 3, 4, 5, 6, 255, 255]))
+        self.assertLess(got['order'].index('SHOW'), got['order'].index('COLS'))
+        got = chunks({'dock': {}, 'buttons': ['shop']})                                    # a dock has a list of its own
+        self.assertEqual((got['format'], 'SHOW' in got), (6, False))
+        self.assertNotIn('SHOW', chunks({'games': {'size': 80}}))
+
+    def test_buttons_page_matches_build(self):
+        """The page shows the buttons a build does, at the same places, whatever the arrangement."""
+        import shutil
+        import subprocess
+        from gen2ui.patches import home_columns as C, home_layout as H
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node is not installed')
+        html = open(os.path.join(os.path.dirname(editor.__file__), 'assets', 'editor', 'index.html'), encoding='utf-8').read()
+        code = html[html.index('const KEYS = '):html.index('const gamesOf = ')]
+        place = html[html.index('function place(t, sel = 0) {'):]
+        rnd, cases, want = random.Random(4), [], []
+        styles = [None, {}, *({'style': s, **({'count': n, 'rows': r} if s in C.GRIDS else {})} for s in C.STYLES for r, n in ((2, 2), (3, 4))[:1 + (s in C.GRIDS)])]
+        for style in styles:
+            for bar in C.BARS:
+                for _ in range(6):
+                    own = rnd.sample(list(theme.ICONS), rnd.randint(1, 9)) if rnd.random() < .8 else None
+                    data = {'columns': {'style': 'grid', **style, 'side': rnd.choice(('left', 'right')), 'bar': bar}} if style is not None else {}
+                    if own:
+                        data['buttons'] = own
+                    th = theme.Theme(data)
+                    shown = th.buttons or tuple(theme.ICONS)
+                    cases.append(data)
+                    at = [C.button_at(th.columns, i) if th.columns else ((i - (len(shown) - 1) / 2) * H.BAR_STEP, -201.0) for i in range(len(shown))]
+                    want.append(dict(zip(shown, at)))
+        script = ('const S = %s, num = k => S.numbers[k], standard = sect => Object.fromEntries(Object.entries(S.numbers).filter(([k]) => k.startsWith(sect + ".")).map(([k, v]) => [k.slice(sect.length + 1), v[0]]));\n%s\n%s\n'
+                  'const cases = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(JSON.stringify(cases.map(c => { const t = { columns: sideBar(c.columns), dock: null, buttons: buttonList(c.buttons), layout: standard("layout"), corners: standard("corners"), bar: standard("bar") }, p = place(t);'
+                  ' return Object.fromEntries(KEYS.map((k, i) => [k, p.button(i)]).filter(([, b]) => b).map(([k, b]) => [k, [b.x - 640, 360 - b.y]])); })));'
+                  % (json.dumps({k: v for k, v in editor.schema().items() if k in ('columns', 'dock', 'numbers', 'icons')}), code, place[:place.index('\n}\n') + 3].replace('function place', 'const GAMES_DRAWN = 6; function place')))
+        got = json.loads(subprocess.run([node, '-'], input=script.replace('JSON.parse(require("fs").readFileSync(0, "utf8"))', json.dumps(cases)), capture_output=True, text=True, check=True).stdout)
+        for ask, built, page in zip(cases, want, got):
+            self.assertEqual({*built}, {*page}, ask)
+            for k, at in built.items():
+                for a, b in zip(at, page[k]):
+                    self.assertAlmostEqual(a, b, places=6, msg=(ask, k))
+
+    def test_columns_bar_file(self):
+        """A theme file says where the bar is, in flags an older Gen2 Installer refuses (more than 3)."""
+        from struct import unpack
+        from gen2ui.patches import home_columns as C
+        flags = {}
+        for bar in C.BARS:
+            cols = theme.Theme({'columns': {'style': 'library', 'bar': bar}}).columns
+            flags[bar] = device._columns(cols)[0]
+        self.assertEqual(flags, {'side': 0, 'top': 4, 'bottom': 8})
+        for bar, sign in (('top', 1), ('bottom', -1)):
+            cols = theme.Theme({'columns': {'style': 'library', 'bar': bar, 'side': 'right'}}).columns
+            data = device._columns(cols)
+            self.assertEqual((data[0], unpack('<dd', data[2:18])), (5 if sign > 0 else 9, (C.step(cols), sign * C.H_Y)))
+        self.assertIn(b'COLS', device.compile_theme({'columns': {'style': 'shelf', 'bar': 'bottom'}}))
 
     def test_dock(self):
         """The page draws the dock from the numbers of the build, and is sent the buttons a theme without any gets."""
@@ -779,6 +957,72 @@ class Editor(unittest.TestCase):
         self.assertEqual({k: v for k, v in numbers.items() if k.startswith('dock.')}, {'dock.' + k: v for k, v in D.NUMBERS.items()})
         self.assertEqual(json.loads(json.dumps(editor.schema()))['dock']['buttons'], list(D.STANDARD))
         self.assertEqual(theme.Theme({'dock': {'buttons': ['shop', 'power']}}).dock['buttons'], ('shop', 'power'))
+
+    def test_dock_reach(self):
+        """Whatever the sliders ask for, the cursor can go from every game, button and profile to every other and back,
+        and no two touch areas overlap: the bar over the games and under them alike."""
+        from gen2ui.patches import home_dock as D
+        ways = (1, 0), (-1, 0), (0, 1), (0, -1)
+
+        def next_to(boxes, i, dx, dy):
+            x, y, _, _ = boxes[i]
+            found = [(along + 2 * off, j) for j, (u, v, _, _) in enumerate(boxes)
+                     for along, off in [((u - x) * dx + (v - y) * dy, abs((u - x) * dy) + abs((v - y) * dx))] if along > 1 and off <= 2 * along]
+            return min(found)[1] if found else None
+        rnd, seen = random.Random(11), set()
+        for n in range(1500):
+            ask = {k: round(rnd.uniform(lo, hi), 1) for k, (_, lo, hi) in D.NUMBERS.items() if rnd.random() < .7 and k != 'games'}
+            if rnd.random() < .6:
+                ask['games'] = rnd.randint(4, 12)
+            ask['buttons'] = rnd.sample(list(D.STANDARD) + ['shop', 'news'], rnd.randint(1, 5))
+            d = theme.Theme({'dock': ask}).dock
+            seen.add(D.under(d))
+            size, k, step = d['size'], d['bar_size'] / 100, d['size'] + d['gap']
+            low, x0 = d['games_y'] + size / 2, D.first(d)
+            boxes = [(x0 + i * step, low, step - 2, size) for i in range(d['games'])]
+            all_ = size * D.LAUNCHER
+            boxes.append((x0 + (d['games'] - 1) * step + size / 2 + D.LAUNCHER_GAP + all_ / 2, low, all_, all_))
+            boxes += [(d['bar_x'] + (i - (len(d['buttons']) - 1) / 2) * d['bar_step'], d['bar_y'], d['bar_step'] - 2, 96 * k) for i in range(len(d['buttons']))]
+            boxes += [(D.FACE_X, d['faces_y'] - i * D.FACE_STEP, D.FACE_STEP - 2, D.FACE_STEP - 2) for i in range(2)]
+            boxes = [(x, y, w / 2, h / 2) for x, y, w, h in boxes]
+            for i, (x, y, w, h) in enumerate(boxes):
+                for u, v, a, b in boxes[:i]:
+                    self.assertTrue(abs(x - u) >= w + a - .01 or abs(y - v) >= h + b - .01, (n, d, i))
+            to = [{next_to(boxes, i, *way) for way in ways} - {None} for i in range(len(boxes))]
+            for i in range(len(boxes)):
+                found, todo = {i}, [i]
+                while todo:
+                    new = to[todo.pop()] - found
+                    found |= new
+                    todo += new
+                self.assertEqual(len(found), len(boxes), (n, d, i))
+        self.assertEqual(seen, {True, False})             # the draws had the bar both over and under the games
+
+    def test_dock_page_matches_build(self):
+        """The page keeps the dock where the build does: its dockReach and Python's `within` give the same numbers."""
+        import re
+        import shutil
+        import subprocess
+        from gen2ui.patches import home_dock as D
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node is not installed')
+        html = open(os.path.join(os.path.dirname(editor.__file__), 'assets', 'editor', 'index.html'), encoding='utf-8').read()
+        code = re.search(r'const dockWide = .*?\n}\n', html, re.S).group(0)
+        rnd, cases = random.Random(5), []
+        for _ in range(300):
+            ask = {k: round(rnd.uniform(lo, hi), 1) for k, (_, lo, hi) in D.NUMBERS.items() if rnd.random() < .7 and k != 'games'}
+            ask['games'] = rnd.randint(4, 12)
+            ask['buttons'] = rnd.sample(list(D.STANDARD) + ['shop', 'news'], rnd.randint(1, 5))
+            cases.append({**{k: v[0] for k, v in D.NUMBERS.items()}, **ask})
+        script = ('const DOCK = {launcher: [%r, %r]}, num = () => [0, %r];\n%s\n'
+                  'const out = JSON.parse(require("fs").readFileSync(0, "utf8")).map(d => { dockReach(d); return d; }); console.log(JSON.stringify(out));'
+                  % (D.LAUNCHER, D.LAUNCHER_GAP, D.NUMBERS['bar_y'][1], code))
+        got = json.loads(subprocess.run([node, '-e', script], input=json.dumps(cases), capture_output=True, text=True, check=True).stdout)
+        for ask, page in zip(cases, got):
+            want = D.within({**ask, 'buttons': ask['buttons']})
+            for k in D.NUMBERS:
+                self.assertAlmostEqual(want[k], page[k], places=6, msg=(k, ask))
 
     def test_strange_requests(self):
         """Every request gets an answer in plain words, never a closed connection."""

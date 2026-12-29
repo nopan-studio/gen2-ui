@@ -116,6 +116,7 @@ Makefile; run `make clean` after changing it.
 | --- | --- |
 | `host_pack` | builds the standard look or one theme and compares it with a `gen2ui` build |
 | `theme_check.py` | the same for a set of themes that covers every setting |
+| `home_check.py` | the HOME arrangements and the chosen buttons (`host_home`) against `gen2ui`, on made-up HOME parts: it needs no console files |
 | `test_themes.sh`, `test_whole.sh` | install, switch, back up, restore and remove on a folder as SD card |
 | `test_mtp.sh` | the USB side against the libmtp tools, through a stand-in for libusb |
 | `test_splash.py` | the start-up pictures (`host_splash`) on a folder as SD card, also with a real `package3` |

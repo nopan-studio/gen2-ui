@@ -10,10 +10,15 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 
 from . import ready_splash, scenes, theme
+from .patches import home_dock as D
 
 BUILT_IN = ('Catppuccin', 'Dracula', 'Nord', 'Gruvbox', 'Tokyo Night')
-SHORT = ('Standard', 'Gen2', 'Material You', 'iOS', 'Nothing OS', *BUILT_IN)     # in the editor's side panel; its dialog has all of them
-SIDE_BAR = ' (side bar)'                          # behind the names of those that need Gen2 Installer 1.5.0
+SHORT = ('Standard', 'Gen2', 'Material You', 'iOS', 'Nothing OS', *BUILT_IN)     # on the editor's shelf of themes; its dialog has all of them
+# behind the names of those with games at fixed places, by where the button bar is (they need Gen2 Installer 1.8.0), and in a dock (1.7.1)
+SIDE_BAR = ' (side bar)'
+BAR_PLACES = {'top': ' (bar on top)', 'bottom': ' (bar at the bottom)'}
+DOCK = ' (dock)'
+STAGE = ' (own places)'                     # every part at a place of its own (1.9.0)
 CREDITS = {
     'Catppuccin': 'https://catppuccin.com', 'Dracula': 'https://draculatheme.com', 'Nord': 'https://www.nordtheme.com',
     'Gruvbox': 'https://github.com/morhetz/gruvbox', 'Tokyo Night': 'https://github.com/enkia/tokyo-night-vscode-theme',
@@ -86,7 +91,8 @@ _THEMES = {
         '141218 211f26 2b2930 36343b 4a4458 e6e0e9 cac4d0 d0bcff 938f99 7edb7b',
         'd0bcff efb8c8 eaddff 6750a4', 'shapes', ('6750a4 6750a4 7d5260 625b71', '6750a4 d0bcff efb8c8 ccc2dc', 50),
         picture=_picture('shapes', '8f7fb8 7a68a8 a48fc9 b98a9c 6b5a96 c3a6d6 9a86c4', 51),
-        title={'color': _both('4d3d76', 'e5deea')}, corners={'tiles': 32, 'dialog': 28}, games={'size': 84, 'move': 'bounce'}, bar={'thickness': 112}),
+        title={'color': _both('46386a', 'e5deea')}, corners={'tiles': 32, 'dialog': 28}, games={'size': 84, 'move': 'bounce'}, bar={'thickness': 112},
+        columns={'style': 'front'}),
     'iOS': _scheme(
         'apple iphone ios 26 27 liquid glass blue white clear',
         'f2f2f7 ffffff ffffff ffffff e5e5ea 000000 636366 1e6ef4 c7c7cc 008932',
@@ -95,7 +101,8 @@ _THEMES = {
         ('1e6ef4 e9152d 1e6ef4 b02fc2 008198 6c6c70', '0088ff ff6165 5cb8ff ea8dff 3bddec d1d1d6', 50),
         picture=_picture('ribbons', '3f6fc4 5a5fc0 3fa3b8 a566bd 4a86e0 5f74dc 8a68d0 c06a9c c98a6a', 65),
         title={'color': _both('0e326f', 'cbe8ff')}, corners={'tiles': 30, 'dialog': 26}, games={'size': 88, 'move': 'stretch'}, layout={'bar_opacity': 60},
-        bar={'thickness': 116, 'border': 1.5, 'border_color': _both('ffffff', '8e8e93')}),
+        bar={'thickness': 116, 'border': 1.5, 'border_color': _both('ffffff', '8e8e93')},
+        buttons=['shop', 'album', 'controllers', 'settings', 'power']),
     'Nothing OS': _scheme(
         'phone dot matrix black white red monochrome minimal glyph dots',
         'f2f2f2 ffffff ffffff ffffff e2e2e2 000000 5c5c5c c4161e bcbcbc 1a7a34',
@@ -103,7 +110,8 @@ _THEMES = {
         'ffffff e0303a ffffff 8c8c8c', 'dots', ('d71921 000000', 'd71921 ffffff', 50),
         picture=_picture('dots', '303030 505050 f0f0f0 ff2030', 38),
         title={'color': _both('000000', 'ffffff'), 'style': 'spaced'}, corners={'tiles': 28, 'dialog': 24}, games={'size': 84, 'opacity': 90, 'move': 'stretch'},
-        bar={'thickness': 112, 'border': 1.5, 'border_color': _both('c8c8c8', '3c3c3c')}, layout={'bar_opacity': 85}),
+        bar={'thickness': 112, 'border': 1.5, 'border_color': _both('c8c8c8', '3c3c3c')}, layout={'bar_opacity': 85},
+        columns={'style': 'front', 'side': 'right'}, buttons=['settings', 'album', 'controllers', 'news', 'power']),
     'Catppuccin': _scheme(
         'pastel mauve pink purple latte mocha soft',
         'eff1f5 e6e9ef e6e9ef f8f9fb ccd0da 4c4f69 545770 8839ef 9ca0b0 40a02b',
@@ -166,13 +174,15 @@ _THEMES = {
         'fafafa f0f0f1 f0f0f1 ffffff e5e5e6 383a42 636670 4078f2 a0a1a7 50a14f',
         '282c34 353b45 353b45 4b5263 3e4452 d7dae0 c1c6d0 61afef 5c6370 98c379',
         '61afef c678dd e5c07b e06c75', 'bold', ('e45649 e45649 986801 3f8a3e 0184bc 4078f2 a626a4', 'be5046 e06c75 d19a66 98c379 56b6c2 61afef c678dd'),
-        title={'color': _both('3f6dd3', '61afef')}, corners={'tiles': 14, 'dialog': 12}, games={'size': 85, 'opacity': 65, 'move': 'tumble'}, bar={'thickness': 96}),
+        title={'color': _both('3f6dd3', '61afef')}, corners={'tiles': 14, 'dialog': 12}, games={'size': 85, 'opacity': 65, 'move': 'tumble'}, bar={'thickness': 96},
+        columns={'style': 'grid', 'count': 4, 'rows': 3}),
     'GitHub': _scheme(
         'code octo blue black white plain',
         'f6f8fa ffffff ffffff ffffff eaeef2 24292f 57606a 0969da 8c959f 1a7f37',
         '0d1117 161b22 161b22 30363d 21262d f0f6fc 98a0aa 58a6ff 484f58 3fb950',
         '79c0ff d2a8ff ffa657 1f6feb', 'formal', ('0969da 24292f', '1f6feb c9d1d9'),
-        corners={'tiles': 12, 'dialog': 12}, games={'opacity': 60}, bar={'border': 1.5, 'border_color': _both('afb8c1', '30363d')}),
+        corners={'tiles': 12, 'dialog': 12}, games={'opacity': 60}, bar={'border': 1.5, 'border_color': _both('afb8c1', '30363d')},
+        columns={'style': 'library', 'bar': 'top'}),
     'Monokai': _scheme(
         'green pink yellow sublime classic',
         'faf4f2 ede7e5 ede7e5 fffdfc ded5d3 29242a 605b5f bf2f5e a59fa0 1c7d52',
@@ -194,20 +204,23 @@ _THEMES = {
         '36f9f6 ff7edb fede5d fe4450', 'arcade', ('b0248c b0248c 0a7f8c c2410c 7a3fc0', 'c23a9c ff7edb 36f9f6 fede5d 72f1b8 ff8b39'),
         title={'color': _both('a32484', 'ffa1e5')}, corners={'tiles': 4, 'dialog': 4}, gradient=_gradient('straight', 'f4eefb 241b2f', 'f7c9e6 7a2f7d', 180),
         games={'size': 85, 'width': 80, 'opacity': 70, 'tilt': 10, 'move': 'flip'},
-        bar={'back': 'screen', 'thickness': 92, 'border': 3, 'border_color': _both('0a9fae', '36f9f6')}),
+        bar={'back': 'screen', 'thickness': 92, 'border': 3, 'border_color': _both('0a9fae', '36f9f6')},
+        columns={'style': 'hero', 'side': 'right'}),
     'Kanagawa': _scheme(
         'japan wave ink lotus blue sea',
         'f2ecbc e5ddb0 e5ddb0 faf6da dcd5ac 43436c 5b5a66 4d699b a5a183 5c7540',
         '1f1f28 2a2a37 2a2a37 54546d 363646 dcd7ba d3cda8 7e9cd8 727169 98bb6c',
         'dcd7ba 7e9cd8 ffa066 957fb8', 'brush', ('c84053 4d699b b35b79 3b7a90 624c83', 'c34043 7e9cd8 d27e99 7fb4ca 957fb8 e6c384'),
         title={'color': _both('495b89', 'b2bcc8')}, corners={'tiles': 16, 'dialog': 12}, gradient=_gradient('waves', 'f2ecbc 1f1f28', 'c7d7e0 2d4f67', 170),
-        games={'size': 86, 'opacity': 80, 'drop': -10, 'move': 'hop'}, bar={'thickness': 104}),
+        games={'size': 86, 'opacity': 80, 'drop': -10, 'move': 'hop'}, bar={'thickness': 104},
+        columns={'style': 'strip', 'bar': 'bottom'}),
     'Flexoki': _scheme(
         'paper ink warm book reading',
         'fffcf0 f2f0e5 f2f0e5 fffefa e6e4d9 100f0f 666460 24837b b7b5ac 66800b',
         '100f0f 282726 282726 403e3c 343331 cecdc3 acaaa2 3aa99f 575653 879a39',
         'fffcf0 3aa99f d0a215 da702c', 'sharp', ('af3029 af3029 bc5215 66800b 24837b 205ea6 5e409d', 'af3029 d14d41 da702c d0a215 879a39 3aa99f 4385be'),
-        title={'color': _both('248078', '3aa99f')}, corners={'tiles': 6, 'dialog': 6}, games={'size': 90, 'width': 60, 'opacity': 85, 'move': 'stretch'}, bar={'names': False}),
+        title={'color': _both('248078', '3aa99f')}, corners={'tiles': 6, 'dialog': 6}, games={'size': 90, 'width': 60, 'opacity': 85, 'move': 'stretch'}, bar={'names': False},
+        columns={'style': 'library'}),
     'Ayu': _scheme(
         'orange yellow desert dunes sun sand mirage',
         'f8f9fa fcfcfc fcfcfc ffffff ebeef0 2f3438 5a6673 a6500a adaeb1 4a7a00',
@@ -242,9 +255,10 @@ _THEMES = {
         'ffffff f2f4f8 f2f4f8 ffffff dde1e6 161616 525252 0f62fe a2a9b0 19803a',
         '161616 262626 262626 393939 393939 f2f4f8 b6bcc4 ff7eb6 6f6f6f 42be65',
         'ee5396 be95ff 33b1ff 3ddbd9', 'geometric', ('0f62fe d02670 0f62fe 8a3ffc 007d79', 'd02670 ff7eb6 78a9ff be95ff 3ddbd9 42be65'),
-        picture=_picture('city', '4a4668 7a5a90 b8688c d87a9c 6e5f8c 544c74 403e5c 78a9ff ff7eb6 3ddbd9 e8b8a0', 63, 2),
-        title={'color': _both('142b56', 'fc9cc6')}, corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'width': 80, 'opacity': 85, 'move': 'flip'},
-        bar={'back': 'screen', 'thickness': 100}, layout={'bar_opacity': 80}),
+        picture=_picture('city', '4a4668 7a5a90 b8688c d87a9c 6e5f8c 544c74 403e5c 78a9ff ff7eb6 3ddbd9 e8b8a0', 45, 2),
+        title={'color': _both('142b56', 'f9b7d5')}, corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'width': 80, 'opacity': 85, 'move': 'flip'},
+        bar={'back': 'screen', 'thickness': 100}, layout={'bar_opacity': 80},
+        dock=D.PRESETS['Four large']),
     'Poimandres': _scheme(
         'northern lights aurora mint teal green night pmndrs',
         'f2f7fb e3ecf4 e3ecf4 fcfeff d3e0ec 1b1e28 506477 1c6e60 a6b4c8 1c7a5c',
@@ -290,7 +304,8 @@ _THEMES = {
         'ffc799 99ffe4 ff8080 ffcfa8', 'thin', ('9c4a10 9c4a10 0c7a5a b03038', 'a85c28 ffc799 99ffe4 ff8080'),
         picture=_picture('contours', '4c4844 57504a 655a50 746556 84705c d0a078', 65, 3),
         title={'color': _both('281d15', 'fff5ed')},
-        corners={'tiles': 8, 'dialog': 8}, games={'size': 88, 'opacity': 80}, bar={'names': False}, layout={'bar_opacity': 70}),
+        corners={'tiles': 8, 'dialog': 8}, games={'size': 88, 'opacity': 80}, bar={'names': False}, layout={'bar_opacity': 70},
+        columns={'style': 'shelf'}, buttons=['settings', 'album', 'power']),
     'Everblush': _scheme(
         'green leaves jungle plants monstera teal nature',
         'f1f6f3 e2ebe6 e2ebe6 fbfdfc d2dfd8 141b1e 4a5a56 2a6a34 9db0a6 1f7a30',
@@ -304,9 +319,10 @@ _THEMES = {
         'f3f1fa e6e2f2 e6e2f2 fdfcff d6d0ea 1c1a30 57527a 5a3fa8 a49cc4 2a7a3a',
         '12122a 1e1c3c 1e1c3c 2e2b54 3a3668 eceafa b2aed4 e0b080 625c96 7ed6a0',
         'e0b080 a07ad0 6fa0d8 ece6d0', 'space', ('5a3fa8 5a3fa8 96480c 2f62a8 a02f68', '7a5ac0 e0b080 a8c4f0 d0a0e8 f0d8a0 8fd8d0'),
-        picture=_picture('planets', '343760 42396a 503f74 7a5a9c c8c8e0 b07a5c 8a5470 a89a86 6f86a8', 52),
-        title={'color': _both('302656', 'e0b080')},
-        corners={'tiles': 28, 'dialog': 20}, games={'size': 84, 'opacity': 85, 'move': 'spin'}, layout={'bar_opacity': 80}),
+        picture=_picture('planets', '343760 42396a 503f74 7a5a9c c8c8e0 b07a5c 8a5470 a89a86 6f86a8', 44),
+        title={'color': _both('302656', 'e3be9b')},
+        corners={'tiles': 28, 'dialog': 20}, games={'size': 84, 'opacity': 85, 'move': 'spin'}, layout={'bar_opacity': 80},
+        columns={'style': 'hero'}),
     'Deep Sea': _scheme(
         'ocean underwater fish reef coral blue teal anchor ship',
         'eff7f9 dcebef dcebef fafdfe c8dfe6 0f2a38 40606e 0a5a78 90b0bc 1a7a50',
@@ -320,8 +336,9 @@ _THEMES = {
         '241a28 33253a 33253a 463450 54405e f8e8ee ccb0c0 ffa8c4 7c6280 9cd89c',
         'ffc0d4 e87ca0 f4e0b0 b088c0', 'cozy', ('b83a68 a82e5c 8a4a7a 96500c 3a6f4a', 'c0507c ffa8c4 f4d090 d0a8e8 a8d8b0'),
         picture=_picture('blossom', '6f7fa8 9a86a8 b48c9c 626c94 a8a4bc 54424c c4809a b06a88 c8a070', 55),
-        title={'color': _both('432534', 'fadae5')},
-        corners={'tiles': 30, 'dialog': 22}, games={'size': 85, 'opacity': 90, 'move': 'bounce'}, layout={'bar_opacity': 85}),
+        title={'color': _both('432534', 'f9e2eb')},
+        corners={'tiles': 30, 'dialog': 22}, games={'size': 85, 'opacity': 90, 'move': 'bounce'}, layout={'bar_opacity': 85},
+        columns={'style': 'library', 'bar': 'top'}),
     'Outrun': _scheme(
         'eighties retro grid sunset neon car vaporwave arcade pink cyan',
         'faf0f8 f1dff0 f1dff0 fffaff e6cbe6 2a1440 6a4a7c a01c80 bf9cc4 1a7a5a',
@@ -360,8 +377,9 @@ _THEMES = {
         '0c1a24 162a36 162a36 223c4a 2c4c5c e6f6f0 a4c4bc 7cf0b0 4c7078 7cf0b0',
         '7cf0b0 50b0c0 a080e0 d0f8e0', 'glass', ('0a6650 0a6650 6a3ca8 1a5f8c', '1f8a68 7cf0b0 c0a0ff 80d8f0'),
         picture=_picture('aurora', '2f4460 3f5a70 c0d8d8 52b088 4a98a0 7c6cb0 34505c 2c4250', 57, 9),
-        title={'color': _both('0e3834', '7cf0b0')},
-        corners={'tiles': 26, 'dialog': 20}, games={'size': 84, 'opacity': 85, 'move': 'swing'}, layout={'bar_opacity': 65}),
+        title={'color': _both('0f2b2c', '7cf0b0')},
+        corners={'tiles': 26, 'dialog': 20}, games={'size': 84, 'opacity': 85, 'move': 'swing'}, layout={'bar_opacity': 65},
+        columns={'style': 'front', 'side': 'right'}),
     'Osaka Jade': _scheme(
         'omarchy hyprland green japan city night rooftops power lines teal',
         'f4f6e8 e6ecd8 e6ecd8 fcfdf5 d3e0c8 14281e 4a6254 1c6a44 a4b8a4 1c6a44',
@@ -425,7 +443,8 @@ _THEMES = {
         'ee5396 be95ff 33b1ff 08bdba', 'sharp', ('b8246a 2a5cb8 b8246a 7038c0 0c6a70', 'c43878 78a9ff f16da6 c8a5ff 2dc7c4 46c880'),
         picture=_picture('circuit', '24262c 2c2f38 48505f 5a6a88 8a9cc0 d85a94', 52),
         title={'color': _both('1d1f29', 'c6d9fb')},
-        corners={'tiles': 6, 'dialog': 6}, games={'size': 86, 'opacity': 90, 'move': 'flip'}, bar={'back': 'screen', 'border': 1.5, 'border_color': _both('8a9cc0', '535f78')}, layout={'bar_opacity': 88}),
+        corners={'tiles': 6, 'dialog': 6}, games={'size': 86, 'opacity': 90, 'move': 'flip'}, bar={'back': 'screen', 'border': 1.5, 'border_color': _both('8a9cc0', '535f78')}, layout={'bar_opacity': 88},
+        dock=D.PRESETS['Left side']),
     'Eldritch': _scheme(
         'cthulhu lovecraft tentacles octopus horror sea monster green purple neon',
         'f3f6fb e3e7f3 e3e7f3 fcfdfe d2d8ec 1c1e34 505678 0c6a48 a4acd0 0c6a48',
@@ -488,8 +507,9 @@ _THEMES = {
         '15141b 211f2c 211f2c 34313f 3d375e edecee b0adb8 a992ff 6d6d6d 61ffca',
         'a277ff 61ffca ffca85 ff6767', 'space', ('6a34d0 6a34d0 0c6c54 9a5000 b02840', '8058d8 b79cff 61ffca ffca85 ff8a8a'),
         picture=_picture('orbits', '1c1a2c 28243c a078f0 60d0b0 e8b080 e87080 dcd8e8', 50),
-        title={'color': _both('251b42', 'dcd6f2')},
-        corners={'tiles': 26, 'dialog': 20}, games={'size': 83, 'opacity': 88, 'move': 'spin'}, layout={'bar_opacity': 80}),
+        title={'color': _both('231a3d', 'dcd6f2')},
+        corners={'tiles': 26, 'dialog': 20}, games={'size': 83, 'opacity': 88, 'move': 'spin'}, layout={'bar_opacity': 80},
+        columns={'style': 'round', 'count': 3, 'rows': 2, 'side': 'right'}),
     'Pixel Meadow': _scheme(
         'pixel art 8 bit 16 bit game house trees flowers clouds green farm',
         'f3f7ec e4edd6 e4edd6 fcfdf8 d3e2c0 22301c 50604a 2c6a2c a4b494 2c6a2c',
@@ -504,15 +524,17 @@ _THEMES = {
         'e4f0b8 7c9a4c b8d060 4c7448', 'arcade', ('2c5c38 2c5c38', '4c7448 b8d060'),
         picture=_picture('platforms', 'a4b45c 7c9a4c 4c7448 2c4c3c', 48),
         corners={'tiles': 0, 'dialog': 0}, title={'color': _both('1f3c28', 'e4f0b8'), 'style': 'bold'}, games={'size': 85, 'opacity': 95, 'move': 'hop'},
-        bar={'back': 'screen', 'border': 4, 'border_color': _both('2c5c38', '7c9a4c')}, layout={'bar_opacity': 90}),
+        bar={'back': 'screen', 'border': 4, 'border_color': _both('2c5c38', '7c9a4c')}, layout={'bar_opacity': 90},
+        columns={'style': 'grid'}),
     'Pixel Castle': _scheme(
         'pixel art 16 bit game fantasy moon night bats forest purple knight',
         'f7f3fa ebe3f1 ebe3f1 fefcff dccfe6 2a1c3c 5e4c70 6c3a90 b09cc0 2c7440',
         '1a1230 281e44 281e44 382c5a 483a70 f6eefc bcaed0 f0c070 6c5c8c 90d8a0',
         'f0c070 c87c80 d8c8f0 8c60b0', 'quest', ('6c3a90 6c3a90 94480c a03058 2c5c90', '7c4c9c f0c070 e0a0d8 f09890 a8b8f8'),
         picture=_picture('castle', '3c3464 5c4480 94588c c87c80 d8c8a4 c0b4c8 6c4a7c 382c54 5c4878 241f40 3c3860 e0a858', 48),
-        title={'color': _both('3b2452', 'f6edf9')},
-        corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'opacity': 90, 'move': 'swing'}, bar={'border': 3, 'border_color': _both('6c3a90', '94588c')}, layout={'bar_opacity': 88}),
+        title={'color': _both('331f47', 'f6edf9')},
+        corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'opacity': 90, 'move': 'swing'}, bar={'border': 3, 'border_color': _both('6c3a90', '94588c')}, layout={'bar_opacity': 88},
+        columns={'style': 'hero'}),
     'Pixel City': _scheme(
         'pixel art night rain neon street cyberpunk skyline windows pink cyan',
         'f4f2fa e4e0f0 e4e0f0 fdfcff d2cce6 201c3c 544e74 a0246c a8a0c4 0c705c',
@@ -521,15 +543,17 @@ _THEMES = {
         picture=_picture('rain', '2c2850 4c3870 7c4c84 4c4070 3a3260 2c2850 242244 d8a868 78b8c8 e06098 58c0c8 d8b058 a0b0d8', 49),
         title={'color': _both('251c3e', 'f3d7ee')},
         corners={'tiles': 2, 'dialog': 2}, games={'size': 86, 'opacity': 90, 'move': 'flip'},
-        bar={'back': 'screen', 'border': 2, 'border_color': _both('a0246c', '60d8e0')}, layout={'bar_opacity': 85}),
+        bar={'back': 'screen', 'border': 2, 'border_color': _both('a0246c', '60d8e0')}, layout={'bar_opacity': 85},
+        columns={'style': 'shelf', 'bar': 'bottom'}),
     'Pixel Island': _scheme(
         'pixel art beach palm sunset sea summer holiday boat orange pink blue',
         'fdf4ef f8e4da f8e4da fffbf9 f2cfc0 34203c 6c5068 a83850 c8a4a0 1c7464',
         '241a3c 322650 322650 443668 584478 fcf0e8 d1bacb ffb080 74609c 80dcb8',
         'ffb080 e07090 f8dc98 6080d0', 'pixel', ('a83850 a83850 94480c 34589c 1c6c60', 'c04c6c ffb080 f8dc98 98b8f8 80dcb8'),
         picture=_picture('island', '4c4888 8c5490 d07488 e0a078 e8c48c 5c6ca4 466094 3a4c80 a8b4c8 d0ac84 a07c70 4c3850 5c8064 d8ccc0', 46),
-        title={'color': _both('602944', 'fcece1')},
-        corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'opacity': 92, 'move': 'bounce'}, layout={'bar_opacity': 85}),
+        title={'color': _both('5a2742', 'fcece1')},
+        corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'opacity': 92, 'move': 'bounce'}, layout={'bar_opacity': 85},
+        dock=D.PRESETS['Top row']),
     'Pixel Moon': _scheme(
         'pixel art space planet rocket stars astronaut saturn galaxy',
         'f3f3fa e2e2f0 e2e2f0 fcfcff d0d0e6 1e1e3a 50507a a83c34 a0a0c0 1c7050',
@@ -551,7 +575,8 @@ _THEMES = {
         '131312 201f1d 201f1d 302e2b 393632 f3efe4 b4ada0 ff8d78 5a564e a5cf88',
         'c23a2a 1a1a18 c23a2a 5a564e', 'brush', ('a5281b 1a1a18', 'c23a2a f3efe4', 46),
         picture=_picture('enso', '8a867c 2a2826', 30),
-        title={'color': _both('1a1a18', 'f3efe4'), 'style': 'spaced'}, corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'opacity': 80}, layout={'bar_opacity': 0}),
+        title={'color': _both('1a1a18', 'f3efe4'), 'style': 'spaced'}, corners={'tiles': 4, 'dialog': 4}, games={'size': 86, 'opacity': 80}, layout={'bar_opacity': 0},
+        buttons=['album', 'settings', 'power']),
     'Origami': _scheme(
         'minimal minimalist folded paper planes facets blue grey ochre calm',
         'eef1f4 e1e6eb e1e6eb fafbfc d3dbe3 1c2630 4c5a67 2b5f8c a3b0bc 2f7a4c',
@@ -599,21 +624,21 @@ _THEMES = {
         'f8ebe0 f0dacb f0dacb fffaf5 e6c8b4 3a1f16 6c483a 9c3f1e c8a390 4a6a2c',
         '24150f 35211a 35211a 4a3027 583b30 fbe9dd d2b3a3 ffb08a 7a5848 b4cf8e',
         'ffb08a d9663a fbe9dd d9663a', 'onecut', ('9c3f1e 9c3f1e', 'bf5a34 ffc4a6', 44),
-        picture=_picture('archway', 'a8705a 8c5846 7c4636 c88c68', 42), columns={'style': 'arc'},
+        picture=_picture('archway', 'a8705a 8c5846 7c4636 c88c68', 42), columns={'style': 'strip'},
         title={'color': _both('521a08', 'ffdcc8')}, corners={'tiles': 40, 'dialog': 26}, games={'move': 'hop'}, bar={'back': 'screen'}),
     'White Cube': _scheme(
         'minimal minimalist gallery museum wall art white light black exhibition',
         'f5f5f3 ffffff ffffff ffffff e8e8e5 161616 5a5a58 161616 c4c4c0 2f7a3a',
         '151515 1e1e1e 1e1e1e 2d2d2d 363636 f2f2ef b0b0ac f2f2ef 555552 8ed08a',
         '8c8c88 6e6e6a 8c8c88 a8a8a4', 'oneline', ('161616 161616', '4c4c4c f2f2ef', 44),
-        columns={'style': 'gallery'}, title={'style': 'slanted'}, corners={'tiles': 0, 'dialog': 2}, gradient=_gradient('corner', 'f5f5f3 151515', 'dfdfdb 2e2e2e', 135),
+        columns={'style': 'shelf'}, title={'style': 'slanted'}, corners={'tiles': 0, 'dialog': 2}, gradient=_gradient('corner', 'f5f5f3 151515', 'dfdfdb 2e2e2e', 135),
         games={'opacity': 88}, bar={'back': 'screen'}),
     'Stairwell': _scheme(
         'minimal minimalist concrete grey yellow steps architecture brutalist',
         'ececea dededb dededb f8f8f7 d0d0cc 1e1f21 505256 5c4a00 acaca8 2f7040',
         '1d1e20 2a2b2e 2a2b2e 3b3d41 46484d f1f1ee b9bbbe ffd23c 65676c 8ed6a0',
         'ffd23c f1f1ee ffd23c 65676c', 'geometric', ('5c4a00 1e1f21', '7a6200 ffd23c', 42),
-        columns={'style': 'stairs', 'side': 'right'}, title={'style': 'bold', 'color': _both('1e1f21', 'ffd23c')}, corners={'tiles': 0, 'dialog': 0},
+        columns={'style': 'shelf', 'side': 'right'}, title={'style': 'bold', 'color': _both('1e1f21', 'ffd23c')}, corners={'tiles': 0, 'dialog': 0},
         gradient=_gradient('straight', 'ececea 1d1e20', 'c9c9c5 3a3c40', 120), games={'move': 'stretch'}, bar={'back': 'screen'}),
     'Centre Stage': _scheme(
         'minimal minimalist theatre spotlight red velvet curtain one large game',
@@ -622,6 +647,103 @@ _THEMES = {
         'ff8c8c f8ebe8 ff8c8c a01c28', 'modern', ('a01c28 a01c28', 'b82c38 f8d4d0', 42),
         columns={'style': 'strip'}, title={'color': _both('7a121c', 'ffd8d4')}, corners={'tiles': 16, 'dialog': 14}, gradient=_gradient('glow', 'f8f0ee 120a0b', 'f3cfc9 5a1c24'),
         games={'opacity': 70, 'move': 'bounce'}, layout={'bar_opacity': 0}),
+    # with the games in a dock (patches.home_dock): themes() says so in their label. The numbers are home_dock.PRESETS, so the
+    # sliders in the editor start from what the picture shows
+    'Harbour': _scheme(
+        'minimal minimalist navy teal sea harbour dock bar under below bottom',
+        'eef4f6 dde9ee dde9ee f9fcfd cbdde5 11232c 4a6571 0b6a85 9db5c0 2f7a3a',
+        '0e1a22 172833 172833 223a49 2a4658 e6f1f5 9fb6c2 5cc8e6 466272 6fd08a',
+        '5cc8e6 8fe3f2 e6f1f5 0b6a85', 'modern', ('0b6a85 0b6a85', 'e6f1f5 5cc8e6'),
+        dock=D.PRESETS['Bar below'], title={'color': _both('0b4a5e', 'bfeaf6')}, corners={'tiles': 22, 'dialog': 18},
+        gradient=_gradient('straight', 'eef4f6 0e1a22', 'cfe2ea 1c3442', 180), games={'move': 'bounce'}),
+    'Marquee': _scheme(
+        'minimal minimalist cinema theatre amber black film dock bar under below bottom large',
+        'f7f1e4 efe5cf efe5cf fffaee e8d9b8 1f1608 6b5a36 a65f00 c9b88f 2f7a3a',
+        '0f0c08 1d1710 1d1710 2e2418 3a2e1e f6ead2 c2b08c ffb53d 6a5a3c 8ed08a',
+        'ffb53d ffd98a f6ead2 a65f00', 'geometric', ('a65f00 a65f00', 'f6ead2 ffb53d'),
+        dock=D.PRESETS['Cinema'], title={'style': 'bold', 'color': _both('5a3300', 'ffd98a')}, corners={'tiles': 8, 'dialog': 8},
+        gradient=_gradient('glow', 'f7f1e4 0f0c08', 'f0dcae 3a2a12'), games={'opacity': 80, 'move': 'stretch'}),
+    'Pocket': _scheme(
+        'pastel peach apricot cute soft small compact many games dock twelve',
+        'fdf3ec fbe4d6 fbe4d6 fffaf6 f6d3bf 3a2418 7a5a4a b04a1c c9a998 2f7a3a',
+        '1f1612 2e211b 2e211b 41302a 4d3a32 fbe9de d8b8a8 ff9a6b 755d52 8ed08a',
+        'ff9a6b ffc4a6 fbe9de b04a1c', 'cute', ('b04a1c b04a1c', 'fbe9de ff9a6b'),
+        dock=D.PRESETS['Compact'], title={'color': _both('7a3a1c', 'ffd2b8')}, corners={'tiles': 40, 'dialog': 26},
+        gradient=_gradient('mist', 'fdf3ec 1f1612', 'fbd5bd 5a3a2c', 200), games={'size': 90, 'move': 'hop'}),
+    'Slate deck': _scheme(
+        'minimal minimalist slate violet indigo deck big selected few games dock',
+        'eceef3 dde1ea dde1ea f8f9fc cdd3e0 1b1f2c 535b75 4f46c8 a4adc4 2f7a3a',
+        '12141c 1c2030 1c2030 2a3046 343b56 e9ecf6 a9b2cc 9f9aff 535b7a 7ed99a',
+        '9f9aff c8c4ff e9ecf6 4f46c8', 'shapes', ('4f46c8 4f46c8', 'e9ecf6 9f9aff'),
+        dock=D.PRESETS['Deck'], title={'color': _both('2f2a8a', 'd6d3ff')}, corners={'tiles': 18, 'dialog': 14},
+        gradient=_gradient('corner', 'eceef3 12141c', 'd5d9e6 262c44', 135), games={'size': 80, 'opacity': 75}),
+    'Quiet shelf': _scheme(
+        'minimal minimalist sage grey green calm two buttons dock settings album',
+        'f3f4f1 e5e8e1 e5e8e1 fcfdfb d5dacd 1d221b 5a6354 4a7a42 b0b8a6 2f7a3a',
+        '151813 20251d 20251d 2f362a 394133 eef1e8 b5bdab 9ccf90 5f6a56 7ed99a',
+        '9ccf90 c9e8c1 eef1e8 4a7a42', 'oneline', ('4a7a42 4a7a42', 'eef1e8 9ccf90'),
+        dock=D.PRESETS['Minimal'], title={'color': _both('2c4a26', 'd4efcc')}, corners={'tiles': 14, 'dialog': 12},
+        gradient=_gradient('straight', 'f3f4f1 151813', 'e1e6da 262d22', 170), games={'opacity': 85}),
+    'Mid-shelf': _scheme(
+        'minimal minimalist rose graphite middle row centre center dock games in the middle',
+        'f5eff0 eadcdf eadcdf fdf9fa e0c8cd 2a1519 6e4f55 a8324a c4a4ab 2f7a3a',
+        '161012 261a1e 261a1e 38262c 443036 f6e9ec cfb0b7 ff8aa3 6f525a 8ed08a',
+        'ff8aa3 ffc0cf f6e9ec a8324a', 'modern', ('a8324a a8324a', 'f6e9ec ff8aa3'),
+        dock=D.PRESETS['Middle row'], title={'color': _both('6a1a2e', 'ffd0da')}, corners={'tiles': 26, 'dialog': 20},
+        gradient=_gradient('glow', 'f5eff0 161012', 'f0d2d9 4a2630'), games={'move': 'swing'}),
+    # with the bar at a side, and the new arrangements of home_columns
+    'Tide': _scheme(
+        'minimal minimalist sea teal wave sand beach bar bottom columns',
+        'f1f5f2 dfe9e6 dfe9e6 fbfdfc cfe0dc 14282a 476264 0c7c7a a8c1bd 2f7a3a',
+        '0c1b1d 15292b 15292b 213c3f 2a4a4d e3f2ef 9dbab6 4fd1c5 3f6264 6fd08a',
+        '4fd1c5 99ece3 e3f2ef 0c7c7a', 'brush', ('0c7c7a 0c7c7a', 'e3f2ef 4fd1c5'),
+        columns={'style': 'strip', 'bar': 'bottom'}, title={'color': _both('0a4a49', 'b8f1ea')}, corners={'tiles': 30, 'dialog': 22},
+        gradient=_gradient('straight', 'f1f5f2 0c1b1d', 'cfe3de 1b3a3c', 160), games={'move': 'hop'}, bar={'back': 'screen'}),
+    'Atrium': _scheme(
+        'minimal minimalist stone terracotta spotlight one large game museum side bar columns',
+        'f6f1ea e9dfd2 e9dfd2 fdfaf5 dccdb8 2a1f14 6a5846 8a4b1f b9a68c 4a6a2c',
+        '1a1410 2a2119 2a2119 3c3126 483b2d f4eadb c9b79c e0a066 6d5b45 b4cf8e',
+        'e0a066 f0c89a f4eadb 8a4b1f', 'onecut', ('8a4b1f 8a4b1f', 'f4eadb e0a066'),
+        columns={'style': 'front'}, title={'color': _both('4a2610', 'ffd8b0')}, corners={'tiles': 12, 'dialog': 12},
+        gradient=_gradient('corner', 'f6f1ea 1a1410', 'e6d8c2 3a2c20', 135), games={'opacity': 85}, bar={'back': 'screen'}),
+    'Colonnade': _scheme(
+        'minimal minimalist grey blue columns two rows ten games bar top',
+        'f0f1f3 e1e3e8 e1e3e8 fafbfc d2d5de 1c2029 566075 3a56a8 aab0c0 2f7a3a',
+        '111319 1c1f28 1c1f28 2b2f3c 353a4a eaecf2 aeb4c6 8fa8ff 565d72 7ed99a',
+        '8fa8ff bccaff eaecf2 3a56a8', 'geometric', ('3a56a8 3a56a8', 'eaecf2 8fa8ff'),
+        columns={'style': 'library', 'bar': 'top'}, title={'color': _both('1f3270', 'd3dcff')}, corners={'tiles': 6, 'dialog': 6},
+        gradient=_gradient('straight', 'f0f1f3 111319', 'dadde5 232736', 120), games={'move': 'stretch'}, bar={'back': 'screen'}),
+    'Triptych': _scheme(
+        'minimal minimalist rose graphite large game and a row side bar columns',
+        'f5eff0 eadcdf eadcdf fdf9fa e0c8cd 2a1519 6e4f55 a8324a c4a4ab 2f7a3a',
+        '161012 261a1e 261a1e 38262c 443036 f6e9ec cfb0b7 ff8aa3 6f525a 8ed08a',
+        'ff8aa3 ffc0cf f6e9ec a8324a', 'modern', ('a8324a a8324a', 'f6e9ec ff8aa3'),
+        columns={'style': 'shelf'}, title={'color': _both('6a1a2e', 'ffd0da')}, corners={'tiles': 20, 'dialog': 16},
+        gradient=_gradient('glow', 'f5eff0 161012', 'f0d2d9 4a2630'), games={'move': 'bounce'}, bar={'back': 'screen'}),
+    'Signpost': _scheme(
+        'minimal minimalist white grey blue named buttons pills band clean',
+        'ffffff ececf0 f4f4f7 ffffff dfe1e8 17181c 55585f 0a58c8 b9bcc6 1f7a34',
+        '141518 26282e 1d1f24 303239 3b3e47 f2f3f6 b6bac4 6db0ff 5a5e69 6fd98a',
+        '6db0ff c9b8ff ffc9d6 0a58c8', 'rounded', ('0a58c8 1f7a34 0a58c8 c0392b 0b7a86 55585f', '2f6fe0 6fd98a 6db0ff ff8a7a 5fd0dc c8ccd6'),
+        stage={'style': 'pills', 'band': _both('dcdee6', '23252c')}, corners={'tiles': 10, 'dialog': 14}, games={'move': 'hop'}),
+    'Redline': _scheme(
+        'red white panel side buttons column profiles bold',
+        'ffffff ffffff f6f6f8 ffffff e3e4ea 1b1b1f 55565e c01818 bcbdc6 1f7a34',
+        '17171a 2a2a30 1f1f24 303037 3c3c45 f5f5f7 bdbec7 ff8a80 5f606a 74d98c',
+        'ff8a80 ffd0c8 ffffff c01818', 'rounded', ('c01818 45464e', 'd83a34 f5f5f7'),
+        stage={'style': 'panel', 'panel': _both('ff4539', '8e1f1a'), 'band': _both('dcdce2', '232328')}, corners={'tiles': 8, 'dialog': 12}),
+    'Waterline': _scheme(
+        'minimal minimalist white black teal band bottom small games four profiles column',
+        'fbfcfc eceff0 f3f5f5 ffffff d9e4e6 14191a 50595b 0a6a78 b3bcbe 1f7a34',
+        '0f1314 22292b 1a2021 2c3436 37464a eef4f5 b0bcbf 5fd0e0 566265 74d98c',
+        '5fd0e0 b8f0f5 ffffff 0a6a78', 'thin', ('0a6a78 0a6a78 50595b', '1f8a9a 5fd0e0 dfe8ea'),
+        stage={'style': 'ledge', 'band': _both('cdd6d8', '1f2729')}, corners={'tiles': 18, 'dialog': 16}),
+    'Harlequin': _scheme(
+        'minimal minimalist white violet diamonds corners turned games empty',
+        'ffffff efedf5 f6f5fa ffffff e4e0f0 1c1826 5b5569 6a3fc0 bfb9cc 1f7a34',
+        '131118 27232f 1c1923 312c3b 403a4d f4f1fa bcb5ca b79cff 5f586e 74d98c',
+        'b79cff ffc9f0 ffffff 6a3fc0', 'modern', ('6a3fc0 6a3fc0 1c1826', '7a4fd8 b79cff f4f1fa'),
+        stage={'style': 'diamonds'}, corners={'tiles': 6, 'dialog': 12}),
     'High contrast': _scheme(
         'accessible easy to read black white big text',
         'ffffff e8e8e8 ffffff ffffff ffffff 000000 303030 0040b8 505050 006a1c',
@@ -644,9 +766,16 @@ def _made(names):
         return dict(zip(names, pool.map(one, names)))
 
 
+def label_of(t):
+    """What stands behind the name of a theme that needs a newer Gen2 Installer: its arrangement."""
+    return (BAR_PLACES.get(t['columns'].get('bar'), SIDE_BAR) if 'columns' in t else '') + DOCK * ('dock' in t) + STAGE * ('stage' in t)
+
+
 def themes():
-    """[{'label', 'words', 'short', 'theme'}], the theme as in a theme file. Those with `columns` are experimental: their label says it."""
-    return [{'label': name + SIDE_BAR * ('columns' in t), 'words': _THEMES[name]['words'] + ' side bar columns experimental' * ('columns' in t),
+    """[{'label', 'words', 'short', 'theme'}], the theme as in a theme file. Those with `columns`, a `dock` or a `stage` need a newer
+    Gen2 Installer: their label says it."""
+    return [{'label': name + label_of(t),
+             'words': _THEMES[name]['words'] + ' side bar columns fixed places' * ('columns' in t) + ' dock layout' * ('dock' in t) + ' own places' * ('stage' in t),
              'short': name in SHORT, 'theme': t} for name, t in _made([*_THEMES]).items()]
 
 

@@ -110,6 +110,7 @@ int main(int argc, char **argv) {
         {"D9-contents-confirm", base}, {"T6-theme-broken", base}, {"T7-theme-too-new", base}, {"T8-themes-side-bar", base},
         {"T9-themes-round", base}, {"M3-nothing-to-remove", base},
         {"P8-startup-off", base}, {"P9-startup-on", base}, {"P10-parts-startup", base},
+        {"D10-own-places-light", base}, {"D11-own-places-dark", base},
     };
     for (int i = 12; i < 18; i++) {
         shots[i].v.screen = S_PARTS; shots[i].v.parts = PARTS_LAYOUT & ~PART_BIT(PART_ALBUM) & ~PART_BIT(PART_KEYBOARD);
@@ -179,13 +180,14 @@ int main(int argc, char **argv) {
     shots[34].v.rx = RX_FAILED; shots[34].v.rx_address = "";
     shots[31].v.rx_address = "";
     // a theme with much of its own, one with a side bar, one with round games, a damaged file and one of another version
-    int much = 0, side = 0, circles = 0, broken = 0;
+    int much = 0, side = 0, circles = 0, broken = 0, staged = 0;
     for (int i = 0; i < lib.n; i++) {
         const LibTheme *e = &lib.e[i];
         if (e->why) { broken = i + 1; continue; }
         if (e->built_in && (!much || e->shapes)) much = i + 1;
         if (e->t.ngames && !e->t.side_round) side = i + 1;
         if (e->t.ngames && e->t.side_round) circles = i + 1;
+        if (e->t.has_stage) staged = i + 1;
     }
     for (int i = 0; i < 9; i++) { shots[35 + i].v.screen = S_DETAILS; shots[35 + i].v.tsel = i < 5 || i == 8 ? much : i == 5 ? 0 : side; }
     for (int i = 0; i < 5; i++) shots[35 + i].v.page = i;
@@ -206,6 +208,7 @@ int main(int argc, char **argv) {
     shots[49].v.screen = shots[50].v.screen = S_CONFIRM_INSTALL; shots[49].v.message = m_off; shots[50].v.message = m_on;
     shots[50].v.parts |= PART_BIT(PART_STARTUP); shots[50].v.dsel = 1; shots[50].v.light = true;
     shots[51].v.screen = S_PARTS; shots[51].v.psel = 12;
+    for (int i = 52; i < 54; i++) { shots[i].v.screen = S_DETAILS; shots[i].v.tsel = staged; shots[i].v.page = i == 52 ? PAGE_HOME_LIGHT : PAGE_HOME_LIGHT + 1; }
     char path[512];
     snprintf(path, sizeof path, "mkdir -p '%s%s'", argv[2], DIR[lang]);
     if (system(path)) return 1;

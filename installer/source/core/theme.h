@@ -21,6 +21,21 @@ enum { TD_GAMES, TD_SIZE, TD_LARGE, TD_GAP, TD_GAMES_X, TD_GAMES_Y, TD_BAR_X, TD
        TD_CLOCK_X, TD_CLOCK_Y, TD_HUD_X, TD_HUD_Y, TD_COUNT };
 
 typedef struct { double x, y, size; } Place;       // px of a 1280 x 720 screen from its middle, y up
+// every part at a place of its own (device.py STAG, gen2ui/patches/home_stage.py resolve)
+enum { SF_SCROLL = 1, SF_BELOW = 2, SF_NO_TITLE = 4, SF_HELD = 8, SF_FACES = 16, SF_FACE_NAMES = 32 };
+#define STAGE_PLATES 12
+#define STAGE_BACKS 4
+typedef struct { bool on, name; double x, y, k, dx, dy, w, h, touch_w, touch_h, name_x, name_y; } StageButton;
+typedef struct { double x, y, w, h; uint8_t id, rgb[2][3]; } StageBox;      // id, rgb: only of the backs; rgb: [light, dark]
+typedef struct {
+    int flags, games, plates, backs;
+    double left, right, touch_w, touch_h, turn, hud_x, hud_y, lock_x, lock_y;      // left, right: of the scroll window
+    Place launcher;
+    double face_k, face_w, face_h, face_name_x, face_name_y, face[8][2];
+    StageButton button[THEME_BUTTONS];
+    double game[THEME_GAMES][2];
+    StageBox plate[STAGE_PLATES], back[STAGE_BACKS];
+} Stage;
 typedef struct {
     char name[128], author[128];                 // UTF-8, no control characters
     // what the console shows of it
@@ -43,12 +58,18 @@ typedef struct {
     uint8_t border_rgb[2][3];                    // [light, dark]
     int ngames;                                  // side bar: this many games at fixed places (0: the standard row)
     Place place[THEME_GAMES + 1];                // of the games, then of All Software
-    double side_step, side_middle;               // the bar's buttons: from one to the next, height of the middle one
+    double side_step, side_middle;               // the bar's buttons: from one to the next, height of the bar's middle
     bool side_right, side_round;                 // the bar is on the right; games are circles
+    int bar_along;                               // 1: the bar is along the top, -1: along the bottom, 0: at a side
+    bool has_show;                               // the theme names its HOME buttons; else all nine, as the console orders them
+    int nbuttons;                                // how many are on HOME
+    uint8_t button_at[THEME_BUTTONS];            // place of each from the left or the top, 255: not on HOME
     bool has_dock;
-    int dock_buttons;                            // how many are on HOME
-    uint8_t dock_at[THEME_BUTTONS];              // place of each from the left, 255: not on HOME
     double dock[TD_COUNT];
+    bool has_stage;
+    Stage stage;
+    bool has_footer, no_footer;                  // of every screen of the HOME program
+    double pads_x, pads_y;                       // its console picture: px to the right and up from its standard place
     int title_style; bool title_colour;
     uint8_t title_rgb[2][3];                     // [light, dark]
     bool has_buttons;                            // else every icon has its button's own movement and is 40 wide

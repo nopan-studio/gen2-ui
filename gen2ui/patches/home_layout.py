@@ -77,8 +77,28 @@ def _wrap(ps, inside, name, turn, scale, alpha, up):
     ps[i:i] = [('pan1', p), ('pas1', bytearray())]
 
 
-def base(lyt, v, bar=None):
-    """RdtBase with the theme's layout values `v` (theme.Theme.layout and .bar)."""
+AWAY = 9999.0
+
+
+def off(p):
+    """A part that is not on HOME is switched off and far off the screen: the cursor never goes there (seen on a console with the
+    game slots of home_columns and the buttons of home_dock; with only its pictures emptied, a button was still selected)."""
+    flyt.set_translate(p, 1.0, AWAY)
+    p[0] &= ~1
+
+
+def show(panes, buttons, at):
+    """The parts of RdtBase of the HOME buttons: those named, at (x, y) = at(its number in `buttons`), and the others off."""
+    from .custom_icon import BUTTONS
+    for name, (_, part, _) in BUTTONS.items():
+        if name in buttons:
+            flyt.set_translate(panes[part], *at(buttons.index(name)))
+        else:
+            off(panes[part])
+
+
+def base(lyt, v, bar=None, buttons=None):
+    """RdtBase with the theme's layout values `v` (theme.Theme.layout, .bar and .buttons)."""
     ps = flyt.parts(lyt)
     panes = {flyt.pane_name(p): p for t, p in ps if t in flyt.PANE_TAGS}
     pitch = v['tile_size'] + v['tile_gap']
@@ -97,11 +117,16 @@ def base(lyt, v, bar=None):
 
     system, pill = panes['N_System'], panes['P_NavPill']
     _move(system, bar_x(v['bar_x'], v['bar_spacing']), v['bar_y'])
-    from .home_nav import ROW
-    for name, (slot, _) in ROW.items():
-        _, y, z = flyt.translate(panes[name])
-        flyt.set_translate(panes[name], slot * v['bar_spacing'], y, z)
-    long, thick = bar_width(v['bar_spacing']), bar['thickness'] if bar else PILL
+    from .home_nav import ROW, ROW_Y
+    own = 9
+    if buttons:                                             # the chosen ones, in the middle of the bar
+        own = len(buttons)
+        show(panes, buttons, lambda i: ((i - (own - 1) / 2) * v['bar_spacing'], ROW_Y))
+    else:
+        for name, (slot, _) in ROW.items():
+            _, y, z = flyt.translate(panes[name])
+            flyt.set_translate(panes[name], slot * v['bar_spacing'], y, z)
+    long, thick = bar_width(v['bar_spacing']) - (9 - own) * v['bar_spacing'], bar['thickness'] if bar else PILL
     if bar and bar['back'] == 'screen':                     # over the whole width, wherever the bar is
         long = WHOLE_W
         _move(pill, -flyt.translate(system)[0])
@@ -246,11 +271,11 @@ def title(lyt, font):
     return flyt.rebuild(lyt, ps)
 
 
-def arrange(files, v, games=None, bar=None):
+def arrange(files, v, games=None, bar=None, buttons=None):
     """The HOME archive {path: bytes} (edited in place) with the theme's layout values."""
     from .nav_mask import NAV
     k = 'blyt/RdtBase.bflyt'
-    files[k] = base(files[k], v, bar)
+    files[k] = base(files[k], v, bar, buttons)
     pitch = (v['tile_size'] + v['tile_gap']) / (TILE + GAP)
     if pitch != 1:                                          # the line under the game it belongs to
         k = 'anim/RdtBase_BtnChangeUserPos.bflan'

@@ -8,7 +8,10 @@
      "games": {"size": 70, "width": 80, "opacity": 40, "tilt": 8, "drop": 12, "move": "flip"},
      "bar": {"back": "screen", "thickness": 120, "names": false, "border": 3, "border_color": {"light": "#c05000", "dark": "#ff8800"}},
      "columns": {"style": "grid", "count": 3, "rows": 2, "side": "left"},
+     "buttons": ["album", "shop", "settings", "power"],
      "dock": {"buttons": ["power", "album", "settings", "controllers"]},
+     (or "stage": {"style": "panel", "panel": {"light": "#ff4539", "dark": "#a02018"}, "move": {"games": [0, 10]}},)
+     "footer": {"icon": [84, 0], "shown": true},
      "title": {"style": "bold", "color": {"light": "#c05000", "dark": "#ff8800"}},
      "picture": {"image": "data:image/jpeg;base64,...", "blur": 30, "strength": 60},
      (or "gradient": {"type": "straight", "angle": 160, "light": "#b4d2f0", "dark": "#25507d",
@@ -42,12 +45,25 @@ A gradient (gen2ui.gradient) goes from its first colour ("from", by default the 
 games is the look of games that are not selected (patches.home_layout.pick). The bar's border is drawn on the bar, so it is as see-through as that; its colour is
 by default the one of the divider lines.
 
-columns (experimental) puts the button bar at a side and the first games in
-columns that do not scroll (patches.home_columns); the size and place settings of games and bar do nothing then.
+columns puts the first games at fixed places that do not scroll, and the button bar at a side, along the top or along the bottom
+(patches.home_columns); the size and place settings of games and bar do nothing then.
 
-dock (experimental) puts small games at the bottom and the named buttons, in that order, at the top; the other buttons
-are not on HOME. Its numbers place the game row, the bar, the profiles, the clock and the battery (patches.home_dock
+buttons are the HOME buttons to show, in this order; the others are not on HOME. Without it the standard row has all nine, and
+an arrangement of columns the ones recommended for it. When more are named than fit beside the games, the least important
+ones are left out. A dock has a list of its own.
+
+dock puts a row of small games and a bar with the named buttons, in that order, on HOME (the bar over the games, or under them
+when bar_y is lower than games_y); the other buttons are not on HOME. Its numbers place the game row, the bar, the profiles, the clock and the battery (patches.home_dock
 NUMBERS). Not together with columns.
+
+stage puts every part at a place of its own (patches.home_stage STAGES: pills, panel, ledge, diamonds), over a band and a
+panel with colours of their own (by default the plate's). games is the number of games where they do not scroll, size theirs in px,
+names how much room pills have for their names in %, faces whether the profiles are on HOME, and move how far a part is moved
+to the right and up in px, held within the stage's limits. Not together with columns or dock.
+
+footer moves the picture of the console with its controllers, bottom left (icon: px to the right and up from its standard place; a stage
+can have a place of its own for it), or hides it and the button hints (shown). It is the same file for every screen of the HOME
+program (patches.footer), so System Settings changes with it.
 
 splash holds the pictures shown while the console starts (gen2ui.splash). Only Gen2 Installer puts them on the
 console; a build on this computer leaves them out.
@@ -273,7 +289,7 @@ class Theme:
             raise ThemeError('a theme file holds one JSON object')
         for k in data:
             if k not in ('format', 'name', 'author', 'light', 'dark', 'cursor', 'corners', 'layout', 'picture', 'gradient', 'motion', 'icons',
-                         'icon_set', 'digits', 'title', 'games', 'bar', 'columns', 'dock', 'splash'):
+                         'icon_set', 'digits', 'title', 'games', 'bar', 'columns', 'dock', 'stage', 'footer', 'buttons', 'splash'):
                 raise ThemeError('unknown section %r' % k)
         if data.get('format', FORMAT) != FORMAT:
             raise ThemeError('theme format %r is not supported (this version reads %d)' % (data['format'], FORMAT))
@@ -299,17 +315,29 @@ class Theme:
         self.tile_radius = _number(cor, 'corners', 'tiles')
         self.dialog_radius = _number(cor, 'corners', 'dialog')
         self.layout = self._layout(_section(data, 'layout', (*LAYOUT, *GONE_LAYOUT)))
-        self.games, self.bar = self._games(data), self._bar(data)
-        if self.games or self.bar or self.layout:          # they are worked out together
+        self.games, self.bar, self.buttons = self._games(data), self._bar(data), self._buttons(data)
+        if 'columns' not in data and 'stage' not in data and self.buttons == tuple(ICONS):
+            self.buttons = None                            # the standard row as it is
+        if self.games or self.bar or self.layout or self.buttons:          # they are worked out together
             self._within_reach()
         self.columns = self._columns(data)
         if self.columns:
             from .patches import home_columns
+            self.buttons = home_columns.fit(self.columns, self.buttons) if self.buttons else home_columns.recommended(self.columns)
+            self.columns['buttons'] = self.buttons
             self.layout = home_columns.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT}, self.columns)
         self.dock = self._dock(data)
         if self.dock:
             from .patches import home_dock
             self.layout = home_dock.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT}, self.dock)
+        self.stage = self._stage(data)
+        self.footer = self._footer(data, self.stage)
+        if self.stage:
+            from .patches import home_stage
+            self.stage['footer'] = not self.footer or self.footer['shown']
+            self.buttons = home_stage.fit(self.stage['style'], self.buttons) if self.buttons else home_stage.STAGES[self.stage['style']]['buttons']
+            self.stage['buttons'] = self.buttons
+            self.layout = home_stage.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT}, self.stage)
         title = _section(data, 'title', ('style', 'color'))
         self.title_style = _chosen({'title.style': title.get('style', TITLE_STYLES[0])}, 'title.style', TITLE_STYLES)
         self.title_colours = _two_colours(title, 'title.color', tuple(self.shown(b, 'accent') for b in (0, 1)))
@@ -352,7 +380,7 @@ class Theme:
         lay = self.layout or standard
         lay = dict(lay)
         reach.apply(lay)
-        self.layout = lay if self.games or self.bar or lay != standard else None
+        self.layout = lay if self.games or self.bar or self.buttons or lay != standard else None
 
     @staticmethod
     def _games(data):
@@ -366,12 +394,23 @@ class Theme:
                 'move': move or GAME_MOVES[0]}
 
     @staticmethod
+    def _names(names, where):
+        """A list of HOME buttons."""
+        if not isinstance(names, list) or not names or any(not isinstance(n, str) or n not in ICONS for n in names) or len(set(names)) < len(names):
+            raise ThemeError('%s: expected at least one of %s, each once' % (where, ', '.join(ICONS)))
+        return tuple(names)
+
+    def _buttons(self, data):
+        """The buttons the theme names, or None."""
+        return self._names(data['buttons'], 'buttons') if 'buttons' in data else None
+
+    @staticmethod
     def _columns(data):
         """Every value of the columns section filled in, or None for the standard arrangement."""
         if 'columns' not in data:
             return None
         from .patches import home_columns as C
-        d = _section(data, 'columns', ('style', 'count', 'rows', 'side'))
+        d = _section(data, 'columns', ('style', 'count', 'rows', 'side', 'bar', 'bar_y'))
         style = d.get('style', C.STYLES[0])
         if style not in C.STYLES:
             raise ThemeError('columns.style: expected %s, got %r' % (' or '.join(C.STYLES), style))
@@ -388,10 +427,22 @@ class Theme:
         side = d.get('side', 'left')
         if side not in ('left', 'right'):
             raise ThemeError('columns.side: expected left or right, got %r' % (side,))
-        return {**out, 'side': side}
+        bar = d.get('bar', 'side')
+        if bar not in C.BARS:
+            raise ThemeError('columns.bar: expected %s, got %r' % (' or '.join(C.BARS), bar))
+        out = {**out, 'side': side, **({'bar': bar} if bar != 'side' else {})}
+        if C.places(out) is None:
+            raise ThemeError('columns.bar: there is no room for %s with the bar at the %s' % (style, bar))
+        y = d.get('bar_y', 0)
+        if type(y) not in (int, float) or isinstance(y, bool):
+            raise ThemeError('columns.bar_y: expected a number, got %r' % (y,))
+        if bar != 'side':                                  # held where the games and the bar do not meet
+            low, high = C.along_limits(out)
+            y = max(low, min(high, float(y)))
+            out = {**out, **({'bar_y': y} if y else {})}
+        return out
 
-    @staticmethod
-    def _dock(data):
+    def _dock(self, data):
         """Every value of the dock section filled in and within reach, or None without it."""
         if 'dock' not in data:
             return None
@@ -399,16 +450,63 @@ class Theme:
             raise ThemeError('dock: a theme has a dock or columns, not both')
         from .patches import home_dock
         d = _section(data, 'dock', ('buttons', *home_dock.NUMBERS))
-        names = d.get('buttons', list(home_dock.STANDARD))
-        if not isinstance(names, list) or not names or any(not isinstance(n, str) or n not in ICONS for n in names) or len(set(names)) < len(names):
-            raise ThemeError('dock.buttons: expected at least one of %s, each once' % ', '.join(ICONS))
-        out = {'buttons': tuple(names)}
+        out = {'buttons': self._names(d.get('buttons', list(home_dock.STANDARD)), 'dock.buttons')}
         for k, (default, low, high) in home_dock.NUMBERS.items():
             v = _within(d.get(k, default), default, low, high, 'dock.' + k)
             out[k] = default if v is None else v
         if out['games'] != int(out['games']):
             raise ThemeError('dock.games: expected a whole number')
         return home_dock.within({**out, 'games': int(out['games'])})
+
+    def _stage(self, data):
+        """Every value of the stage section but the buttons filled in, or None without it."""
+        if 'stage' not in data:
+            return None
+        if 'columns' in data or 'dock' in data:
+            raise ThemeError('stage: a theme has a stage, columns or a dock, only one of them')
+        from .patches import home_stage as S
+        d = _section(data, 'stage', ('style', 'games', 'size', 'names', 'faces', 'move', 'band', 'panel'))
+        style = d.get('style', S.STYLES[0])
+        if style not in S.STYLES:
+            raise ThemeError('stage.style: expected %s, got %r' % (' or '.join(S.STYLES), style))
+        s, out = S.STAGES[style], {'style': style, 'named': not self.bar or self.bar['names']}
+        for k, limits in (('size', s['size']), ('names', S.NAMES)):
+            v = _within(d.get(k, limits[0]), *limits, 'stage.' + k)
+            out[k] = limits[0] if v is None else v
+        if s['games']:
+            default, low, high = s['games']
+            out['games'] = d.get('games', default)
+            if type(out['games']) is not int or not low <= out['games'] <= high:
+                raise ThemeError('stage.games: expected a whole number from %d to %d, got %r' % (low, high, out['games']))
+        elif 'games' in d:
+            raise ThemeError('stage.games: the games of %s scroll, all of them are there' % style)
+        out['faces'] = d.get('faces', s['faces']['on'])
+        if not isinstance(out['faces'], bool):
+            raise ThemeError('stage.faces: expected true or false')
+        out['move'] = {}
+        for k, v in _section({'stage.move': d.get('move', {})}, 'stage.move', S.MOVES).items():
+            if not isinstance(v, list) or len(v) != 2 or any(type(n) not in (int, float) or n != n for n in v):
+                raise ThemeError('stage.move.%s: expected two numbers, right and up' % k)
+            left, right, down, up = s['move'].get(k, (0, 0, 0, 0))             # held where nothing meets
+            out['move'][k] = (float(max(left, min(right, v[0]))), float(max(down, min(up, v[1]))))
+        for k, standard in (('band', 'plate'), ('panel', 'plate')):
+            own = tuple(self.shown(b, standard) for b in (0, 1))
+            out[k] = (_two_colours({'color': d.get(k, {})}, 'stage.' + k, own) or own) if s[k] is not None else None
+        return out
+
+    @staticmethod
+    def _footer(data, stage):
+        """Where the footer's console picture is and whether there is a footer, or None for the standard one."""
+        from .patches import footer, home_stage
+        d = _section(data, 'footer', ('icon', 'shown'))
+        shown, icon = d.get('shown', True), d.get('icon', list(home_stage.STAGES[stage['style']].get('pads', (0.0, 0.0)) if stage else (0.0, 0.0)))
+        if not isinstance(shown, bool):
+            raise ThemeError('footer.shown: expected true or false')
+        if not isinstance(icon, list) or len(icon) != 2 or any(type(n) not in (int, float) or n != n for n in icon):
+            raise ThemeError('footer.icon: expected two numbers, right and up')
+        left, right, down, up = footer.MOVE
+        out = {'icon': (float(max(left, min(right, icon[0]))), float(max(down, min(up, icon[1])))), 'shown': shown}
+        return None if shown and out['icon'] == (0.0, 0.0) else out
 
     def _bar(self, data):
         """Every value of the bar section filled in, or None for the standard bar."""

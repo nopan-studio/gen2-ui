@@ -19,11 +19,22 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     RADT RADD   f64 corner radius of the tiles / the dialogs
     CURS        u16 frames of a turn, u8 own colours, the eight still colours (RGBA), the rainbow texture
                 (64 x 64 BC3), the FLVC block of the overlay's cursors
-    COLS        side bar, before LAYO: u8 flags (1 bar on the right, 2 games are circles), u8 number of games, f64 from
-                button to button, f64 height of the middle button, then f64 x, y, size of each game and of All Software
+    COLS        side bar, before LAYO: u8 flags (1 bar on the right, 2 games are circles, 4 bar along the top, 8 along the
+                bottom), u8 number of games, f64 from button to button, f64 height of the middle button (along the top or
+                the bottom: the height of the bar), then f64 x, y, size of each game and of All Software
                 (patches.home_columns; the places themselves, so that new styles need no newer app)
+    SHOW        the HOME buttons of the standard row or of COLS, before both: the nine buttons, a u8 each: its place from the
+                left or the top, 255 when it is not on HOME
     DOCK        games at the bottom, chosen buttons at the top, before LAYO: the nine buttons, a u8 each: its place from the
                 left, 255 when it is not on HOME; then f64 for every name of patches.home_dock.NUMBERS
+    STAG        every part at a place of its own, before LAYO: the numbers of patches.home_stage.resolve, so that new stages need no newer
+                app. u8 flags (1 the games scroll, 2 title under the game, 4 no title, 8 the names in the pills stay, 16 profiles,
+                32 their names), u8 number of games, of button backgrounds and of backs; f64 left and right end of the scroll window, touch
+                area of a game (w, h), All Software (x, y, size), turn of the games, signal and battery (x, y), parental controls (x, y);
+                the profiles: f64 scale, touch area (w, h), name (x, y), then x, y of the eight; for each of the nine buttons: u8 flags
+                (1 on HOME, 2 name), eleven f64 as in `resolve`; for each game f64 x, y; for each background f64 x, y, w, h; for each back (the band,
+                the panel) f64 x, y, w, h, u8 palette id, its colour (light, dark; 3 bytes each) for the preview
+    FOOT        the footer of the HOME program: f64 x, y of the console picture from its standard place, u8 0 when there is no footer
     LAYO        f64 for every name of theme.LAYOUT
     GAME        the game row: f64 0, f64 size, opacity and tilt, u8 0, u8 number in theme.GAME_MOVES (the zeros: settings that are gone)
     BARS        the button bar: u8 0, u8 flags (1 background over the whole width, 2 no names), f64 thickness
@@ -36,7 +47,8 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     ICON        u8 button, u8 flags (1 picture, 2 colour), 60 x 60 BC4 when it has a picture
 
 A file with TITL or BTNS has format 2, one with GAME or BARS format 3, one with GAM2, BARB
-or a movement after "bounce" format 4, one with COLS format 5, one with DOCK format 6, so that an app that does not know them
+or a movement after "bounce" format 4, one with COLS format 5, one with DOCK format 6, one with SHOW format 7,
+one with STAG or FOOT format 8, so that an app that does not know them
 says that it is too old.
 SPLA changes no format: these pictures are only used when the person chooses them, an older app does without.
 Textures are linear here (not block-linear): the console knows each texture's block height.
@@ -51,11 +63,11 @@ import numpy as np
 
 from . import icon_sets, splash, theme
 from .formats import bntx, texcodec
-from .patches import cursor, custom_icon, home_columns, home_dock, home_layout, min_cursor
+from .patches import cursor, custom_icon, home_columns, home_dock, home_layout, home_stage, min_cursor
 from .recipe import colours
 from .recipe.common import LOCK_TEXEL
 
-MAGIC, FORMAT, FORMAT_2, FORMAT_3, FORMAT_4, FORMAT_5, FORMAT_6 = b'G2TH', 1, 2, 3, 4, 5, 6
+MAGIC, FORMAT, FORMAT_2, FORMAT_3, FORMAT_4, FORMAT_5, FORMAT_6, FORMAT_7, FORMAT_8 = b'G2TH', 1, 2, 3, 4, 5, 6, 7, 8
 SUFFIX = '.g2t'
 CONSOLE_FOLDER = 'switch/gen2/themes'      # on the SD card (THEMES_DIR in installer/source/core/library.h)
 PREVIEW = (160, 90)
@@ -115,15 +127,36 @@ def _icon(number, button, icon):
 
 def _columns(cols):
     games, launcher = home_columns.places(cols)
-    look = home_columns.shape(cols)
-    return (pack('<BBdd', (cols['side'] == 'right') | (cols['style'] == 'round') << 1, len(games), look['step'], look['middle']) +
+    sign = home_columns.bar_sign(cols)
+    step, middle = home_columns.step(cols), home_columns.bar_center(cols) if sign else home_columns.middle(cols)      # along: the bar's height
+    flags = (cols['side'] == 'right') | (cols['style'] == 'round') << 1 | (sign > 0) << 2 | (sign < 0) << 3
+    return (pack('<BBdd', flags, len(games), step, middle) +
             b''.join(pack('<3d', *p) for p in (*games, launcher)))
 
 
+def _places(own):
+    return bytes(own.index(k) if k in own else 255 for k in theme.ICONS)
+
+
 def _dock(dock):
-    own = dock['buttons']
-    return (bytes(own.index(k) if k in own else 255 for k in theme.ICONS) +
+    return (_places(dock['buttons']) +
             pack('<%dd' % len(home_dock.NUMBERS), *(dock[k] for k in home_dock.NUMBERS)))
+
+
+def _stage(stage):
+    r = home_stage.resolve(stage)
+    f = r['faces'] or {'k': 1.0, 'touch': (0.0, 0.0), 'name': None, 'at': [(0.0, 0.0)] * 8}
+    flags = (r['scroll'] | (r['title'] == 'below') << 1 | (r['title'] is None) << 2 | r['held'] << 3 | (r['faces'] is not None) << 4 |
+             (f['name'] is not None) << 5)
+    out = pack('<4B', flags, len(r['games']), len(r['plates']), len(r['backs']))
+    out += pack('<12d', *r.get('window', (0.0, 0.0)), *(r['touch'] or (0.0, 0.0)), *r.get('launcher', (0.0, 0.0, 0.0)), r['turn'], *r['hud'], *r['lock'])
+    out += pack('<21d', f['k'], *f['touch'], *(f['name'] or (0.0, 0.0)), *(v for p in f['at'] for v in p))
+    for k in theme.ICONS:
+        b = r['buttons'].get(k)
+        out += pack('<B11d', b is not None and 1 | (b[9] is not None) << 1, *(v or 0.0 for v in b or (0.0,) * 11))
+    out += b''.join(pack('<2d', *p) for p in r['games']) + b''.join(pack('<4d', *p) for p in r['plates'])
+    colour = {home_stage.BAND_ID: stage['band'], home_stage.PANEL_ID: stage['panel']}
+    return out + b''.join(pack('<4dB', *b) + bytes(c for m in colour[b[4]] for c in m) for b in r['backs'])
 
 
 def _button(button, icon):
@@ -178,12 +211,22 @@ def _compile(th, data):
                 version = FORMAT_4
         if th.games or th.bar:
             version = max(version, FORMAT_3)
+        if th.buttons and not th.dock and not th.stage:
+            chunks.append(_chunk('SHOW', _places(th.buttons)))
         if th.columns:
             chunks.append(_chunk('COLS', _columns(th.columns)))
             version = FORMAT_5
         if th.dock:
             chunks.append(_chunk('DOCK', _dock(th.dock)))
             version = FORMAT_6
+        elif th.stage:
+            chunks.append(_chunk('STAG', _stage(th.stage)))
+            version = FORMAT_8
+        elif th.buttons:
+            version = FORMAT_7
+        if th.footer:
+            chunks.append(_chunk('FOOT', pack('<2dB', *th.footer['icon'], th.footer['shown'])))
+            version = FORMAT_8
         if th.layout:
             chunks.append(_chunk('LAYO', pack('<%dd' % len(theme.LAYOUT), *(th.layout[k] for k in theme.LAYOUT))))
         if th.picture:

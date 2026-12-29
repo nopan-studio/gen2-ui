@@ -111,8 +111,8 @@ def schema():
     if data is None:
         data = theme.schema(ready_made=False)
         _cache(path, data)
-    from .patches import home_dock
-    return {**data, 'columns': columns(), 'dock': dock(),
+    from .patches import footer, home_dock
+    return {**data, 'columns': columns(), 'dock': dock(), 'stage': stage(), 'footer': {'icon': footer.ICON, 'hints': footer.HINTS, 'move': footer.MOVE},
             'numbers': {**data.get('numbers', {}), **{'dock.' + k: v for k, v in home_dock.NUMBERS.items()}}}
 
 
@@ -148,17 +148,29 @@ def columns():
             for side in ('left', 'right'):
                 games, launcher = C.places({**cols, 'side': side})
                 sides[side] = {'games': games, 'launcher': launcher}
+            sides['along'] = {}                                # along the top or the bottom: as drawn, with the highest and lowest ends
+            for side in ('left', 'right'):
+                all_, lo, hi = C.along_raw({**cols, 'side': side})
+                sides['along'][side] = {'games': all_[:-1], 'launcher': all_[-1], 'lo': lo, 'hi': hi}
             out.setdefault(style, []).append({
                 **({'count': count, 'rows': n} if grid else {}), 'standard': (count, n) == (C.COUNT[0], C.ROWS[0]),
                 'size': look['size'], 'font': look['font'], 'title_y': look['title_y'],
-                'bar': [C.button_y({**cols, 'side': 'left'}, i) for i in range(9)], **sides})
-    return {'styles': out, 'round': [s for s in C.STYLES if s in getattr(C, 'CIRCLES', ('round',))], 'bar_x': C.BAR_X, 'bar_scale': C.BAR_SCALE}
+                'high': look['high'], 'low': look['low'], 'room': C.room(cols), 'good': C.recommended(cols), **sides})
+    return {'styles': out, 'round': ['round'], 'bar_x': C.BAR_X, 'bar_scale': C.BAR_SCALE, 'important': C.IMPORTANT, 'button_h': C.BUTTON_H,
+            'along': {'step': C.H_STEP, 'scale': C.H_SCALE, 'y': C.H_Y, 'half': C.H_HALF, 'gap': C.H_GAP, 'title': C.H_TITLE, 'most': C.H_MOST, 'screen': C.SCREEN_H, 'long': C.H_HALF_LONG, 'good': C.recommended({'style': 'library', 'bar': 'top'})}, 'bars': list(C.BARS)}
 
 
 def dock():
     """What the page needs of the dock arrangement (patches.home_dock) besides its settings, in px."""
     from .patches import home_dock as D
-    return {'buttons': D.STANDARD, 'launcher': (D.LAUNCHER, D.LAUNCHER_GAP), 'faces': (D.FACE_X, D.FACE_STEP, D.FACE_SCALE)}
+    return {'buttons': D.STANDARD, 'launcher': (D.LAUNCHER, D.LAUNCHER_GAP), 'faces': (D.FACE_X, D.FACE_STEP, D.FACE_SCALE), 'presets': D.PRESETS}
+
+
+def stage():
+    """The arrangements with every part at a place of its own (patches.home_stage), for the page's stageAt."""
+    from .patches import home_stage as G
+    return {'styles': G.STAGES, 'names': G.NAMES, 'name_w': G.NAME_W, 'parts': G.MOVES, 'pill': (G.PILL_ICON, G.PILL_TEXT, G.PILL_END), 'long': G.PILLS_LONG,
+            'below': G.TITLE_ROOM, 'out': G.OUT, 'hud': G.HUD_W, 'rooms': {k: G.room(k) for k in G.STYLES}}
 
 
 def presets_folder():

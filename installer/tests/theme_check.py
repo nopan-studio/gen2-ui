@@ -125,9 +125,14 @@ def cases():
                               'layout': {'bar_x': 23, 'bar_y': 9, 'bar_spacing': 101, 'bar_opacity': 70}}
     for i, style in enumerate(home_columns.STYLES):
         side, back = ('left', 'right')[i % 2], theme.BAR_BACKS[i % 2]
-        yield 'columns-' + style, {'columns': {'style': style, 'side': side}, 'bar': {'back': back, 'thickness': 90 + 10 * i, 'names': i != 3, 'border': i % 3},
-                                   'corners': {'tiles': 4 * i}, 'title': {'style': theme.TITLE_STYLES[i % 6]},
+        yield 'columns-' + style, {'columns': {'style': style, 'side': side}, 'bar': {'back': back, 'thickness': 90 + 8 * i, 'names': i != 3, 'border': i % 3},
+                                   'corners': {'tiles': min(4 * i, 40)}, 'title': {'style': theme.TITLE_STYLES[i % 6]},
                                    **({'games': {'size': 80, 'opacity': 60, 'tilt': 4, 'move': 'hop'}} if i % 2 else {})}
+    for n in (1, 4, 9):                                    # chosen buttons, in another order; more than fit beside the games
+        some = [*theme.ICONS][::-1][:n]
+        yield 'buttons-row-%d' % n, {'buttons': some, 'bar': {'back': 'screen', 'names': n != 4}}
+        yield 'buttons-side-%d' % n, {'buttons': some, 'columns': {'style': 'hero', 'side': 'right'}}
+        yield 'buttons-top-%d' % n, {'buttons': some, 'columns': {'style': 'library', 'bar': 'top'}}
     yield 'columns-12', {'columns': {'count': 4, 'rows': 3}, 'layout': {'bar_opacity': 40, 'top_y': 5}, 'icon_set': 'rounded'}
     yield 'icon-options', {'icon_set': 'cute', 'icons': {k: options(rnd) for k in theme.ICONS}}
     yield 'moves', {'icon_set': 'solid', 'icons': {k: {'press': m, 'size': 53.7} for k, m in zip(theme.ICONS, [*custom_icon.MOVES][::-1])}}

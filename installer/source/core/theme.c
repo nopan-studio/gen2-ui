@@ -63,35 +63,47 @@ static bool flvc_ok(const uint8_t *d) {
     return true;
 }
 
-// The bar at a side and fixed places of the games (device.py COLS). Every game is beside a button, where the D-pad finds both.
+// Which buttons are on HOME, and where in the bar (device.py SHOW and DOCK).
+static bool chosen(Theme *t, const uint8_t *d) {
+    unsigned seen = 0;
+    t->nbuttons = 0;
+    for (int i = 0; i < THEME_BUTTONS; i++) {
+        t->button_at[i] = d[i];
+        if (d[i] == 255) continue;
+        if (d[i] >= THEME_BUTTONS || seen & 1u << d[i]) return false;
+        seen |= 1u << d[i]; t->nbuttons++;
+    }
+    return seen && !(seen & (seen + 1));                             // the places are 0, 1, 2...
+}
+
+// The bar at a side, or along the top or the bottom, and fixed places of the games (device.py COLS). At a side the first and the
+// last button have a game or All Software beside them, or the D-pad does not find them (home_columns.py); in a file without SHOW
+// every game is beside a button. Along an edge the places are already between the bar and the other edge.
 static bool columns(Theme *t, const uint8_t *d, uint32_t n) {
-    if (n < 2 || d[0] > 3 || !d[1] || d[1] > THEME_GAMES || n != 2 + 16 + 24 * (d[1] + 1u)) return false;
-    t->side_right = d[0] & 1; t->side_round = d[0] & 2; t->ngames = d[1];
-    if (!range(t->side_step = rdd(d + 2), 40, 60) || !range(t->side_middle = rdd(d + 10), -60, 20)) return false;
+    if (n < 2 || d[0] > 15 || (d[0] & 12) == 12 || !d[1] || d[1] > THEME_GAMES || n != 2 + 16 + 24 * (d[1] + 1u)) return false;
+    t->side_right = d[0] & 1; t->side_round = d[0] & 2; t->ngames = d[1]; t->bar_along = d[0] & 4 ? 1 : d[0] & 8 ? -1 : 0;
+    const double step = t->side_step = rdd(d + 2), middle = t->side_middle = rdd(d + 10);
+    if (t->bar_along ? !range(step, 40, 120) || !range(middle, -340, 340) || fabs(middle) < 150
+                     : !range(step, 40, t->has_show ? 440 : 60) || !range(middle, t->has_show ? -200 : -60, t->has_show ? 200 : 20)) return false;
+    const double half = (t->nbuttons - 1) / 2.0;
+    int ends = 0;
     for (int i = 0; i <= t->ngames; i++) {
         const uint8_t *q = d + 18 + 24 * i;
         Place *p = &t->place[i];
-        if (!range(p->x = rdd(q), -640, 640) || !range(p->y = rdd(q + 8), -300, 300) || !range(p->size = rdd(q + 16), 100, 420)) return false;
-        double off = (p->y - t->side_middle) / t->side_step;
-        if (fabs(off) > 4.001 || fabs(off - rint(off)) > 0.001) return false;
+        if (!range(p->x = rdd(q), -640, 640) || !range(p->y = rdd(q + 8), -340, 340) || !range(p->size = rdd(q + 16), 100, 420)) return false;
+        if (t->bar_along) continue;
+        double off = (p->y - middle) / step;
+        if (t->has_show) ends |= (fabs(off - half) < 0.01) | (fabs(off + half) < 0.01) << 1;
+        else if (fabs(off) > 4.001 || fabs(off - rint(off)) > 0.001) return false;
     }
-    return true;
+    return t->bar_along || !t->has_show || (ends == 3 && middle + half * step < 243 && middle - half * step > -297);     // inside N_ScrollWindow
 }
 
 // Games at the bottom, chosen buttons at the top (device.py DOCK). The editor has held the places where the D-pad reaches them.
 static bool dock(Theme *t, const uint8_t *d, uint32_t n) {
-    static const double LOW[TD_COUNT] = {4, 40, 40, 4, -640, -300, -640, 0, 46, 50, 60, -540, -335, -480, -335};
+    static const double LOW[TD_COUNT] = {4, 40, 40, 4, -640, -300, -640, -310, 46, 50, 60, -540, -335, -480, -335};
     static const double HIGH[TD_COUNT] = {12, 190, 300, 40, 640, 60, 640, 310, 200, 100, 300, 620, 330, 620, 330};
-    if (n != THEME_BUTTONS + 8 * TD_COUNT) return false;
-    unsigned seen = 0;
-    t->dock_buttons = 0;
-    for (int i = 0; i < THEME_BUTTONS; i++) {
-        t->dock_at[i] = d[i];
-        if (d[i] == 255) continue;
-        if (d[i] >= THEME_BUTTONS || seen & 1u << d[i]) return false;
-        seen |= 1u << d[i]; t->dock_buttons++;
-    }
-    if (!seen || seen & (seen + 1)) return false;                    // the places are 0, 1, 2...
+    if (n != THEME_BUTTONS + 8 * TD_COUNT || !chosen(t, d)) return false;
     for (int i = 0; i < TD_COUNT; i++) if (!range(t->dock[i] = rdd(d + THEME_BUTTONS + 8 * i), LOW[i], HIGH[i])) return false;
     return t->has_dock = t->dock[TD_GAMES] == rint(t->dock[TD_GAMES]) && t->dock[TD_LARGE] >= t->dock[TD_SIZE];
 }
@@ -101,11 +113,55 @@ double theme_dock_first(const Theme *t) {
     return v[TD_GAMES_X] - wide / 2 + size / 2;
 }
 
+// Every part at a place of its own (device.py STAG). The editor has held the places where the D-pad reaches them; here they only
+// have to be numbers that a layout can have.
+static bool stage(Theme *t, const uint8_t *d, uint32_t n) {
+    Stage *s = &t->stage;
+    if (n < 4 || d[0] > 63) return false;
+    s->flags = d[0]; s->games = d[1]; s->plates = d[2]; s->backs = d[3];
+    if (!s->games || s->games > THEME_GAMES || s->plates > STAGE_PLATES || s->backs > STAGE_BACKS ||
+        n != 4 + 8 * (12 + 21) + THEME_BUTTONS * (1 + 8 * 11) + 16u * s->games + 32u * s->plates + 39u * s->backs) return false;
+    d += 4;
+    bool ok = true;
+#define READ(to, low, high) (ok &= range(to = rdd(d), low, high), d += 8)
+    READ(s->left, -640, 640); READ(s->right, -640, 640); READ(s->touch_w, 0, 640); READ(s->touch_h, 0, 640);
+    READ(s->launcher.x, -640, 640); READ(s->launcher.y, -360, 360); READ(s->launcher.size, 0, 420); READ(s->turn, -360, 360);
+    READ(s->hud_x, -640, 640); READ(s->hud_y, -360, 360); READ(s->lock_x, -640, 640); READ(s->lock_y, -360, 360);
+    READ(s->face_k, 0.2, 3); READ(s->face_w, 0, 400); READ(s->face_h, 0, 400); READ(s->face_name_x, -640, 640); READ(s->face_name_y, -360, 360);
+    for (int i = 0; i < 8; i++) { READ(s->face[i][0], -640, 640); READ(s->face[i][1], -360, 360); }
+    t->nbuttons = 0;
+    for (int i = 0; i < THEME_BUTTONS; i++) {
+        StageButton *b = &s->button[i];
+        ok &= *d <= 3; b->on = *d & 1; b->name = *d & 2; d++;
+        READ(b->x, -640, 640); READ(b->y, -360, 360); READ(b->k, b->on ? 0.2 : 0, 3); READ(b->dx, -640, 640); READ(b->dy, -360, 360);
+        READ(b->w, 0, 1280); READ(b->h, 0, 720); READ(b->touch_w, 0, 1280); READ(b->touch_h, 0, 720); READ(b->name_x, -640, 640); READ(b->name_y, -360, 360);
+        t->button_at[i] = b->on ? t->nbuttons++ : 255;
+    }
+    for (int i = 0; i < s->games; i++) { READ(s->game[i][0], -640, 640); READ(s->game[i][1], -360, 360); }
+    for (int i = 0; i < s->plates + s->backs; i++) {
+        StageBox *b = i < s->plates ? &s->plate[i] : &s->back[i - s->plates];
+        READ(b->x, -1000, 1000); READ(b->y, -1000, 1000); READ(b->w, 0, 2000); READ(b->h, 0, 2000);
+        if (i < s->plates) continue;
+        ok &= *d > 0 && *d <= 116;
+        b->id = *d++;
+        memcpy(b->rgb, d, 6); d += 6;
+    }
+#undef READ
+    return t->has_stage = ok && (s->flags & SF_SCROLL ? s->right > s->left : s->touch_w > 0 && s->touch_h > 0 && s->launcher.size > 0);
+}
+
 static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
     static const double LOW[TL_COUNT] = {200, 8, -20, 18, 0, -200, -20, 90, 0, -20, -30};
     static const double HIGH[TL_COUNT] = {320, 60, 30, 36, 40, 200, 60, 130, 100, 20, 30};
-    if (!memcmp(id, "COLS", 4)) return columns(t, d, n);             // it comes before LAYO
+    if (!memcmp(id, "SHOW", 4)) return t->has_show = n == THEME_BUTTONS && chosen(t, d);
+    if (!memcmp(id, "COLS", 4)) return columns(t, d, n);             // it comes after SHOW and before LAYO
     if (!memcmp(id, "DOCK", 4)) return dock(t, d, n);                // so does it
+    if (!memcmp(id, "STAG", 4)) return stage(t, d, n);               // and it
+    if (!memcmp(id, "FOOT", 4)) {
+        if (n != 17 || d[16] > 1) return false;
+        t->no_footer = !d[16];
+        return t->has_footer = range(t->pads_x = rdd(d), -51, 1152) && range(t->pads_y = rdd(d + 8), -17, 665);
+    }
     if (!memcmp(id, "NAME", 4)) return text(t->name, sizeof t->name, d, n);
     if (!memcmp(id, "AUTH", 4)) return text(t->author, sizeof t->author, d, n);
     if (!memcmp(id, "LOOK", 4)) {
@@ -149,7 +205,7 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         if (n != 8 * TL_COUNT) return false;
         t->has_layout = true;
         for (int i = 0; i < TL_COUNT; i++)
-            if (!range(t->layout[i] = rdd(d + 8 * i), !t->ngames && !t->has_dock ? LOW[i] : i == TL_TILE_SIZE ? (t->has_dock ? 40 : 100) : i == TL_TITLE_SIZE ? 12 : i == TL_TITLE_Y ? -20 : LOW[i],
+            if (!range(t->layout[i] = rdd(d + 8 * i), !t->ngames && !t->has_dock && !t->has_stage ? LOW[i] : i == TL_TILE_SIZE ? (t->ngames ? 100 : 40) : i == TL_TITLE_SIZE ? 12 : i == TL_TITLE_Y ? -20 : LOW[i],
                        HIGH[i])) return t->unusable;
         return true;
     }
@@ -214,8 +270,9 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
 bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
     memset(t, 0, sizeof *t);
     t->games[TG_SIZE] = t->games[TG_OPACITY] = t->game_width = 100; t->bar_thick = 100;
+    for (t->nbuttons = 0; t->nbuttons < THEME_BUTTONS; t->nbuttons++) t->button_at[t->nbuttons] = t->nbuttons;
     if (n < 16 || n > THEME_MAX_SIZE || memcmp(d, "G2TH", 4)) return fail(why, "not a theme file");
-    if (rd16le(d + 4) < 1 || rd16le(d + 4) > 6) return fail(why, "the theme needs a newer version of this app");
+    if (rd16le(d + 4) < 1 || rd16le(d + 4) > 8) return fail(why, "the theme needs a newer version of this app");
     if (rd32le(d + 8) != n - 16 || crc32(crc32(0, NULL, 0), d + 16, (uInt)(n - 16)) != rd32le(d + 12)) return fail(why, "the theme file is damaged");
     size_t o = 16;
     bool look = false;
@@ -225,7 +282,7 @@ bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
         if (!chunk(t, (const char *)d + o, d + o + 8, rd32le(d + o + 4))) return fail(why, "the theme file is damaged");
         o += 8 + rd32le(d + o + 4);
     }
-    if (o != n || !look || ((t->ngames || t->has_dock) && !t->has_layout) || (t->ngames && t->has_dock)) return fail(why, "the theme file is damaged");
+    if (o != n || !look || ((t->ngames || t->has_dock || t->has_stage) && !t->has_layout) || !!t->ngames + t->has_dock + t->has_stage > 1) return fail(why, "the theme file is damaged");
     if (t->unusable) return fail(why, "send this theme again from a newer Gen2 UI: the D-pad cannot reach everything");
     return true;
 }
@@ -1057,6 +1114,24 @@ static bool bar_border(const Theme *t, Members *m) {
     return ok;
 }
 
+static void put(uint8_t *p, double x, double y) { wrf(p + POS, x); wrf(p + POS + 4, y); wrf(p + POS + 8, 0); }
+static void put_scale(uint8_t *p, double x, double y) { wrf(p + SCALE, x); wrf(p + SCALE + 4, y); }
+static void put_size(uint8_t *p, double w, double h) { wrf(p + SIZE, w); wrf(p + SIZE + 4, h); }
+
+// The HOME buttons' parts of RdtBase, `along` px apart from left to right at the height y, or `down` px apart from top to bottom, in a bar
+// drawn at the scale k. Those that are not on HOME are switched off and far off the screen, where the cursor never goes (patches/home_layout.py show).
+static bool show(const Theme *t, uint8_t *d, size_t n, double along, double down, double k, double y) {
+    static const char *const NAV[] = {"L_BtnLR", "L_BtnNoti", "L_BtnShop", "L_BtnPvr", "L_BtnSplay", "L_BtnCtrl", "L_BtnVgc", "L_BtnSet", "L_BtnPow"};
+    for (int i = 0; i < THEME_BUTTONS; i++) {
+        uint8_t *p = pane(d, n, NAV[i], PANES);
+        double slot = t->button_at[i] - (t->nbuttons - 1) / 2.0;
+        NEED(p);
+        if (t->button_at[i] == 255) { put(p, 1, 9999); p[0] &= ~1; }
+        else put(p, along ? slot * along / k : 0, down ? -slot * down / k : y);
+    }
+    return true;
+}
+
 static bool arrange(const Theme *t, Members *m) {
     const double *v = t->layout, TILE = 256, GAP = 14, WINDOW_LEFT = -540;
     size_t n;
@@ -1086,6 +1161,7 @@ static bool arrange(const Theme *t, Members *m) {
         NEED((p = pane(d, n, NAV[i], PANES)));
         wrf(p + POS, (i - 4) * v[TL_BAR_SPACING]);
     }
+    if (t->has_show) { NEED(show(t, d, n, v[TL_BAR_SPACING], 0, 1, -15)); bar -= (9 - t->nbuttons) * v[TL_BAR_SPACING]; }      // home_nav.ROW_Y
     if (t->bar_screen) { bar = 1280.0 + 240.0; move(pill, -x, 0); }      // over the whole width, wherever the bar is
     wrf(pill + SIZE, bar); wrf(pill + SIZE + 4, t->bar_thick);
     if (t->bar_thick < 100) NEED(radius(d, n, "P_NavPill", t->bar_thick / 2));
@@ -1134,10 +1210,6 @@ static bool arrange(const Theme *t, Members *m) {
 }
 
 // patches/home_columns.py
-static void put(uint8_t *p, double x, double y) { wrf(p + POS, x); wrf(p + POS + 4, y); wrf(p + POS + 8, 0); }
-static void put_scale(uint8_t *p, double x, double y) { wrf(p + SCALE, x); wrf(p + SCALE + 4, y); }
-static void put_size(uint8_t *p, double w, double h) { wrf(p + SIZE, w); wrf(p + SIZE + 4, h); }
-
 // S_RoundRadius of every pane with this name, also of one without user data (usd.edit_layout writes it anew).
 static bool round_pane(Layout *l, const char *name, double r) {
     static const uint8_t NONE[4] = {0};
@@ -1168,8 +1240,50 @@ static bool launcher(Members *m, double size) {
     return true;
 }
 
+// The games as circles, the cursor's ring too (patches/home_columns.py round_cards).
+static bool round_games(Members *m) {
+    Layout l;
+    NEED(lyt_open(&l, m, "blyt/RdtBtnIconGame.bflyt"));
+    int ring = lyt_find(&l, "pan1", "N_BtnFocusKey");
+    double r = ring < 0 ? 0 : rdf(l.s[ring].p + SIZE) / 2 + 5;
+    static const char *const P[] = {"P_BtnBase", "P_PresentBack", "P_IconGame", "P_Blank", "P_BtnDecideKey", "P_BtnTouch"};
+    bool ok = ring >= 0;
+    for (int i = 0; ok && i < 6; i++) ok = round_pane(&l, P[i], 128);
+    ok = ok && round_pane(&l, "P_InnerCursor", 132) && round_pane(&l, "N_BtnFocusKey", r) && lyt_save(&l, m, "blyt/RdtBtnIconGame.bflyt");
+    lyt_free(&l);
+    return ok;
+}
+
+// The bar along the top or the bottom, buttons from left to right (patches/home_columns.py _along and buttons). `d` is RdtBase.
+static bool along_bar(const Theme *t, Members *m, uint8_t *d, size_t n) {
+    const double K = 0.8, step = t->side_step, sign = t->bar_along, y = t->side_middle;     // step: from button to button; y: the bar's height
+    double thick = t->bar_thick, len = (t->nbuttons - 1) * step / K + 100;
+    uint8_t *p;
+    char name[32];
+    NEED((p = pane(d, n, "N_System", PANES))); put(p, 0, y); put_scale(p, K, K);
+    NEED(show(t, d, n, step, 0, K, 0));
+    NEED((p = pane(d, n, "P_NavPill", PANES)));
+    put(p, 0, 0);
+    if (t->bar_screen) {                         // the whole width, out to the edge of the screen
+        double inner = y - sign * thick * K / 2, outer = sign * (720.0 + 240) / 2;
+        len = (1280.0 + 240) / K; thick = fabs(outer - inner) / K;
+        put(p, 0, ((outer + inner) / 2 - y) / K);
+    }
+    put_size(p, len, thick);
+    for (int i = 0; i < THEME_BUTTONS; i++) {    // touch areas that do not overlap, and the names under the bar, over it at the bottom
+        if (t->button_at[i] == 255) continue;
+        snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);
+        NEED((d = edit(m, name, &n)) && (p = pane(d, n, "B_Hit", "bnd1")));
+        hit(p, step - 2, 56, K);
+        NEED((p = pane(d, n, "N_Tip", "pan1")));
+        double ty = rdf(p + POS + 4);
+        wrf(p + POS + 4, sign > 0 ? -fabs(ty) : fabs(ty)); put_scale(p, 0.88 / K, 0.88 / K);
+    }
+    return launcher(m, t->place[t->ngames].size) && (!t->side_round || round_games(m));
+}
+
 static bool side_bar(const Theme *t, Members *m) {
-    const double K = 0.62, BAR_X = 580, WIDE = 100000, SQUEEZE = 1e-5, step = t->side_step, middle = t->side_middle;
+    const double K = fmin(0.62, t->side_step / 82.0), BAR_X = 580, WIDE = 100000, SQUEEZE = 1e-5, step = t->side_step, middle = t->side_middle;
     const Place *g = t->place, *last = &g[t->ngames];
     size_t n;
     char name[32];
@@ -1181,7 +1295,8 @@ static bool side_bar(const Theme *t, Members *m) {
         bottom = fmin(bottom, q->y - q->size / 2); top = fmax(top, q->y + q->size / 2);
     }
     // the games stay where they are
-    NEED((p = pane(d, n, "N_ScrollWindow", PANES))); put(p, 0, -27); put_size(p, WIDE, 540);
+    const int along = t->bar_along;
+    NEED((p = pane(d, n, "N_ScrollWindow", PANES))); put(p, 0, along ? 0 : -27); put_size(p, WIDE, along ? 720 : 540);
     NEED((p = pane(d, n, "N_ScrollArea", PANES))); put(p, (left + right) / 2, (top + bottom) / 2); put_size(p, right - left, top - bottom);
     NEED((p = pane(d, n, "N_GameRoot", PANES))); put(p, g->x, g->y); put_scale(p, SQUEEZE, 1);
     NEED((p = pane(d, n, "N_Game", PANES))); put_scale(p, 1 / SQUEEZE, 1);
@@ -1195,10 +1310,10 @@ static bool side_bar(const Theme *t, Members *m) {
     NEED((p = pane(d, n, "L_BtnFlc", PANES))); put(p, 0, 0);
     NEED((p = pane(d, n, "L_BtnChangeUser", PANES))); p[0] &= ~1;
     // the bar
-    double side = t->side_right ? 1 : -1, thick = t->bar_thick, len = 8 * step / K + 100;
+    if (along) return along_bar(t, m, d, n);
+    double side = t->side_right ? 1 : -1, thick = t->bar_thick, len = (t->nbuttons - 1) * step / K + 100;
     NEED((p = pane(d, n, "N_System", PANES))); put(p, side * BAR_X, middle); put_scale(p, K, K);
-    static const char *const NAV[] = {"L_BtnLR", "L_BtnNoti", "L_BtnShop", "L_BtnPvr", "L_BtnSplay", "L_BtnCtrl", "L_BtnVgc", "L_BtnSet", "L_BtnPow"};
-    for (int i = 0; i < 9; i++) { NEED((p = pane(d, n, NAV[i], PANES))); put(p, 0, (4 - i) * step / K); }
+    NEED(show(t, d, n, 0, step, K, 0));
     NEED((p = pane(d, n, "P_NavPill", PANES)));
     put(p, 0, 0);
     if (t->bar_screen) {                         // the whole height, out to the edge of the screen
@@ -1209,34 +1324,24 @@ static bool side_bar(const Theme *t, Members *m) {
     put_size(p, thick, len);
     // touch areas that do not overlap, and the names beside the bar
     for (int i = 0; i < THEME_BUTTONS; i++) {
+        if (t->button_at[i] == 255) continue;
         snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);
         NEED((d = edit(m, name, &n)) && (p = pane(d, n, "B_Hit", "bnd1")));
-        hit(p, 56, step - 2, K);
+        hit(p, 56, fmin(step, 90) - 2, K);
         NEED((p = pane(d, n, "N_Tip", "pan1")));
         put(p, -side * 185 / K, 0); put_scale(p, 0.88 / K, 0.88 / K);
     }
     // All Software
     NEED(launcher(m, last->size));
-    if (!t->side_round) return true;
-    Layout l;
-    NEED(lyt_open(&l, m, "blyt/RdtBtnIconGame.bflyt"));
-    int ring = lyt_find(&l, "pan1", "N_BtnFocusKey");
-    double r = ring < 0 ? 0 : rdf(l.s[ring].p + SIZE) / 2 + 5;
-    static const char *const P[] = {"P_BtnBase", "P_PresentBack", "P_IconGame", "P_Blank", "P_BtnDecideKey", "P_BtnTouch"};
-    bool ok = ring >= 0;
-    for (int i = 0; ok && i < 6; i++) ok = round_pane(&l, P[i], 128);
-    ok = ok && round_pane(&l, "P_InnerCursor", 132) && round_pane(&l, "N_BtnFocusKey", r) && lyt_save(&l, m, "blyt/RdtBtnIconGame.bflyt");
-    lyt_free(&l);
-    return ok;
+    return !t->side_round || round_games(m);
 }
 
 // patches/home_dock.py
 static bool dock_home(const Theme *t, Members *m) {
-    static const char *const NAV[] = {"L_BtnLR", "L_BtnNoti", "L_BtnShop", "L_BtnPvr", "L_BtnSplay", "L_BtnCtrl", "L_BtnVgc", "L_BtnSet", "L_BtnPow"};
     const double *v = t->dock, WIDE = 100000, SQUEEZE = 1e-5, FACE_K = 0.72, FACE_STEP = 60;
     const double size = v[TD_SIZE], large = v[TD_LARGE], step = size + v[TD_GAP], y = v[TD_GAMES_Y] + large / 2, low = v[TD_GAMES_Y] + size / 2;
     const double x0 = theme_dock_first(t), all = size * DOCK_LAUNCHER, left = x0 - size / 2, k = v[TD_BAR_SIZE] / 100;
-    const int games = (int)v[TD_GAMES], own = t->dock_buttons;
+    const int games = (int)v[TD_GAMES], own = t->nbuttons;
     const double end = (games - 1) * step + size / 2 + DOCK_LAUNCHER_GAP + all;      // of the row, from the first game's middle
     size_t n;
     char name[32];
@@ -1257,11 +1362,7 @@ static bool dock_home(const Theme *t, Members *m) {
     NEED((p = pane(d, n, "L_BtnChangeUser", PANES))); p[0] &= ~1;
     // the bar
     NEED((p = pane(d, n, "N_System", PANES))); put(p, v[TD_BAR_X], v[TD_BAR_Y]); put_scale(p, k, k);
-    for (int i = 0; i < THEME_BUTTONS; i++) {
-        NEED((p = pane(d, n, NAV[i], PANES)));
-        if (t->dock_at[i] != 255) put(p, (t->dock_at[i] - (own - 1) / 2.0) * v[TD_BAR_STEP] / k, 0);
-        else { put(p, 1, 9999); p[0] &= ~1; }
-    }
+    NEED(show(t, d, n, v[TD_BAR_STEP], 0, k, 0));
     NEED((p = pane(d, n, "P_NavPill", PANES))); put(p, 0, 0); put_size(p, (own - 1) * v[TD_BAR_STEP] / k + 100, t->bar_thick);
     // profiles, parental controls, signal and battery
     NEED((p = pane(d, n, "N_MyPage", PANES))); put(p, 580, v[TD_FACES_Y]); put_scale(p, FACE_K, FACE_K);
@@ -1269,7 +1370,7 @@ static bool dock_home(const Theme *t, Members *m) {
         snprintf(name, sizeof name, "L_BtnAccount_%02d", i);
         NEED((p = pane(d, n, name, PANES))); put(p, 0, -i * FACE_STEP / FACE_K);
     }
-    NEED((p = pane(d, n, "L_ChildLock", PANES))); put(p, v[TD_BAR_X], v[TD_BAR_Y] - 90);
+    NEED((p = pane(d, n, "L_ChildLock", PANES))); put(p, v[TD_BAR_X], v[TD_BAR_Y] + (v[TD_BAR_Y] < v[TD_GAMES_Y] ? 90 : -90));      // away from the games
     NEED((p = pane(d, n, "L_Hud", PANES))); put(p, v[TD_HUD_X], v[TD_HUD_Y]);
     // the games
     NEED((d = edit(m, "blyt/RdtBtnIconGame.bflyt", &n)) && (p = pane(d, n, "B_Hit", "bnd1")));
@@ -1282,7 +1383,7 @@ static bool dock_home(const Theme *t, Members *m) {
     free(look);
     NEED(ok && launcher(m, all));
     for (int i = 0; i < THEME_BUTTONS; i++) {
-        if (t->dock_at[i] == 255) continue;
+        if (t->button_at[i] == 255) continue;
         snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);
         NEED((d = edit(m, name, &n)) && (p = pane(d, n, "B_Hit", "bnd1"))); hit(p, v[TD_BAR_STEP] - 2, 96 * k, k);
         NEED((p = pane(d, n, "N_Tip", "pan1"))); put_scale(p, 0.88 / k, 0.88 / k);
@@ -1292,6 +1393,196 @@ static bool dock_home(const Theme *t, Members *m) {
     NEED((d = edit(m, "blyt/Hud.bflyt", &n)) && (p = pane(d, n, "L_Time", PANES)));
     double right = v[TD_CLOCK_X] + 492 - (v[TD_HUD_X] + 340);
     put(p, rdf(p + POS) + 18 + right, rdf(p + POS + 4) + v[TD_CLOCK_Y] - v[TD_HUD_Y]);
+    return true;
+}
+
+// patches/home_stage.py
+// The band and the panel, in BgNml over the plain background and the theme's picture (_behind).
+static bool stage_backs(const Stage *s, Members *m) {
+    Layout base, bg;
+    NEED(lyt_open(&base, m, "blyt/RdtBase.bflyt"));
+    uint8_t mat[512];
+    char texture[128] = "";
+    uint32_t mn = 0;
+    int i = lyt_find(&base, "pic1", "P_NavPill");
+    const uint8_t *e = i < 0 ? NULL : material(&base, rd16le(base.s[i].p + MATERIAL), &mn);
+    bool ok = e && mn <= sizeof mat && strlen(texture_name(&base, rd16le(e + 44))) < sizeof texture;
+    if (ok) { memcpy(mat, e, mn); strcpy(texture, texture_name(&base, rd16le(e + 44))); }
+    lyt_free(&base);
+    NEED(ok && *texture && lyt_open(&bg, m, "blyt/BgNml.bflyt"));
+    memset(mat, 0, 28);
+    strcpy((char *)mat, "P_ThemeBack");
+    int tex = add_texture(&bg, texture), mi = -1;
+    wr16(mat + 44, tex);
+    if (tex >= 0) mi = add_material(&bg, mat, mn);
+    i = lyt_find(&bg, "pic1", "P_Bg_00");
+    const uint32_t size = i < 0 ? 0 : bg.s[i].n;
+    uint8_t *p = mi >= 0 && size >= UVS + 32 ? copy(bg.s[i].p, size) : NULL;
+    if (p) {
+        int over = lyt_find(&bg, "pic1", "P_ThemePicture");
+        if (over >= 0) i = over;
+        i += i + 1 < bg.n && !memcmp(bg.s[i + 1].tag, "usd1", 4) ? 2 : 1;
+        p[2] = 255;
+        memset(p + VERTEX, 255, 16);
+        wr16(p + MATERIAL, mi); wr16(p + MATERIAL + 2, 1);
+        static const float UV[8] = {0, 0, 1, 0, 0, 1, 1, 1};
+        for (int k = 0; k < 8; k++) wrf(p + UVS + 4 * k, UV[k]);
+    }
+    ok = p;
+    for (int k = 0; ok && k < s->backs; k++, i += 2) {
+        const StageBox *b = &s->back[k];
+        Usd u = {.n = 0};
+        Buf ub = {0};
+        memset(p + NAME, 0, 24);
+        snprintf((char *)p + NAME, 24, "P_ThemeBack_%02d", k);
+        put(p, b->x, b->y); put_size(p, b->w, b->h);
+        ok = usd_bind(&u, b->id, 0) && usd_build(&u, &ub) && lyt_insert(&bg, i, "pic1", p, size) && lyt_insert(&bg, i + 1, "usd1", ub.p, (uint32_t)ub.n);
+        buf_free(&ub);
+    }
+    ok = ok && lyt_save(&bg, m, "blyt/BgNml.bflyt");
+    free(p);
+    lyt_free(&bg);
+    return ok;
+}
+
+// The backgrounds of the buttons and of the clock: copies of the bar's own, which is not shown.
+static bool stage_plates(const Stage *s, Members *m) {
+    Layout l;
+    NEED(lyt_open(&l, m, "blyt/RdtBase.bflyt"));
+    int i = lyt_find(&l, "pic1", "P_NavPill");
+    bool has = i >= 0 && i + 1 < l.n && !memcmp(l.s[i + 1].tag, "usd1", 4), ok = i >= 0;
+    uint8_t *p = ok ? copy(l.s[i].p, l.s[i].n) : NULL;
+    ok = p;
+    for (int k = 0, at = i + 1 + has; ok && k < s->plates; k++, at += 2) {
+        const StageBox *b = &s->plate[k];
+        Usd u = {.n = 0};
+        Buf ub = {0};
+        memset(p + NAME, 0, 24);
+        snprintf((char *)p + NAME, 24, "P_ThemePlate_%02d", k);
+        put(p, b->x, b->y); put_size(p, b->w, b->h);
+        ok = (!has || usd_parse(&u, l.s[i + 1].p, l.s[i + 1].n)) && usd_floats(&u, "S_RoundRadius", 1, b->h / 2) && usd_build(&u, &ub) &&
+             lyt_insert(&l, at, "pic1", p, l.s[i].n) && lyt_insert(&l, at + 1, "usd1", ub.p, (uint32_t)ub.n);
+        buf_free(&ub);
+    }
+    if (ok) l.s[i].p[0] &= ~1;
+    free(p);
+    ok = ok && lyt_save(&l, m, "blyt/RdtBase.bflyt");
+    lyt_free(&l);
+    return ok;
+}
+
+// A button: its touch area, its cursor around its background, its name (button).
+static bool stage_button(const StageButton *b, Members *m, const char *name) {
+    size_t n;
+    uint8_t *d = edit(m, name, &n), *p;
+    const double k = b->k;
+    NEED(d && (p = pane(d, n, "B_Hit", "bnd1")));
+    hit(p, b->touch_w, b->touch_h, k); put(p, b->dx / k, b->dy / k);
+    NEED((p = pane(d, n, "P_NavMask", "pic1"))); p[0] &= ~1;                 // this ring suits the standard bar only
+    NEED((p = pane(d, n, "N_Tip", "pan1")));
+    if (b->name) { put(p, b->name_x / k, b->name_y / k); put_scale(p, 0.88 / k, 0.88 / k); }
+    else p[0] &= ~1;
+    if (!(b->w > 0)) return true;
+    NEED((p = pane(d, n, "P_NavRing", "pic1"))); p[0] &= ~1;                 // and this one a round cursor of the standard size
+    NEED((p = pane(d, n, "N_BtnFocusKey", "pan1")));
+    put(p, b->dx / k, b->dy / k); put_size(p, (b->w + 8) / k, (b->h + 8) / k);
+    Layout l;
+    NEED(lyt_open(&l, m, name));
+    bool ok = round_pane(&l, "N_BtnFocusKey", (b->h + 8) / 2 / k) && lyt_save(&l, m, name);
+    lyt_free(&l);
+    return ok;
+}
+
+static bool stage_home(const Theme *t, Members *m) {
+    static const char *const NAV[] = {"L_BtnLR", "L_BtnNoti", "L_BtnShop", "L_BtnPvr", "L_BtnSplay", "L_BtnCtrl", "L_BtnVgc", "L_BtnSet", "L_BtnPow"};
+    const Stage *s = &t->stage;
+    const Place *all = &s->launcher;
+    const double WIDE = 100000, SQUEEZE = 1e-5, x0 = s->game[0][0], y0 = s->game[0][1];
+    size_t n;
+    char name[64];
+    uint8_t *d = edit(m, "blyt/RdtBase.bflyt", &n), *p;
+    NEED(d);
+    if (s->flags & SF_SCROLL) {
+        const double shift = s->left + 540;
+        NEED((p = pane(d, n, "N_ScrollWindow", PANES))); put(p, (s->left + s->right) / 2, y0); wrf(p + SIZE, s->right - s->left);
+        NEED((p = pane(d, n, "N_ScrollArea", PANES))); put(p, (s->left + 640) / 2, y0); wrf(p + SIZE, 640 - s->left);
+        NEED((p = pane(d, n, "N_GameRoot", PANES))); put(p, rdf(p + POS) + shift, y0);
+        NEED((p = pane(d, n, "T_Blank", PANES))); move(p, shift, y0 - 38);
+        NEED((p = pane(d, n, "L_BtnChangeUser", PANES))); if (s->flags & SF_BELOW) p[0] &= ~1;       // it is where the title goes
+    } else {                                     // the games stay where they are
+        double left = all->x - all->size / 2, right = all->x + all->size / 2, low = all->y - all->size / 2, high = all->y + all->size / 2;
+        for (int i = 0; i < s->games; i++) {
+            left = fmin(left, s->game[i][0] - s->touch_w / 2); right = fmax(right, s->game[i][0] + s->touch_w / 2);
+            low = fmin(low, s->game[i][1] - s->touch_h / 2); high = fmax(high, s->game[i][1] + s->touch_h / 2);
+        }
+        NEED((p = pane(d, n, "N_ScrollWindow", PANES))); put(p, 0, 0); put_size(p, WIDE, 720);
+        NEED((p = pane(d, n, "N_ScrollArea", PANES))); put(p, (left + right) / 2, (low + high) / 2); put_size(p, right - left, high - low);
+        NEED((p = pane(d, n, "N_GameRoot", PANES))); put(p, x0, y0); put_scale(p, SQUEEZE, 1);
+        NEED((p = pane(d, n, "N_Game", PANES))); put_scale(p, 1 / SQUEEZE, 1);
+        for (int i = 0; i <= THEME_GAMES; i++) {
+            snprintf(name, sizeof name, "N_Icon_%02d", i);
+            NEED((p = pane(d, n, name, PANES)));
+            if (i == THEME_GAMES) put(p, all->x - x0, all->y - y0);
+            else if (i < s->games) put(p, s->game[i][0] - x0, s->game[i][1] - y0);
+            else { put(p, 1, 9999); p[0] &= ~1; }
+        }
+        NEED((p = pane(d, n, "L_BtnFlc", PANES))); put(p, 0, 0);
+        NEED((p = pane(d, n, "L_BtnChangeUser", PANES))); p[0] &= ~1;
+    }
+    NEED((p = pane(d, n, "N_System", PANES))); put(p, 0, 0);
+    for (int i = 0; i < THEME_BUTTONS; i++) {
+        const StageButton *b = &s->button[i];
+        NEED((p = pane(d, n, NAV[i], PANES)));
+        if (b->on) { put(p, b->x, b->y); put_scale(p, b->k, b->k); }
+        else { put(p, 1, 9999); p[0] &= ~1; }
+    }
+    NEED((p = pane(d, n, "N_MyPage", PANES))); put(p, 0, 0);
+    for (int i = 0; i < 8; i++) {
+        snprintf(name, sizeof name, "L_BtnAccount_%02d", i);
+        NEED((p = pane(d, n, name, PANES)));
+        if (s->flags & SF_FACES) { put(p, s->face[i][0], s->face[i][1]); put_scale(p, s->face_k, s->face_k); }
+        else { put(p, 1, 9999); p[0] &= ~1; }
+    }
+    NEED((p = pane(d, n, "L_ChildLock", PANES))); put(p, s->lock_x, s->lock_y);
+    NEED((p = pane(d, n, "L_Hud", PANES))); put(p, s->hud_x, s->hud_y);
+    NEED(stage_plates(s, m) && (!s->backs || stage_backs(s, m)));
+    for (int i = 0; i < THEME_BUTTONS; i++) {
+        snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);
+        if (s->button[i].on) NEED(stage_button(&s->button[i], m, name));
+    }
+    // the games, All Software and the profiles
+    NEED((d = edit(m, "blyt/RdtBtnIconGame.bflyt", &n)));
+    if (!(s->flags & SF_SCROLL)) { NEED((p = pane(d, n, "B_Hit", "bnd1"))); put_size(p, s->touch_w, s->touch_h); }
+    if (s->turn != 0) { NEED((p = pane(d, n, "N_Root", "pan1"))); wrf(p + ROT + 8, s->turn); }
+    NEED((p = pane(d, n, "N_Tip", "pan1")));
+    if (s->flags & SF_NO_TITLE) p[0] &= ~1;
+    else if (s->flags & SF_BELOW) move(p, 0, -(t->layout[TL_TILE_SIZE] + 68));
+    if (!(s->flags & SF_SCROLL)) {
+        NEED(launcher(m, all->size));
+        if (s->turn != 0) {                      // its four squares on their corners, without the circle
+            NEED((d = edit(m, "blyt/RdtBtnFullLauncher.bflyt", &n)) && (p = pane(d, n, "N_Root", "pan1"))); wrf(p + ROT + 8, s->turn);
+            NEED((p = pane(d, n, "P_PictBase", "pic1"))); p[0] &= ~1;
+        }
+    }
+    if (s->flags & SF_FACES) {
+        NEED((d = edit(m, "blyt/RdtBtnMyPage.bflyt", &n)) && (p = pane(d, n, "B_Hit", "bnd1"))); hit(p, s->face_w, s->face_h, s->face_k);
+        NEED((p = pane(d, n, "N_Tip", "pan1")));
+        if (s->flags & SF_FACE_NAMES) put(p, s->face_name_x / s->face_k, s->face_name_y / s->face_k);
+        else p[0] &= ~1;
+    }
+    if (!(s->flags & SF_HELD)) return true;
+    // the names in the pills stay: every key of their transparency 255 (_hold)
+    NEED((d = edit(m, "blyt/RdtBalloonSystemApplet.bflyt", &n)) && (p = pane(d, n, "N_Root", "pan1")));
+    p[2] = 255;
+    static const char *const WAYS[] = {"anim/RdtBalloonSystemApplet_In.bflan", "anim/RdtBalloonSystemApplet_Out.bflan"};
+    for (int i = 0; i < 2; i++) {
+        Anim a;
+        uint8_t *c;
+        uint32_t it = 0;
+        int keys;
+        NEED((d = edit(m, WAYS[i], &n)) && anim_open(&a, d, n));
+        while ((c = anim_curve(&a, "N_Root", "FLVC", 16, &it, &keys))) for (int k = 0; k < keys; k++) { wrf(c + 12 * k + 4, 255); wrf(c + 12 * k + 8, 0); }
+    }
     return true;
 }
 
@@ -1343,6 +1634,18 @@ static bool title_look(const Theme *t, Members *m) {
     return ok;
 }
 
+// ---- the footer of every screen of the HOME program (patches/footer.py) ----
+
+static bool footer(const Theme *t, Members *m) {
+    size_t n;
+    uint8_t *d = edit(m, "blyt/FooterAll.bflyt", &n), *icon, *hints, *root;
+    NEED(d && (icon = pane(d, n, "L_Ctrl", PANES)) && (hints = pane(d, n, "N_Right", PANES)) && (root = pane(d, n, "N_Root_00", PANES)));
+    if (!t->no_footer) { move(icon, t->pads_x, t->pads_y); return true; }
+    root[0] &= ~1;                               // and off the screen, for an animation that shows it again
+    move(icon, 0, -2000); move(hints, 0, -2000);
+    return true;
+}
+
 // ---- files -------------------------------------------------------------------------------------------
 
 bool theme_archive(const Theme *t, const char *path, Members *m, const char **why) {
@@ -1356,12 +1659,14 @@ bool theme_archive(const Theme *t, const char *path, Members *m, const char **wh
         if (t->has_layout) NEED(arrange(t, m));
         if (t->ngames) NEED(side_bar(t, m));
         if (t->has_dock) NEED(dock_home(t, m));
+        if (t->has_stage) NEED(stage_home(t, m));
         if (t->title_style || t->title_colour) NEED(title_look(t, m));
         for (int k = 0; k < THEME_BUTTONS; k++) {
             if (t->icon[k]) NEED(set_icon(t, m, k));
             if (t->icon_colour[k]) NEED(set_colour(m, k));
         }
-    } else if (t->rainbow && sarc_find(m->s, "blyt/Cursor3.bflyt") >= 0) NEED(turning_cursor(t, m));
+    } else if (t->has_footer && !strcmp(path, "0100000000001000/romfs/lyt/common.szs")) NEED(footer(t, m));
+    if (strcmp(path, "0100000000001000/romfs/lyt/ResidentMenu.szs") && t->rainbow && sarc_find(m->s, "blyt/Cursor3.bflyt") >= 0) NEED(turning_cursor(t, m));
     if (t->rainbow && (!strcmp(path, "010000000000100C/romfs/lyt/MiniSet.szs") || !strcmp(path, "010000000000100C/romfs/lyt/SleepMenu.szs") ||
                        !strcmp(path, "010000000000100C/romfs/lyt/Curtain.szs")))
         NEED(overlay_cursor(t, m, "anim/MinCursor_Wait.bflan", "P_T") && overlay_cursor(t, m, "anim/MinSliderCursor_Wait.bflan", "P_Cursor"));

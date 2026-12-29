@@ -1,5 +1,6 @@
 """HOME with a row of small games at the bottom, the bar at the top with only the chosen buttons, the profiles in a column
-at the right, the clock at the top left, and signal and battery beside the footer (theme section `dock`). Experimental.
+at the right, the clock at the top left, and signal and battery beside the footer (theme section `dock`). The bar can
+also stand under the games instead (bar_y below games_y).
 
 Published layouts for the same program do all of this (ThemezerNX/Layouts, for example "FairTech Animated"); the places here are our own:
 
@@ -25,7 +26,7 @@ from struct import pack_into
 
 from ..formats import flyt
 from . import home_layout as H
-from .home_columns import AWAY, SQUEEZE, WIDE, hit
+from .home_columns import SQUEEZE, WIDE, hit
 
 # button in the theme file: its part in RdtBase, as in custom_icon.BUTTONS
 STANDARD = ('power', 'album', 'settings', 'controllers')
@@ -37,7 +38,7 @@ NUMBERS = {                                # default, lowest, highest; also the 
     'games_x': (0.0, -300.0, 300.0),       # middle of the row
     'games_y': (-274.0, -300.0, 60.0),     # the line the games stand on
     'bar_x': (0.0, -500.0, 500.0),
-    'bar_y': (295.0, 0.0, 310.0),
+    'bar_y': (295.0, -310.0, 310.0),       # over the games, or under them when it is lower than games_y
     'bar_step': (112.0, 46.0, 200.0),      # from button to button
     'bar_size': (70.0, 50.0, 100.0),       # % of the standard bar's buttons
     'faces_y': (295.0, 60.0, 300.0),       # the first profile, the others are under it
@@ -46,12 +47,28 @@ NUMBERS = {                                # default, lowest, highest; also the 
     'hud_x': (-340.0, -480.0, 620.0),      # where signal and battery end
     'hud_y': (-325.0, -335.0, 330.0),
 }
+# ready arrangements: the numbers above, only those that differ from the standard dock. Each is within its own limits
+# (tests/test_units.py), so the sliders start from what is drawn. 'buttons' is left out so that the person's choice stays.
+PRESETS = {
+    'Dock': {},
+    'Bar below': dict(games=7, size=120.0, large=190.0, games_y=-40.0, bar_y=-270.0),
+    'Compact': dict(games=12, size=84.0, large=140.0, gap=6.0, games_y=-290.0),
+    'Deck': dict(games=5, size=150.0, large=260.0, games_y=-250.0, gap=14.0, bar_size=60.0, bar_step=96.0),
+    'Cinema': dict(games=6, size=130.0, large=230.0, games_y=-20.0, bar_y=-280.0, bar_size=80.0, bar_step=120.0),
+    'Middle row': dict(games=7, size=120.0, large=190.0, games_y=-110.0),
+    'Top row': dict(games=8, size=112.0, large=170.0, games_y=30.0, bar_y=-60.0),
+    'Four large': dict(games=4, size=190.0, large=290.0, gap=16.0, games_y=-270.0, bar_size=60.0, bar_step=96.0),
+    'Left side': dict(games=6, size=100.0, large=170.0, games_x=-200.0, games_y=-280.0, bar_x=-200.0, bar_size=60.0, bar_step=90.0),
+    'Low bar': dict(games=9, size=100.0, large=160.0, games_y=-130.0, bar_y=-285.0, bar_size=55.0, bar_step=84.0),
+    'Minimal': dict(buttons=['settings', 'album'], bar_y=300.0, bar_size=50.0, bar_step=80.0, games=6, size=110.0, large=170.0, gap=10.0),
+}
 LAUNCHER, LAUNCHER_GAP = 104.0 / 126.0, 20.0       # All Software: of a game's size; from the last game
 EDGE, FACES_EDGE = 620.0, 545.0            # the row ends here; here when it is as high as the profiles, as the bar always does
 FACE_X, FACE_STEP, FACE_SCALE = 580.0, 60.0, 0.72
 FACE_NAME = -132.0                         # from a profile to the middle of its name, left of it
 CLOCK_X = 18.0                             # the clock inside its pane when both are at their standard places
-LOCK_Y = -90.0                             # parental controls: under the bar
+LOCK_Y = -90.0                             # parental controls: on the side of the bar away from the games
+BAR_ROOM = 40.0                            # between the bar and the games when it is under them, besides its half height
 
 
 def _clamp(x, low, high):
@@ -67,14 +84,28 @@ def within(d):
     half = _wide(d) / 2
     d['games_x'] = _clamp(d['games_x'], half - EDGE, edge - half)
     d['large'] = _clamp(d['large'], d['size'], 2 * (636.0 + first(d)))         # the first one, selected, stays on the screen
-    d['bar_y'] = max(d['bar_y'], d['games_y'] + d['large'] + 90.0)              # over the selected game and its title
+    d['bar_y'] = _bar_y(d)
     left = -490.0 if abs(d['clock_y'] - d['bar_y']) < 60.0 and d['clock_x'] < -300.0 else -600.0
     pill = d['bar_size']                                                        # 100 px at 100 %
-    if b > 1:
-        d['bar_step'] = _clamp(d['bar_step'], 0.92 * pill, (FACES_EDGE - left - pill) / (b - 1))
-    half = ((b - 1) * d['bar_step'] + pill) / 2
+    if b > 1:                                                                   # a touch area is as wide as its step
+        d['bar_step'] = _clamp(d['bar_step'], 0.92 * pill, min((FACES_EDGE - left - pill) / (b - 1), (FACES_EDGE - left) / b))
+    half = ((b - 1) * d['bar_step'] + max(pill, d['bar_step'])) / 2
     d['bar_x'] = _clamp(d['bar_x'], left + half, FACES_EDGE - half)
     return d
+
+
+def under(d):
+    """Whether the bar is under the games (it is, whenever it is lower than they are)."""
+    return d['bar_y'] < d['games_y']
+
+
+def _bar_y(d):
+    """Over the selected game and its title, or under the row: the side the bar is nearer to, if there is room under."""
+    over = d['games_y'] + d['large'] + 90.0
+    below = d['games_y'] - BAR_ROOM - 0.5 * d['bar_size']
+    if below >= NUMBERS['bar_y'][1] and d['bar_y'] < (over + below) / 2:
+        return _clamp(d['bar_y'], NUMBERS['bar_y'][1], below)
+    return max(d['bar_y'], over)
 
 
 def _wide(d):
@@ -97,14 +128,8 @@ def _scale(p, k):
     pack_into('<2f', p, flyt.SCALE, k, k)
 
 
-def _off(p):
-    flyt.set_translate(p, 1.0, AWAY)
-    p[0] &= ~1
-
-
 def base(lyt, d, bar=None):
     """RdtBase, arranged by home_layout.base."""
-    from .custom_icon import BUTTONS
     ps = flyt.parts(lyt)
     panes = {flyt.pane_name(p): p for t, p in ps if t in flyt.PANE_TAGS}
 
@@ -125,7 +150,7 @@ def base(lyt, d, bar=None):
         if i < d['games']:
             flyt.set_translate(p, i * step, 0.0)
         else:
-            _off(p)
+            H.off(p)
     flyt.set_translate(panes['N_Icon_%02d' % H.SLOTS], end - launcher / 2, low - y)
     flyt.set_translate(panes['L_BtnFlc'], 0.0, 0.0)
     panes['L_BtnChangeUser'][0] &= ~1
@@ -133,11 +158,7 @@ def base(lyt, d, bar=None):
     k = d['bar_size'] / 100
     flyt.set_translate(panes['N_System'], d['bar_x'], d['bar_y'])
     _scale(panes['N_System'], k)
-    for name, (_, part, _) in BUTTONS.items():
-        if name in buttons:
-            flyt.set_translate(panes[part], (buttons.index(name) - (len(buttons) - 1) / 2) * d['bar_step'] / k, 0.0)
-        else:
-            _off(panes[part])
+    H.show(panes, buttons, lambda i: ((i - (len(buttons) - 1) / 2) * d['bar_step'] / k, 0.0))
     flyt.set_translate(panes['P_NavPill'], 0.0, 0.0)
     flyt.set_size(panes['P_NavPill'], (len(buttons) - 1) * d['bar_step'] / k + H.PILL, bar['thickness'] if bar else H.PILL)
 
@@ -145,7 +166,7 @@ def base(lyt, d, bar=None):
     _scale(panes['N_MyPage'], FACE_SCALE)
     for i in range(8):
         flyt.set_translate(panes['L_BtnAccount_%02d' % i], 0.0, -i * FACE_STEP / FACE_SCALE)
-    flyt.set_translate(panes['L_ChildLock'], d['bar_x'], d['bar_y'] + LOCK_Y)
+    flyt.set_translate(panes['L_ChildLock'], d['bar_x'], d['bar_y'] + LOCK_Y * (-1 if under(d) else 1))
     flyt.set_translate(panes['L_Hud'], d['hud_x'], d['hud_y'])
     return flyt.rebuild(lyt, ps)
 

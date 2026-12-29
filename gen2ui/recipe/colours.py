@@ -570,6 +570,10 @@ def theme_colours(t):
         if th.bar and th.bar['border']:
             from ..patches.home_layout import BORDER_ID
             out[block, BORDER_ID] = th.bar['border_colours'][block]
+        for k in ('band', 'panel') if th.stage else ():
+            if th.stage[k]:
+                from ..patches import home_stage
+                out[block, home_stage.BAND_ID if k == 'band' else home_stage.PANEL_ID] = th.stage[k][block]
         if th.title_colours:
             from ..patches.home_layout import TITLE_ID
             out[block, TITLE_ID] = th.title_colours[block]
