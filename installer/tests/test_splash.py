@@ -199,6 +199,47 @@ def main():
         check(c, big2[0])
         assert c.run() == 0 and c.read('atmosphere/package3') == package
 
+        kept, note = 'switch/gen2/splash/package3-splash.bin', 'switch/gen2/splash/atmosphere.bin'
+        for bad in (None, b'', b'short', package[:-1], b'PK32' + package[4:]):       # package3 cannot be read: what is kept stays
+            c = card('unread')
+            before = c.files()
+            assert c.run(a, vi) == 0
+            ours, old, noted = (c.read(f) for f in ('atmosphere/package3', kept, note))
+            assert old == package[AT:AT + SIZE]
+            if bad is None:
+                os.remove(c.path('atmosphere/package3'))
+            else:
+                c.write('atmosphere/package3', bad)
+            now = c.files().get('atmosphere/package3')
+            for th in ('-', only, b, '-'):                 # a removal, no such picture, a new one: told each time
+                assert c.run(th) == 2, (bad and bad[:9], th)
+                assert c.read(kept) == old and c.read(note) == noted and c.files().get('atmosphere/package3') == now
+            c.write('atmosphere/package3', ours)           # it can be read again
+            assert c.run() == 0 and c.files() == before
+            shutil.rmtree(c.root)
+        c = card('unread-new')                             # and a new Atmosphere after that keeps its own picture
+        c.run(a, vi)
+        os.remove(c.path('atmosphere/package3'))
+        assert c.run() == 2
+        c.write('atmosphere/package3', new)
+        assert c.run() == 0 and c.read('atmosphere/package3') == new and not os.path.exists(c.path('switch/gen2/splash'))
+        os.remove(c.path('atmosphere/package3'))           # nothing kept: no package3 is no failure
+        assert c.run() == 0
+
+        for rel, bit in ((note, 2), ('switch/gen2/splash/hekate.bin', 1), ('bootloader/bootlogo.bmp', 1)):
+            c = card('unread-' + os.path.basename(rel))    # the same for the notes and for hekate's picture
+            before = c.files()
+            assert c.run(a, vi) == 0
+            mine = c.read(rel)
+            os.truncate(c.path(rel), (64 << 20) + 1)       # more than is ever loaded: it is there and cannot be read
+            old = kept if bit == 2 else 'switch/gen2/splash/bootlogo.bmp'
+            had = c.read(old)
+            for th in (b, '-'):
+                assert c.run(th) == bit, (rel, th)
+                assert c.read(old) == had and os.path.getsize(c.path(rel)) == (64 << 20) + 1, rel
+            c.write(rel, mine)
+            assert c.run() == 0 and c.files() == before, rel
+
         c = Card(os.path.join(tmp, 'bare'))                # nothing to change: told, and nothing written
         c.write('atmosphere/package3', b'short')
         before = c.files()

@@ -85,7 +85,8 @@ static uint8_t *make_bmp(const uint8_t *rgb) {
 
 typedef struct { char file[PATHMAX], old[PATHMAX], note[PATHMAX]; bool noted, exists, ours; } Hekate;
 
-static void hekate_look(Hekate *h, const char *root, Sha1Fn sha1) {
+// False when a file that is there cannot be read: then nobody knows whose picture it is, and what is kept must stay.
+static bool hekate_look(Hekate *h, const char *root, Sha1Fn sha1) {
     size_t n;
     uint8_t sha[20], *d;
     memset(h, 0, sizeof *h);
@@ -93,12 +94,14 @@ static void hekate_look(Hekate *h, const char *root, Sha1Fn sha1) {
     uint8_t *note = load(h->note, &n);
     h->noted = note && n == 20;
     h->exists = there(h->file);
+    bool ok = note || !there(h->note);
     if (h->noted && (d = load(h->file, &n))) {
         sha1(sha, d, n);
         h->ours = !memcmp(sha, note, 20);
         free(d);
-    }
+    } else if (h->noted && h->exists) ok = false;
     free(note);
+    return ok;
 }
 
 static bool hekate_set(const char *root, const uint8_t *rgb, Sha1Fn sha1) {
@@ -108,7 +111,7 @@ static bool hekate_set(const char *root, const uint8_t *rgb, Sha1Fn sha1) {
     uint8_t sha[20], *d;
     at(dir, root, "bootloader");
     if (!there(dir)) return false;               // no hekate on this card
-    hekate_look(&h, root, sha1);
+    if (!hekate_look(&h, root, sha1)) return false;
     uint8_t *bmp = make_bmp(rgb);
     bool ok = bmp;
     if (ok && h.exists && !h.ours) {
@@ -124,7 +127,7 @@ static bool hekate_set(const char *root, const uint8_t *rgb, Sha1Fn sha1) {
 
 static bool hekate_back(const char *root, Sha1Fn sha1) {
     Hekate h;
-    hekate_look(&h, root, sha1);
+    if (!hekate_look(&h, root, sha1)) return false;
     if (h.noted && (h.ours || !h.exists)) {
         if (h.exists && remove(h.file)) return false;
         if (there(h.old) && rename(h.old, h.file)) return false;
@@ -145,6 +148,7 @@ static bool hekate_back(const char *root, Sha1Fn sha1) {
 // note: SHA-1 of package3's head (its version and the hashes of its parts), SHA-1 of our picture, 1 while it is written
 typedef struct { char file[PATHMAX], old[PATHMAX], note[PATHMAX]; uint8_t head[20], *now; bool ours; } Package;
 
+// False when package3 or the note cannot be read, or it is no package3: then nobody knows whose picture it is.
 static bool package_look(Package *p, const char *root, Sha1Fn sha1) {
     memset(p, 0, sizeof *p);
     at(p->file, root, "atmosphere/package3"); at(p->old, root, KEPT "/package3-splash.bin"); at(p->note, root, KEPT "/atmosphere.bin");
@@ -162,8 +166,10 @@ static bool package_look(Package *p, const char *root, Sha1Fn sha1) {
         sha1(p->head, head, PACKAGE_HEAD);
         sha1(sha, p->now, SPLASH_SIZE);
         p->ours = note && n == 41 && !memcmp(note, p->head, 20) && (note[40] || !memcmp(note + 20, sha, 20));
+        ok = note || !there(p->note);
         free(note);
-    } else { free(p->now); p->now = NULL; }
+    }
+    if (!ok) { free(p->now); p->now = NULL; }
     free(head);
     return ok;
 }
@@ -213,7 +219,8 @@ static bool package_back(const char *root, Sha1Fn sha1) {
     at(note, root, KEPT "/atmosphere.bin");
     if (!there(note)) return true;
     bool ok = true;
-    if (package_look(&p, root, sha1) && p.ours) {
+    if (!package_look(&p, root, sha1)) ok = !there(p.old);       // what is kept stays, for the next try
+    else if (p.ours) {
         size_t n;
         uint8_t *old = load(p.old, &n), busy[41] = {0};
         ok = old && n == SPLASH_SIZE;
