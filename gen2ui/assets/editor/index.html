@@ -212,6 +212,7 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 @keyframes where { 0%, 55% { outline: 4px solid var(--t-accent); outline-offset: 10px; } 100% { outline: 4px solid transparent; outline-offset: 10px; } }
 .launcher { border-radius: 50%; background: var(--t-plate); } .launcher svg { inset: 0; width: 100%; height: 100%; fill: var(--t-text); }
 #screen.side [data-drag]:not([data-drag=top_y]) { cursor: pointer; touch-action: auto; }
+#screen.side.dock.arrange [data-drag]:not(#title) { cursor: move; touch-action: none; }
 .nav i { width: 64px; height: 64px; top: 18px; display: grid; grid-template: 100% / 100%; place-items: center; }
 .art { display: grid; place-items: center; width: 72px; height: 72px; } .art > * { grid-area: 1 / 1; }
 .art svg { width: 38px; height: 38px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -346,8 +347,11 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
         <p class="hint" id="side-note"></p>
       </div>
       <div id="dock-options">
+        <h3>Games</h3><p class="hint">You can also drag the games, the bar, the profiles, the clock and the battery in the picture.</p><div id="dock-games"></div>
+        <h3>Bar at the top</h3><div id="dock-bar"></div>
         <h3>Buttons on HOME</h3><div id="dock-buttons" role="group" aria-label="Buttons on HOME"></div>
         <p class="hint" id="dock-warning" role="status"></p>
+        <h3>Profiles, clock and battery</h3><div id="dock-top"></div>
         <p class="hint" id="dock-note"></p>
       </div>
     </div>
@@ -489,9 +493,20 @@ function sideBar(c) {            // theme section -> every value filled in; null
 // ---- games in a row at the bottom, only the chosen buttons at the top (patches/home_dock.py) ----
 const DOCK = S.dock, fixed = t => !!(t.columns || t.dock);      // fixed: the arrangement decides sizes and places
 function dockOf(d) {             // theme section -> every value filled in; null: not this arrangement
-  if (!d) return null; const own = (d.buttons || DOCK.buttons).filter((k, i, all) => k in S.icons.dark && all.indexOf(k) === i); return { buttons: own.length ? own : [...DOCK.buttons] };
+  if (!d) return null; const own = (d.buttons || DOCK.buttons).filter((k, i, all) => k in S.icons.dark && all.indexOf(k) === i); 
+  const at = standard('dock'), all = { buttons: own.length ? own : [...DOCK.buttons] }; for (const k in at) { const v = d[k] ?? at[k], [, lo, hi] = num('dock.' + k); all[k] = Math.max(lo, Math.min(hi, v)); } return all;
 }
-const gamesOf = t => t.dock ? { ...t.games, size: 100 * DOCK.small / DOCK.large, drop: (DOCK.large - DOCK.small) / 2 } : t.games;      // the look of games that are not selected
+// the same arithmetic as in patches/home_dock.py: the row's width, the first game's middle, and `within`, which keeps everything where the D-pad reaches it
+const dockWide = d => d.games * d.size + (d.games - 1) * d.gap + DOCK.launcher[1] + d.size * DOCK.launcher[0], dockFirst = d => d.games_x - dockWide(d) / 2 + d.size / 2;
+function dockReach(d) {
+  const { min, max, abs } = Math, clamp = (x, lo, hi) => max(lo, min(hi, x)), n = d.games, b = d.buttons.length, pill = d.bar_size;
+  d.games_y = min(d.games_y, 220 - max(d.large, d.size));
+  const edge = d.games_y + d.size > d.faces_y - 385 ? 545 : 620; d.size = min(d.size, (edge + 620 - DOCK.launcher[1] - (n - 1) * d.gap) / (n + DOCK.launcher[0]));
+  let half = dockWide(d) / 2; d.games_x = clamp(d.games_x, half - 620, edge - half); d.large = clamp(d.large, d.size, 2 * (636 + dockFirst(d))); d.bar_y = max(d.bar_y, d.games_y + d.large + 90);
+  const left = abs(d.clock_y - d.bar_y) < 60 && d.clock_x < -300 ? -490 : -600; if (b > 1) d.bar_step = clamp(d.bar_step, .92 * pill, (545 - left - pill) / (b - 1));
+  half = ((b - 1) * d.bar_step + pill) / 2; d.bar_x = clamp(d.bar_x, left + half, 545 - half);
+}
+const gamesOf = t => t.dock ? { ...t.games, size: 100 * t.dock.size / t.dock.large, drop: (t.dock.large - t.dock.size) / 2 } : t.games;      // the look of games that are not selected
 function full(t) { const s = filled(t); reach(s); return s; }
 const layoutOf = (own = {}) => { const l = known(standard('layout'), own); if (own.free) for (const k in l) l[k] = Math.max(num('layout.' + k)[1], Math.min(num('layout.' + k)[2], l[k])); return l; };      // free: placement without limits, in older themes
 const known = (all, own = {}) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, own[k] ?? v]));      // without settings of older versions
@@ -541,7 +556,7 @@ function slim(s) {               // only what differs from the standard look
   const some = c => Object.fromEntries(Object.entries(c).filter(([, v]) => v)), edge = some(s.bar.border_color); if (s.bar.border && Object.keys(edge).length) o.bar.border_color = edge;
   if (s.background === 'picture' && s.picture.image) o.picture = Object.fromEntries(Object.entries(s.picture).filter(([k, v]) => k === 'image' || v !== num('picture.' + k)[0]));
   if (s.background === 'gradient') { const { type, angle, light, dark } = s.gradient, from = some(s.gradient.from); o.gradient = { type, light, dark, ...(Object.keys(from).length && { from }), ...(S.gradient_turns.includes(type) && { angle }) }; }
-  if (s.columns) o.columns = { ...s.columns }; if (s.dock) o.dock = { buttons: [...s.dock.buttons] }; const splash = some(s.splash); if (Object.keys(splash).length) o.splash = splash;
+  if (s.columns) o.columns = { ...s.columns }; if (s.dock) o.dock = { buttons: [...s.dock.buttons], ...Object.fromEntries(Object.entries(s.dock).filter(([k, v]) => k !== 'buttons' && v !== num('dock.' + k)[0])) }; const splash = some(s.splash); if (Object.keys(splash).length) o.splash = splash;
   if (s.icon_set !== 'standard') o.icon_set = s.icon_set;
   const ink = Object.entries(s.title.color).filter(([, v]) => v), title = { ...(s.title.style !== 'regular' && { style: s.title.style }), ...(ink.length && { color: Object.fromEntries(ink) }) }; if (Object.keys(title).length) o.title = title;
   const own = (k, c) => { const d = Object.entries(c).filter(([m, v]) => v && v !== S.icons[m][k]); return d.length ? Object.fromEntries(d) : null; };
@@ -561,7 +576,7 @@ try { state = full(tidy(store.get('theme') || {})); } catch { state = full({}); 
 let presets = BOOT.presets.list, active = store.get('active');      // active: id of the saved preset being edited
 // What the D-pad needs: the same limits as gen2ui/reach.py, which applies them to every build (tests/test_units.py compares them).
 function reach(t) {
-  const v = t.layout, { max, min } = Math; v.tile_gap = max(v.tile_gap, v.tile_size / 32); v.bar_spacing = max(90, min(123.75, v.bar_spacing));
+  if (t.dock) dockReach(t.dock); const v = t.layout, { max, min } = Math; v.tile_gap = max(v.tile_gap, v.tile_size / 32); v.bar_spacing = max(90, min(123.75, v.bar_spacing));
   const room = 495 - 4 * v.bar_spacing; v.bar_x = max(-room, min(room, v.bar_x));      // else the games scroll along with the bar
   v.bar_y = min(v.bar_y, 38 + v.row_y - v.tile_size * 33 / 64 + 151);                  // under the games
 }
@@ -674,6 +689,15 @@ numberRow($('bar-place'), 'layout', 'bar_x', 'Left or right', '', signed('right'
 numberRow($('bar-place'), 'layout', 'bar_y', 'Up or down', '', upDown, 1);
 numberRow($('bar-place'), 'layout', 'bar_spacing', 'Button spacing', '', px, .5);
 numberRow($('buttons'), 'layout', 'bar_opacity', 'Bar opacity', '', v => v + ' %', 5);
+{                                // the Dock layout: every part has a place of its own (patches/home_dock.py NUMBERS)
+  const dockRow = (host, k, label, hint, text, by) => sliderRow($(host), 'dock-' + k, label, hint, num('dock.' + k)[0], () => num('dock.' + k).slice(1), () => (state.dock || standard('dock'))[k], v => { state.dock[k] = v; }, text, by);
+  const from = (k, more, less) => v => signed(more, less)(v - num('dock.' + k)[0]), whole = v => Math.round(v) + '';
+  dockRow('dock-games', 'games', 'Games on HOME', '', whole, 1); dockRow('dock-games', 'size', 'Size', 'Made smaller when the row is too long', px, 2); dockRow('dock-games', 'large', 'Size of the selected game', '', px, 2); dockRow('dock-games', 'gap', 'Space between games', '', px, 1);
+  dockRow('dock-games', 'games_x', 'Left or right', '', from('games_x', 'right', 'left'), 1); dockRow('dock-games', 'games_y', 'Up or down', '', from('games_y', 'up', 'down'), 1);
+  dockRow('dock-bar', 'bar_x', 'Left or right', '', from('bar_x', 'right', 'left'), 1); dockRow('dock-bar', 'bar_y', 'Up or down', 'Always over the games', from('bar_y', 'up', 'down'), 1); dockRow('dock-bar', 'bar_step', 'Button spacing', '', px, 1); dockRow('dock-bar', 'bar_size', 'Button size', '', v => Math.round(v) + ' %', 5);
+  dockRow('dock-top', 'faces_y', 'Profiles: up or down', '', from('faces_y', 'up', 'down'), 1);
+  for (const [k, name] of [['clock', 'Clock'], ['hud', 'Battery']]) { dockRow('dock-top', k + '_x', name + ': left or right', '', from(k + '_x', 'right', 'left'), 1); dockRow('dock-top', k + '_y', name + ': up or down', '', from(k + '_y', 'up', 'down'), 1); }
+}
 numberRow($('top'), 'layout', 'top_y', 'Up or down', '', upDown, 1);
 numberRow($('top'), 'layout', 'top_inset', 'Side margins', '', signed('in', 'out'), 1);
 {
@@ -780,7 +804,7 @@ async function openPicture(f) {
   }
   function guides() {
     const p = place(state), b = p.back, box = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`, all = p.launcher ? [p.launcher] : [];
-    $('guides').innerHTML = [...Array.from({ length: p.count }, (_, i) => i && !state.games.opacity ? null : i && p.small ? p.small(i) : p.tile(i)).filter(Boolean), ...all].map(t => box(t.x - t.w / 2, t.y - t.w / 2, t.w, t.w, t.r)).join('') + box(b.x, b.y, b.w, b.h, b.r) + (state.dock ? p.faces.map(f => box(f.x - f.w / 2, f.y - f.w / 2, f.w, f.w, f.w / 2)).join('') + box(78, 52, 70, 28, 6) + box(150, 672, 150, 28, 6) : box(60, 35, 132, 60, 30) + box(1080, 50, 144, 28, 6));
+    $('guides').innerHTML = [...Array.from({ length: p.count }, (_, i) => i && !state.games.opacity ? null : i && p.small ? p.small(i) : p.tile(i)).filter(Boolean), ...all].map(t => box(t.x - t.w / 2, t.y - t.w / 2, t.w, t.w, t.r)).join('') + box(b.x, b.y, b.w, b.h, b.r) + (state.dock ? p.faces.map(f => box(f.x - f.w / 2, f.y - f.w / 2, f.w, f.w, f.w / 2)).join('') + box(570 + state.dock.clock_x, 346 - state.dock.clock_y, 70, 28, 6) + box(490 + state.dock.hud_x, 346 - state.dock.hud_y, 150, 28, 6) : box(60, 35, 132, 60, 30) + box(1080, 50, 144, 28, 6));
   }
   async function background() {  // what HOME shows now, for the theme shown
     const g = sheet.getContext('2d'); g.filter = 'none'; g.globalAlpha = 1; g.fillStyle = state[mode].background; g.fillRect(0, 0, W, H);
@@ -907,18 +931,18 @@ function place(t, sel = 0) {     // where the HOME parts are on the screen, y do
       launcher: { x: 640 + launcher[0], y: 360 - launcher[1], w: launcher[2] * .79, r: launcher[2] }, back: wide ? { x: x < 640 ? -120 : 640 + inner, y: -120, w: 760 - inner, h: 960, r: 0 } : bar };
   }
   if (t.dock) {                  // the selected game is over its neighbours, all stand on one line
-    const D = DOCK, k = D.bar_scale, own = t.dock.buttons, r = w => t.corners.tiles * w / 256, tile = i => ({ x: 640 + D.first_x + i * D.step, y: 360 - D.ground - D.large / 2, w: D.large, r: r(D.large) }), at = tile(sel);
-    const y = 360 - D.top, w = (own.length - 1) * D.bar_step + 100 * k, bar = { x: 640 - w / 2, y: y - thick * k / 2, w, h: thick * k, r: Math.min(50, thick / 2) * k };
-    return { count: D.games, tile, small: i => ({ ...tile(i), y: 360 - D.ground - D.small / 2, w: D.small, r: r(D.small) }), at, titleX: at.x, titleLow: at.y - D.large / 2 - 13 - l.title_y, font: l.title_size, titleH: high(l.title_size), topY: y, bar, k, back: bar,
-      button: i => own.includes(KEYS[i]) ? { x: 640 + (own.indexOf(KEYS[i]) - (own.length - 1) / 2) * D.bar_step, y } : null,
-      launcher: { x: 640 + D.launcher[0], y: 360 - D.ground - D.small / 2, w: D.launcher[1] * .79, r: D.launcher[1] }, faces: [0, 1].map(i => ({ x: 640 + D.faces[0], y: y + i * D.faces[1], w: 60 * D.faces[2] })) };
+    const D = t.dock, k = D.bar_size / 100, own = D.buttons, r = w => t.corners.tiles * w / 256, first = 640 + dockFirst(D), step = D.size + D.gap, all = D.size * DOCK.launcher[0], tile = i => ({ x: first + i * step, y: 360 - D.games_y - D.large / 2, w: D.large, r: r(D.large) }), at = tile(sel);
+    const y = 360 - D.bar_y, w = (own.length - 1) * D.bar_step + 100 * k, bar = { x: 640 + D.bar_x - w / 2, y: y - thick * k / 2, w, h: thick * k, r: Math.min(50, thick / 2) * k };
+    return { count: D.games, tile, small: i => ({ ...tile(i), y: 360 - D.games_y - D.size / 2, w: D.size, r: r(D.size) }), at, titleX: at.x, titleLow: at.y - D.large / 2 - 13 - l.title_y, font: l.title_size, titleH: high(l.title_size), topY: y, bar, k, back: bar,
+      button: i => own.includes(KEYS[i]) ? { x: 640 + D.bar_x + (own.indexOf(KEYS[i]) - (own.length - 1) / 2) * D.bar_step, y } : null,
+      launcher: { x: first + (D.games - 1) * step + D.size / 2 + DOCK.launcher[1] + all / 2, y: 360 - D.games_y - D.size / 2, w: all * .79, r: all }, faces: [0, 1].map(i => ({ x: 640 + DOCK.faces[0], y: 360 - D.faces_y + i * DOCK.faces[1], w: 60 * DOCK.faces[2] })) };
   }
   const pitch = l.tile_size + l.tile_gap, scroll = Math.max(0, (sel + 1) * pitch - 1080), tile = i => ({ x: 100 + (i + .5) * pitch - scroll, y: 322 - l.row_y, w: l.tile_size, r: t.corners.tiles * l.tile_size / 256 }), at = tile(sel);
   const x = 640 + l.bar_x, y = 561 - l.bar_y, w = 844 + 8 * (l.bar_spacing - 92.5), bar = { x: x - w / 2, y: y - thick / 2, w, h: thick, r: Math.min(50, thick / 2) };
   return { count: GAMES_DRAWN, tile, at, titleX: at.x, titleLow: at.y - l.tile_size / 2 - 13 - l.title_y, font: l.title_size, titleH: high(l.title_size), topY, bar, k: 1, button: i => ({ x: x + (i - 4) * l.bar_spacing, y }), back: wide ? { x: -120, y: bar.y, w: 1520, h: thick, r: 0 } : bar };
 }
 {                                // the drawing's games: as many as the largest arrangement has
-  const LOOKS = ['200deg,#8fc7b5,#33706f', '140deg,#5b6fa8,#262d52', '180deg,#d8cfae,#97814f', '180deg,#ad7694,#573651', '160deg,#6d8f63,#2f4a35', '160deg,#e9a15b,#b3473f 60%,#4c2440'], most = Math.max(GAMES_DRAWN, DOCK.games, ...Object.values(SIDE.styles).flat().map(v => v.left.games.length));
+  const LOOKS = ['200deg,#8fc7b5,#33706f', '140deg,#5b6fa8,#262d52', '180deg,#d8cfae,#97814f', '180deg,#ad7694,#573651', '160deg,#6d8f63,#2f4a35', '160deg,#e9a15b,#b3473f 60%,#4c2440'], most = Math.max(GAMES_DRAWN, num('dock.games')[2], ...Object.values(SIDE.styles).flat().map(v => v.left.games.length));
   for (let i = 1; i < most; i++) { const e = el('div', 'tile'); e.dataset.drag = 'row_y'; e.style.background = `linear-gradient(${LOOKS[(i - 1) % LOOKS.length]})`; $('launcher').before(e); }
 }
 const otherGame = (g, k = 1) => ({ scale: `${g.size * g.width / 1e4} ${g.size / 100}`, rotate: -g.tilt + 'deg', translate: `0 ${g.drop * k}px`, opacity: g.opacity / 100 });
@@ -937,8 +961,8 @@ function arrange() {
   [...$('nav').children].forEach((e, i) => { const spot = p.button(i); e.style.display = spot ? '' : 'none'; if (!spot) return; const { x, y } = spot; at(e, { left: x - b.x - 32, top: y - b.y - 32 }); e.style.scale = p.k; });
   const [f, f2] = p.faces || [{ x: 90 + l.top_inset, y: p.topY, w: 60 }, { x: 162 + l.top_inset, y: p.topY, w: 60 }], corner = { x: f.x - f.w / 2, y: f.y - f.w / 2 };
   at($('faces'), { left: corner.x, top: corner.y, width: f2.x - f.x + f.w, height: f2.y - f.y + f.w }); [f, f2].forEach((c, i) => at($('faces').children[i], { left: c.x - c.w / 2 - corner.x, top: c.y - c.w / 2 - corner.y, width: c.w, height: c.w }));
-  $('clock').hidden = !state.dock; $('hud').textContent = state.dock ? '85%' : '12:30\u200385%'; if (state.dock) at($('clock'), { right: 640 - DOCK.clock_x, top: p.topY - 13 });
-  at($('hud'), state.dock ? { right: 640 - DOCK.hud[0], top: 360 - DOCK.hud[1] - 13 } : { right: 56 + l.top_inset, top: p.topY - 13 });
+  $('clock').hidden = !state.dock; $('hud').textContent = state.dock ? '85%' : '12:30\u200385%'; if (state.dock) at($('clock'), { right: 640 - state.dock.clock_x, top: 347 - state.dock.clock_y });
+  at($('hud'), state.dock ? { right: 640 - state.dock.hud_x, top: 347 - state.dock.hud_y } : { right: 56 + l.top_inset, top: p.topY - 13 });
   const pic = $('picture-view').firstChild.style, q = state.background === 'gradient' ? { image: true, blur: 0, strength: 100 } : state.picture; $('picture-view').hidden = state.background === 'solid' || !q.image; pic.inset = -2 * q.blur + 'px'; pic.filter = q.blur ? `blur(${q.blur}px)` : 'none'; pic.opacity = q.strength / 100;
   $('steps').style.visibility = view === 'home' ? '' : 'hidden'; $('before').disabled = !chosenGame; $('after').disabled = chosenGame === count - 1; $('game-number').textContent = `${chosenGame + 1} / ${count}`;
 }
@@ -1038,7 +1062,7 @@ function show() {
   if (shown) return;             // while the old theme is looked at
   for (const [at, v] of [['.modes', mode], ['#views', view], ['#sections', section]]) for (const b of document.querySelectorAll(at + ' button')) b.setAttribute('aria-pressed', b.dataset.v === v);
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== view;
-  for (const d of document.querySelectorAll('[data-tab]')) d.hidden = d.dataset.tab !== section; $('screen').classList.toggle('arrange', !['colours', 'ideas', 'cursor', 'columns', 'startup'].includes(section)); $('screen').dataset.section = section; showHead();
+  for (const d of document.querySelectorAll('[data-tab]')) d.hidden = d.dataset.tab !== section; $('screen').classList.toggle('arrange', !['colours', 'ideas', 'cursor', 'startup', ...(state.dock ? [] : ['columns'])].includes(section)); $('screen').dataset.section = section; showHead();
   if (document.activeElement !== $('name')) $('name').value = state.name;
   drawScreen(); showIcons(); rows.forEach(f => f()); $('compare').disabled = same(state, start); $('undo').disabled = !past.length; $('redo').disabled = !future.length; warnings(); showPresets();
   store.set('mode', mode); store.set('active', active); let kept = store.set('theme', slim(state));
@@ -1099,7 +1123,7 @@ function sketch(t) {             // drawn from the real places
     $('counts-box').hidden = !grid(c); for (const b of $('side').children) b.setAttribute('aria-pressed', b.dataset.v === c?.side);
     if (c) { const n = place(state).count; $('side-note').textContent = `This is a test. Only the ${n === 1 ? 'first game is' : `first ${n} games are`} on HOME, the others are in All Software. It needs Gen2 Installer 1.5.0.`; }
     // what the arrangement decides itself is not offered
-    const all = fixed(state), dock = !!state.dock; $('dock-options').hidden = !dock; if (dock) $('dock-note').textContent = `This is a test. Only the first ${DOCK.games} games are on HOME, the others are in All Software. The titles of the first and last games can run off the screen: “Game title” can hide them. Gen2 Installer cannot make it yet: use “Build on this computer instead” under “Send to Switch”.`;
+    const all = fixed(state), dock = !!state.dock; $('dock-options').hidden = !dock; if (dock) $('dock-note').textContent = `This is a test. Only the first ${state.dock.games} games are on HOME, the others are in All Software. The titles of the first and last games can run off the screen: “Game title” can hide them. What would cover something else, or be out of the D-pad’s reach, moves out of the way. It needs Gen2 Installer 1.7.0.`;
     const off = (part, on) => { document.querySelector(`[data-part="${part}"]`).hidden = on; }; for (const k of ['tile_size', 'tile_gap', 'row_y', 'title_y']) off('layout-' + k, k === 'title_y' ? !!c : all); for (const k of ['top_y', 'top_inset']) off('layout-' + k, dock); for (const k of ['size', 'drop']) off('games-' + k, dock); off('bar-back', dock); off('corners-tiles', !!c && SIDE.round.includes(c.style)); off('layout-title_size', !!c && limits('layout.title_size')[1] <= limits('layout.title_size')[0]);
     $('bar-place').hidden = all; $('titles-head').textContent = c ? 'Colour and size' : 'Colour and place'; $('names-where').textContent = c ? 'Shown beside the selected button' : 'Shown under the selected button'; $('bar-full').textContent = c ? 'Full height' : 'Full width'; $('drag-note').hidden = all;
     for (const n of document.querySelectorAll('[data-side]')) n.hidden = n.parentElement.dataset.tab === 'top' ? !dock : !all;
@@ -1382,9 +1406,13 @@ document.addEventListener('keyup', e => { if (e.key.toLowerCase() === 'b') compa
 $('keys').onclick = () => $('keys-dialog').showModal(); $('keys-close').onclick = () => $('keys-dialog').close();
 // a click on the drawing goes to the setting behind that part: [its colour, while the colours are open; its section]
 const HOME_PARTS = { row_y: ['layout-tile_size', 'layout-tile_size'], title_y: ['titles-0', 'title-styles'], top_y: ['colours-text', 'layout-top_y'], 'bar_x bar_y': ['colours-plate', 'bar-back'] };
+// the settings behind a part of the drawing in the Dock layout: [left or right, up or down]
+const DOCK_PARTS = { nav: ['bar_x', 'bar_y'], faces: ['faces_y'], clock: ['clock_x', 'clock_y'], hud: ['hud_x', 'hud_y'], launcher: ['games_x', 'games_y'] };
+const dockPart = e => { const part = e.closest('[data-drag]'); return part && (part.classList.contains('tile') ? DOCK_PARTS.launcher : DOCK_PARTS[part.id]); };
 function partOf(e) {
+  if (state.dock && section === 'columns') { const own = dockPart(e); if (own) return 'dock-' + own[0]; }
   if (e.closest('[data-icon]')) return 'icons-' + e.closest('[data-icon]').dataset.icon;
-  const drag = e.closest('[data-drag]')?.dataset.drag, part = HOME_PARTS[drag]; if (state.dock && section !== 'colours' && (drag === 'top_y' || (drag === 'row_y' && section === 'columns'))) return 'arrangements'; if (state.dock && section !== 'colours' && drag === 'bar_x bar_y') return 'bar-names'; if (fixed(state) && drag === 'row_y') return section === 'columns' ? 'arrangements' : 'scrolls'; if (part) return part[section === 'colours' ? 0 : 1];
+  const drag = e.closest('[data-drag]')?.dataset.drag, part = HOME_PARTS[drag]; if (state.dock && section !== 'colours' && (drag === 'top_y' || (section === 'columns' && drag))) { const own = dockPart(e); if (own) return 'dock-' + own[0]; } if (state.dock && section !== 'colours' && drag === 'bar_x bar_y') return 'bar-names'; if (fixed(state) && drag === 'row_y') return section === 'columns' ? 'arrangements' : 'scrolls'; if (part) return part[section === 'colours' ? 0 : 1];
   if (view === 'home' && section !== 'colours') return 'backgrounds';
   for (; e && e.id !== 'screen'; e = e.parentElement) {
     const css = e.getAttribute('style') || '', m = /(?:color|background):var\(--t-(\w+)\)/.exec(css); if (m) return 'colours-' + m[1];
@@ -1396,12 +1424,13 @@ function partOf(e) {
 // the parts of HOME can also be dragged, but not while the colours are open
 let dragged = false;
 $('screen').onpointerdown = e => {
-  dragged = false; const part = !['colours', 'ideas', 'cursor', 'columns', 'startup'].includes(section) && e.button === 0 && e.target.closest('[data-drag]'); if (!part || state.dock || (state.columns && part.dataset.drag !== 'top_y')) return;
-  const keys = part.dataset.drag.split(' '), from = { ...state.layout }, scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
+  dragged = false; const docked = !!state.dock, part = !['colours', 'ideas', 'cursor', 'startup', ...(docked ? [] : ['columns'])].includes(section) && e.button === 0 && e.target.closest('[data-drag]'); if (!part || (docked && !dockPart(part)) || (state.columns && part.dataset.drag !== 'top_y')) return;
+  const sect = docked ? 'dock' : 'layout', keys = docked ? dockPart(part) : part.dataset.drag.split(' '), from = { ...state[sect] }, scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
   $('screen').onpointermove = m => {
     const dx = (m.clientX - x) * scale, dy = (y - m.clientY) * scale; if (!dragged) { if (Math.hypot(dx, dy) < 4) return; dragged = true; $('screen').setPointerCapture(e.pointerId); }
     edit('drag', () => {
-      for (const k of keys) { const [lo, hi] = limits('layout.' + k); state.layout[k] = Math.max(lo, Math.min(hi, Math.round(from[k] + (k.endsWith('_x') ? dx : dy)))); } });
+      Object.assign(state[sect], from);      // what gave way to the part comes back when it leaves
+      for (const k of keys) { const [lo, hi] = limits(sect + '.' + k); state[sect][k] = Math.max(lo, Math.min(hi, Math.round(from[k] + (k.endsWith('_x') ? dx : dy)))); } });
   };
   $('screen').onpointerup = $('screen').onpointercancel = () => { $('screen').onpointermove = $('screen').onpointerup = $('screen').onpointercancel = null; lastKey = ''; };
 };
@@ -1462,7 +1491,7 @@ $('send-all').onclick = () => { const all = sendable(), every = all.every(o => c
 function buttons() {
   const d = devices.find(d => d.id === $('device').value), n = picks().length, all = sendable();
   $('go').disabled = $('find').disabled = building; $('device').disabled = building || !devices.length;
-  const starts = picks().some(o => o.theme.splash), side = picks().some(o => o.theme.columns), docked = picks().filter(o => o.theme.dock); $('send-needs').hidden = !starts && !side && !docked.length; $('send-needs').textContent = [docked.length && `Gen2 Installer cannot make the Dock layout yet. Leave out ${docked.map(o => `“${o.label}”`).join(', ')}, or use “Build on this computer instead” below.`, side && 'Themes with the button bar at a side need Gen2 Installer 1.5.0. An older one refuses them.', starts && 'Start-up pictures are optional: Gen2 Installer 1.6.0 asks before it uses them, an older one leaves them out.'].filter(Boolean).join(' '); $('install').disabled = building || !d?.ready; $('send').disabled = building || !d?.themes || !n || docked.length > 0; $('zip').disabled = building || !n || docked.length > 0;
+  const starts = picks().some(o => o.theme.splash), side = picks().some(o => o.theme.columns), docked = picks().some(o => o.theme.dock); $('send-needs').hidden = !starts && !side && !docked; $('send-needs').textContent = [docked && 'Themes with the Dock layout need Gen2 Installer 1.7.0. An older one refuses them.', side && 'Themes with the button bar at a side need Gen2 Installer 1.5.0. An older one refuses them.', starts && 'Start-up pictures are optional: Gen2 Installer 1.6.0 asks before it uses them, an older one leaves them out.'].filter(Boolean).join(' '); $('install').disabled = building || !d?.ready; $('send').disabled = building || !d?.themes || !n; $('zip').disabled = building || !n;
   $('send-title').textContent = n === 1 ? '1 theme chosen' : `${n} themes chosen`; $('send-all').textContent = n && n === all.length ? 'Choose none' : 'Choose all';
 }
 const DOING = { build: 'Building…', install: 'Installing…', send: 'Sending…' }, NAMES = { build: 'build', install: 'installation', send: 'transfer' };

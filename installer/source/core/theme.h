@@ -16,6 +16,10 @@ enum { TM_NONE, TM_FLIP, TM_TUMBLE, TM_SPIN, TM_BOUNCE, TM_HOP, TM_SWING, TM_STR
 enum { SPLASH_HEKATE, SPLASH_ATMOSPHERE, SPLASH_LOGO, SPLASH_COUNT };                                 // splash.NAMES
 enum { TC_BACKGROUND, TC_PLATE, TC_DIALOG, TC_CARD, TC_SELECT, TC_TEXT, TC_SUBTEXT, TC_ACCENT, TC_LINE, TC_ONLINE, TC_COUNT };
 
+// games at the bottom and chosen buttons at the top (gen2ui/patches/home_dock.py NUMBERS)
+enum { TD_GAMES, TD_SIZE, TD_LARGE, TD_GAP, TD_GAMES_X, TD_GAMES_Y, TD_BAR_X, TD_BAR_Y, TD_BAR_STEP, TD_BAR_SIZE, TD_FACES_Y,
+       TD_CLOCK_X, TD_CLOCK_Y, TD_HUD_X, TD_HUD_Y, TD_COUNT };
+
 typedef struct { double x, y, size; } Place;       // px of a 1280 x 720 screen from its middle, y up
 typedef struct {
     char name[128], author[128];                 // UTF-8, no control characters
@@ -41,6 +45,10 @@ typedef struct {
     Place place[THEME_GAMES + 1];                // of the games, then of All Software
     double side_step, side_middle;               // the bar's buttons: from one to the next, height of the middle one
     bool side_right, side_round;                 // the bar is on the right; games are circles
+    bool has_dock;
+    int dock_buttons;                            // how many are on HOME
+    uint8_t dock_at[THEME_BUTTONS];              // place of each from the left, 255: not on HOME
+    double dock[TD_COUNT];
     int title_style; bool title_colour;
     uint8_t title_rgb[2][3];                     // [light, dark]
     bool has_buttons;                            // else every icon has its button's own movement and is 40 wide
@@ -56,6 +64,11 @@ typedef struct {
 
 // Checks everything it reads: a theme file can come from anyone. d must stay valid while t is used.
 bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why);
+
+// Dock: x of the first game's middle, and size of All Software.
+double theme_dock_first(const Theme *t);
+#define DOCK_LAUNCHER (104.0 / 126.0)
+#define DOCK_LAUNCHER_GAP 20.0
 
 // The files of an archive while it is edited (pack.c): files[i] is NULL for an unchanged one, else bufs[i].p.
 typedef struct { const Sarc *s; const uint8_t **files; size_t *sizes; Buf *bufs; } Members;

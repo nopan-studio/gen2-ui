@@ -154,6 +154,15 @@ def base(lyt, cols, bar=None):
     return flyt.rebuild(lyt, ps)
 
 
+def hit(p, w, h, k):
+    """A touch area (B_Hit) of w x h px on the screen, in parts that are drawn at the scale k. The cursor goes by its size
+    as written, a finger by the scaled one (home_dock), so both are made w x h. Before, the areas of the bar were
+    written larger than their step and overlapped for the cursor, which could not reach the first and the last button."""
+    flyt.set_translate(p, 0.0, 0.0)
+    flyt.set_size(p, w, h)
+    _scale(p, 1 / k, 1 / k)
+
+
 def buttons(files, cols):
     """Touch areas of the bar's buttons that do not overlap, and their names beside the bar."""
     from .custom_icon import BUTTONS
@@ -161,9 +170,8 @@ def buttons(files, cols):
     for lyt, _, _ in BUTTONS.values():
         path = 'blyt/%s.bflyt' % lyt
         ps = flyt.parts(files[path])
-        hit, tip = flyt.pane(ps, 'B_Hit', ('bnd1',)), flyt.pane(ps, 'N_Tip', ('pan1',))
-        flyt.set_translate(hit, 0.0, 0.0)
-        flyt.set_size(hit, 90.0, (shape(cols)['step'] - 2) / k)
+        tip = flyt.pane(ps, 'N_Tip', ('pan1',))
+        hit(flyt.pane(ps, 'B_Hit', ('bnd1',)), 56.0, shape(cols)['step'] - 2, k)
         flyt.set_translate(tip, side * NAME_X / k, 0.0)
         _scale(tip, 0.88 / k, 0.88 / k)                     # as large as under the standard bar
         files[path] = flyt.rebuild(files[path], ps)
@@ -172,9 +180,9 @@ def buttons(files, cols):
 def launcher(lyt, size):
     """RdtBtnFullLauncher: its touch area `size` px, everything else in proportion."""
     ps = flyt.parts(lyt)
-    hit = flyt.pane(ps, 'B_Hit', ('bnd1',))
-    k = size / flyt.size(hit)[0]
-    flyt.set_size(hit, size, size)
+    area = flyt.pane(ps, 'B_Hit', ('bnd1',))
+    k = size / flyt.size(area)[0]
+    flyt.set_size(area, size, size)
     _scale(flyt.pane(ps, 'N_Root', ('pan1',)), k, k)
     tip = flyt.pane(ps, 'N_Tip', ('pan1',))
     _scale(tip, 0.75 / k, 0.75 / k)                         # its name stays readable: as large as the game titles

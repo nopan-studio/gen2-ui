@@ -411,6 +411,14 @@ static void draw_home(const Theme *t, bool light, int x, int y, int w, int h) {
         ui_circle(x + ax * g_scale, y + ay * g_scale, r * g_scale, rgb3(c[TC_PLATE]));
         for (int i = 0; i < 4; i++)
             ui_rect(x + S(ax + (i & 1 ? q * 0.12 : -q * 1.12)), y + S(ay + (i & 2 ? q * 0.12 : -q * 1.12)), S(q), S(q), 1, rgb3(c[TC_TEXT]));
+    } else if (t->has_dock) {                                    // gen2ui/patches/home_dock.py; the selected game is over its neighbours
+        const double *v = t->dock, low = 360 - v[TD_GAMES_Y] - v[TD_SIZE] / 2, r = v[TD_SIZE] * DOCK_LAUNCHER * 0.4;
+        static Theme look;
+        look = *t; look.has_games = true; look.games[TG_SIZE] = 100; look.game_drop = 0;
+        mx = 640 + theme_dock_first(t); size = v[TD_LARGE]; my = 360 - v[TD_GAMES_Y] - size / 2;
+        for (int i = (int)v[TD_GAMES] - 1; i; i--) game(&look, c, x, y, mx + i * (v[TD_SIZE] + v[TD_GAP]), low, v[TD_SIZE], false);
+        double ax = mx + (v[TD_GAMES] - 1) * (v[TD_SIZE] + v[TD_GAP]) + v[TD_SIZE] / 2 + DOCK_LAUNCHER_GAP + v[TD_SIZE] * DOCK_LAUNCHER / 2;
+        ui_circle(x + ax * g_scale, y + low * g_scale, r * g_scale, rgb3(c[TC_PLATE]));
     } else for (int i = 5; i; i--) game(t, c, x, y, mx + i * (size + gap), my, size, false);
     game(t, c, x, y, mx, my, size, true);
     if (t->title_style != TS_HIDDEN)
@@ -424,6 +432,13 @@ static void draw_home(const Theme *t, bool light, int x, int y, int w, int h) {
         bar(t, light, x, y, left, top, bw, bh, opacity);
         for (int i = 0; i < THEME_BUTTONS; i++)
             ui_rect(x + S(bx) - S(13), y + S(by + (i - 4) * t->side_step) - S(13), 2 * S(13), 2 * S(13), S(8), rgb3(t->icon_colours[light ? 0 : 1][i]));
+    } else if (t->has_dock) {
+        const double *v = t->dock, k = v[TD_BAR_SIZE] / 100, bw = (t->dock_buttons - 1) * v[TD_BAR_STEP] + 100 * k, bx = 640 + v[TD_BAR_X], by = 360 - v[TD_BAR_Y];
+        bar(t, light, x, y, bx - bw / 2, by - thick * k / 2, bw, thick * k, opacity);
+        int e = S(20 * k);
+        for (int i = 0; i < THEME_BUTTONS; i++)
+            if (t->dock_at[i] != 255)
+                ui_rect(x + S(bx + (t->dock_at[i] - (t->dock_buttons - 1) / 2.0) * v[TD_BAR_STEP]) - e, y + S(by) - e, 2 * e, 2 * e, S(12 * k), rgb3(t->icon_colours[light ? 0 : 1][i]));
     } else {
         double bw = 844 + 8 * (spacing - 92.5), mid = 640 + bar_x, by = 570 - bar_y, bh = thick * .92;
         bar(t, light, x, y, t->bar_screen ? 0 : mid - bw / 2, by - bh / 2, t->bar_screen ? 1280 : bw, bh, opacity);
@@ -432,10 +447,19 @@ static void draw_home(const Theme *t, bool light, int x, int y, int w, int h) {
     }
     // the console draws these last
     int cy = y + S(62 - top_y);
-    ui_circle(x + S(90 + inset), cy, 30 * g_scale, rgb3(c[TC_CARD]));
-    ui_circle(x + S(90 + inset), cy, 22 * g_scale, rgb3(c[TC_ACCENT]));
-    ui_text_right(x + w - S(130 + inset), cy + S(10), S(28), rgb3(c[TC_TEXT]), "12:00");
-    ui_rect(x + w - S(116 + inset), cy - S(10), S(36), S(20), S(6), rgb3(c[TC_TEXT]));
+    if (t->has_dock) {
+        const double *v = t->dock;
+        int fy = y + S(360 - v[TD_FACES_Y]), hy = y + S(360 - v[TD_HUD_Y]);
+        ui_circle(x + S(1220), fy, 22 * g_scale, rgb3(c[TC_CARD]));
+        ui_circle(x + S(1220), fy, 16 * g_scale, rgb3(c[TC_ACCENT]));
+        ui_text_right(x + S(640 + v[TD_CLOCK_X]), y + S(360 - v[TD_CLOCK_Y]) + S(10), S(28), rgb3(c[TC_TEXT]), "12:00");
+        ui_rect(x + S(640 + v[TD_HUD_X]) - S(36), hy - S(10), S(36), S(20), S(6), rgb3(c[TC_TEXT]));
+    } else {
+        ui_circle(x + S(90 + inset), cy, 30 * g_scale, rgb3(c[TC_CARD]));
+        ui_circle(x + S(90 + inset), cy, 22 * g_scale, rgb3(c[TC_ACCENT]));
+        ui_text_right(x + w - S(130 + inset), cy + S(10), S(28), rgb3(c[TC_TEXT]), "12:00");
+        ui_rect(x + w - S(116 + inset), cy - S(10), S(36), S(20), S(6), rgb3(c[TC_TEXT]));
+    }
     ui_hline(x + S(30), y + S(646), w - S(60), 1, rgb3(c[TC_LINE]), S(80));
     ui_text_right(x + w - S(60), y + S(690), S(22), rgb3(c[TC_TEXT]), "OK");
     ui_text_right(x + w - S(120), y + S(690), S(22), rgb3(c[TC_SUBTEXT]), "+");
@@ -618,6 +642,7 @@ static void overview(const View *v, const LibTheme *e, const Theme *t) {
     if (t->has_layout && t->layout[TL_BAR_OPACITY] < 100) also(val[8], sizeof *val, tr(T_V_SEE_THROUGH), 100 - (int)(t->layout[TL_BAR_OPACITY] + 0.5));
     own[8] = val[8][0];
     if ((own[9] = t->ngames)) snprintf(val[9], sizeof *val, tr(t->side_right ? T_V_SIDE_RIGHT : T_V_SIDE_LEFT), t->ngames);
+    else if ((own[9] = t->has_dock)) snprintf(val[9], sizeof *val, "Dock");
     else if ((own[9] = t->has_layout)) snprintf(val[9], sizeof *val, "%s", tr(T_V_MOVED));
     static const TextId SPLASH[SPLASH_COUNT] = {T_SP_HEKATE, T_SP_ATMOSPHERE, T_SP_LOGO};
     for (int i = 0; i < SPLASH_COUNT; i++) if (e && e->splashes & 1 << i) also(val[10], sizeof *val, tr(SPLASH[i]), 0);

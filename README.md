@@ -57,8 +57,9 @@ test, with another font than the console's.
 - Draw your own HOME background in the editor, with a mouse, a finger or a pen, or take all colours from your picture.
 - **Test:** the button bar at a side and the first games at fixed places (a grid, circles, one large game and more). The
   other games are in All Software. It needs Gen2 Installer 1.5.0.
-- **Test:** the “Dock” layout: eight small games in a row at the bottom, and at the top only the HOME buttons you choose, in
-  your order. For now only with a build on your computer, not with Gen2 Installer.
+- **Test:** the “Dock” layout: a row of small games at the bottom, and at the top only the HOME buttons you choose, in your
+  order. The games, the bar, the profiles, the clock and the battery each have a place of their own, which you set with
+  sliders or by dragging. It needs Gen2 Installer 1.7.0.
 - Can change the start-up pictures: hekate's boot logo, Atmosphère's splash screen and the Switch logo. Every ready-made
   theme but the standard look brings its own. They are optional: Gen2 Installer 1.6.0 uses them only when you turn them on while installing, keeps
   the old ones and [puts them back](installer/README.md#start-up-pictures).

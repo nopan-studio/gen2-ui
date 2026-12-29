@@ -45,8 +45,9 @@ by default the one of the divider lines.
 columns (experimental) puts the button bar at a side and the first games in
 columns that do not scroll (patches.home_columns); the size and place settings of games and bar do nothing then.
 
-dock (experimental, builds only) puts small games at the bottom and the named buttons, in that order, at the top; the
-other buttons are not on HOME (patches.home_dock). Not together with columns.
+dock (experimental) puts small games at the bottom and the named buttons, in that order, at the top; the other buttons
+are not on HOME. Its numbers place the game row, the bar, the profiles, the clock and the battery (patches.home_dock
+NUMBERS). Not together with columns.
 
 splash holds the pictures shown while the console starts (gen2ui.splash). Only Gen2 Installer puts them on the
 console; a build on this computer leaves them out.
@@ -308,7 +309,7 @@ class Theme:
         self.dock = self._dock(data)
         if self.dock:
             from .patches import home_dock
-            self.layout = home_dock.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT})
+            self.layout = home_dock.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT}, self.dock)
         title = _section(data, 'title', ('style', 'color'))
         self.title_style = _chosen({'title.style': title.get('style', TITLE_STYLES[0])}, 'title.style', TITLE_STYLES)
         self.title_colours = _two_colours(title, 'title.color', tuple(self.shown(b, 'accent') for b in (0, 1)))
@@ -391,16 +392,23 @@ class Theme:
 
     @staticmethod
     def _dock(data):
-        """The buttons of the dock arrangement, left to right, or None without it."""
+        """Every value of the dock section filled in and within reach, or None without it."""
         if 'dock' not in data:
             return None
         if 'columns' in data:
             raise ThemeError('dock: a theme has a dock or columns, not both')
         from .patches import home_dock
-        names = _section(data, 'dock', ('buttons',)).get('buttons', list(home_dock.STANDARD))
+        d = _section(data, 'dock', ('buttons', *home_dock.NUMBERS))
+        names = d.get('buttons', list(home_dock.STANDARD))
         if not isinstance(names, list) or not names or any(not isinstance(n, str) or n not in ICONS for n in names) or len(set(names)) < len(names):
             raise ThemeError('dock.buttons: expected at least one of %s, each once' % ', '.join(ICONS))
-        return tuple(names)
+        out = {'buttons': tuple(names)}
+        for k, (default, low, high) in home_dock.NUMBERS.items():
+            v = _within(d.get(k, default), default, low, high, 'dock.' + k)
+            out[k] = default if v is None else v
+        if out['games'] != int(out['games']):
+            raise ThemeError('dock.games: expected a whole number')
+        return home_dock.within({**out, 'games': int(out['games'])})
 
     def _bar(self, data):
         """Every value of the bar section filled in, or None for the standard bar."""

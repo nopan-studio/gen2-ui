@@ -22,6 +22,8 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     COLS        side bar, before LAYO: u8 flags (1 bar on the right, 2 games are circles), u8 number of games, f64 from
                 button to button, f64 height of the middle button, then f64 x, y, size of each game and of All Software
                 (patches.home_columns; the places themselves, so that new styles need no newer app)
+    DOCK        games at the bottom, chosen buttons at the top, before LAYO: the nine buttons, a u8 each: its place from the
+                left, 255 when it is not on HOME; then f64 for every name of patches.home_dock.NUMBERS
     LAYO        f64 for every name of theme.LAYOUT
     GAME        the game row: f64 0, f64 size, opacity and tilt, u8 0, u8 number in theme.GAME_MOVES (the zeros: settings that are gone)
     BARS        the button bar: u8 0, u8 flags (1 background over the whole width, 2 no names), f64 thickness
@@ -34,7 +36,8 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     ICON        u8 button, u8 flags (1 picture, 2 colour), 60 x 60 BC4 when it has a picture
 
 A file with TITL or BTNS has format 2, one with GAME or BARS format 3, one with GAM2, BARB
-or a movement after "bounce" format 4, one with COLS format 5, so that an app that does not know them says that it is too old.
+or a movement after "bounce" format 4, one with COLS format 5, one with DOCK format 6, so that an app that does not know them
+says that it is too old.
 SPLA changes no format: these pictures are only used when the person chooses them, an older app does without.
 Textures are linear here (not block-linear): the console knows each texture's block height.
 """
@@ -48,11 +51,11 @@ import numpy as np
 
 from . import icon_sets, splash, theme
 from .formats import bntx, texcodec
-from .patches import cursor, custom_icon, home_columns, home_layout, min_cursor
+from .patches import cursor, custom_icon, home_columns, home_dock, home_layout, min_cursor
 from .recipe import colours
 from .recipe.common import LOCK_TEXEL
 
-MAGIC, FORMAT, FORMAT_2, FORMAT_3, FORMAT_4, FORMAT_5 = b'G2TH', 1, 2, 3, 4, 5
+MAGIC, FORMAT, FORMAT_2, FORMAT_3, FORMAT_4, FORMAT_5, FORMAT_6 = b'G2TH', 1, 2, 3, 4, 5, 6
 SUFFIX = '.g2t'
 CONSOLE_FOLDER = 'switch/gen2/themes'      # on the SD card (THEMES_DIR in installer/source/core/library.h)
 PREVIEW = (160, 90)
@@ -117,6 +120,12 @@ def _columns(cols):
             b''.join(pack('<3d', *p) for p in (*games, launcher)))
 
 
+def _dock(dock):
+    own = dock['buttons']
+    return (bytes(own.index(k) if k in own else 255 for k in theme.ICONS) +
+            pack('<%dd' % len(home_dock.NUMBERS), *(dock[k] for k in home_dock.NUMBERS)))
+
+
 def _button(button, icon):
     move = icon and icon.press or custom_icon.PRESS[button]
     return pack('<Bd', 255 if move == custom_icon.STILL else list(custom_icon.MOVES).index(move), icon and icon.size or custom_icon.PANE)
@@ -125,8 +134,6 @@ def _button(button, icon):
 def compile_theme(data):
     """The bytes of a .g2t file for the theme object `data` (a theme file's JSON). Raises theme.ThemeError."""
     th = theme.Theme(data)
-    if th.dock:
-        raise theme.ThemeError('dock: Gen2 Installer cannot make this arrangement yet; use a build')
     with _lock:
         return _compile(th, data)
 
@@ -174,6 +181,9 @@ def _compile(th, data):
         if th.columns:
             chunks.append(_chunk('COLS', _columns(th.columns)))
             version = FORMAT_5
+        if th.dock:
+            chunks.append(_chunk('DOCK', _dock(th.dock)))
+            version = FORMAT_6
         if th.layout:
             chunks.append(_chunk('LAYO', pack('<%dd' % len(theme.LAYOUT), *(th.layout[k] for k in theme.LAYOUT))))
         if th.picture:

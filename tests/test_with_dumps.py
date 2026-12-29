@@ -200,8 +200,8 @@ class HomeLayout(unittest.TestCase):
                 last = (X + SX * x, Y + SY * y, SX * sx, SY * sy)
                 if n in names and (p[0] & 1 or 'Account' in n):          # the program shows the profiles there are
                     hit = flyt.pane(flyt.parts(f['blyt/RdtBtn%s.bflyt' % names[n]]), 'B_Hit', ('bnd1',))
-                    (hx, hy, _), (w, h) = flyt.translate(hit), flyt.size(hit)
-                    cx, cy, w, h = last[0] + last[2] * hx, last[1] + last[3] * hy, w * last[2] / 2, h * last[3] / 2
+                    (hx, hy, _), (w, h), (kx, ky) = flyt.translate(hit), flyt.size(hit), unpack_from('<2f', hit, flyt.SCALE)
+                    cx, cy, w, h = last[0] + last[2] * hx, last[1] + last[3] * hy, w * kx * last[2] / 2, h * ky * last[3] / 2
                     hits[n] = (cx - w, cy - h, cx + w, cy + h)
         return hits
 
@@ -244,7 +244,7 @@ class HomeLayout(unittest.TestCase):
             H.arrange(f, th.layout, None, th.bar)
             D.arrange(f, th.dock, th.games, th.bar)
             at = self.boxes(f)
-            self.assertEqual(len(at), D.GAMES + 1 + len(th.dock) + 8, dock)
+            self.assertEqual(len(at), th.dock['games'] + 1 + len(th.dock['buttons']) + 8, dock)
             for n, (x0, y0, x1, y1) in at.items():
                 self.assertTrue(-640 <= x0 and x1 <= 640 and -287 <= y0 and y1 <= 360, (n, at[n]))
                 for m, (u0, v0, u1, v1) in at.items():
@@ -253,7 +253,7 @@ class HomeLayout(unittest.TestCase):
                 self.assertTrue(all(abs(x - y) < 0.1 for x, y in zip(b, at[n])), n)
         for bad in ({'dock': {'buttons': []}}, {'dock': {'buttons': ['x']}}, {'dock': {'buttons': ['power'] * 2}}, {'dock': {}, 'columns': {}}):
             self.assertRaises(theme.ThemeError, theme.Theme, bad)
-        self.assertRaises(theme.ThemeError, device.compile_theme, {'dock': {}})
+        self.assertIn(b'DOCK', device.compile_theme({'dock': {}}))
 
     def test_icons(self):
         """Every button with an own icon and colour, on the built archive."""

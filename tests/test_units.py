@@ -774,10 +774,11 @@ class Editor(unittest.TestCase):
         """The page draws the dock from the numbers of the build, and is sent the buttons a theme without any gets."""
         from gen2ui.patches import home_dock as D
         got = editor.dock()
-        self.assertEqual(theme.Theme({'dock': {}}).dock, tuple(got['buttons']))
-        self.assertEqual((got['games'], got['step'], got['small'], got['large']), (D.GAMES, D.STEP, D.SMALL, D.LARGE))
+        self.assertEqual(theme.Theme({'dock': {}}).dock['buttons'], tuple(got['buttons']))
+        numbers = editor.schema()['numbers']
+        self.assertEqual({k: v for k, v in numbers.items() if k.startswith('dock.')}, {'dock.' + k: v for k, v in D.NUMBERS.items()})
         self.assertEqual(json.loads(json.dumps(editor.schema()))['dock']['buttons'], list(D.STANDARD))
-        self.assertEqual(theme.Theme({'dock': {'buttons': ['shop', 'power']}}).dock, ('shop', 'power'))
+        self.assertEqual(theme.Theme({'dock': {'buttons': ['shop', 'power']}}).dock['buttons'], ('shop', 'power'))
 
     def test_strange_requests(self):
         """Every request gets an answer in plain words, never a closed connection."""

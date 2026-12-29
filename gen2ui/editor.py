@@ -111,7 +111,9 @@ def schema():
     if data is None:
         data = theme.schema(ready_made=False)
         _cache(path, data)
-    return {**data, 'columns': columns(), 'dock': dock()}
+    from .patches import home_dock
+    return {**data, 'columns': columns(), 'dock': dock(),
+            'numbers': {**data['numbers'], **{'dock.' + k: v for k, v in home_dock.NUMBERS.items()}}}
 
 
 @_Drawn
@@ -154,11 +156,9 @@ def columns():
 
 
 def dock():
-    """The numbers the page draws the dock arrangement from (patches.home_dock), px from the middle of the screen, y up."""
+    """What the page needs of the dock arrangement (patches.home_dock) besides its settings, in px."""
     from .patches import home_dock as D
-    return {'buttons': D.STANDARD, 'games': D.GAMES, 'step': D.STEP, 'first_x': D.FIRST_X, 'small': D.SMALL, 'large': D.LARGE, 'ground': D.GROUND,
-            'launcher': (D.LAUNCHER_X, D.LAUNCHER), 'top': D.TOP, 'bar_scale': D.BAR_SCALE, 'bar_step': D.BAR_STEP,
-            'faces': (D.FACE_X, D.FACE_STEP, D.FACE_SCALE), 'hud': (D.HUD_X, D.HUD_Y), 'clock_x': D.CLOCK_END}
+    return {'buttons': D.STANDARD, 'launcher': (D.LAUNCHER, D.LAUNCHER_GAP), 'faces': (D.FACE_X, D.FACE_STEP, D.FACE_SCALE)}
 
 
 def presets_folder():
