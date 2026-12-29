@@ -6,6 +6,7 @@ theme can be read. The editor lists them (theme.schema), and those in BUILT_IN a
 (installer/tools/ready_themes.py). Some have a picture behind HOME, drawn in the scheme's colours (gen2ui.scenes),
 and all but the standard look have start-up pictures (gen2ui.ready_splash).
 """
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 from . import ready_splash, scenes, theme
@@ -638,7 +639,8 @@ def _made(names):
     def one(name):
         t = {'format': theme.FORMAT, 'name': '' if name == 'Standard' else name, **{k: v for k, v in _THEMES[name].items() if k != 'words'}}
         return t if name == 'Standard' else {**t, 'splash': ready_splash.pictures(t)}
-    with ThreadPoolExecutor() as pool:                      # the first time each takes half a second
+    # the first time each takes half a second and about 80 MB; more than four at once are no faster
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         return dict(zip(names, pool.map(one, names)))
 
 
