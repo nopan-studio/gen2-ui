@@ -83,6 +83,8 @@ def main(argv=None):
     e.add_argument('--no-browser', action='store_true', help='only print the address')
     e.add_argument('--out', help='the output folder to fill in for builds (default: build)')
     e.add_argument('--presets', help='the folder of your presets (default: in your settings folder)')
+    e.add_argument('--allow-host', action='append', default=[], metavar='NAME',
+                   help='also answer when opened by this name, for your own forwarding or tunnel; everyone who can open it there can use the editor')
     e.add_argument('--app', action='store_true', help='run as the helper of a desktop app (docs/DESKTOP.md)')
     m = sub.add_parser('install', help='copy a build to a Switch connected over MTP (Windows or WSL)')
     m.add_argument('--from', dest='folder', required=True, help='the output folder of a build, or a backup')
@@ -98,7 +100,7 @@ def main(argv=None):
     if a.cmd == 'editor':
         if a.app:
             return editor.serve_app(a.port, a.ns1, a.out, a.presets)
-        return editor.serve(a.port, not a.no_browser, a.ns1, a.out, a.presets)
+        return editor.serve(a.port, not a.no_browser, a.ns1, a.out, a.presets, a.allow_host)
     if a.cmd in ('install', 'send'):
         try:
             return install(a.folder, a.device) if a.cmd == 'install' else send(a.themes, a.device, a.address, a.to)

@@ -8,6 +8,7 @@
      "games": {"size": 70, "width": 80, "opacity": 40, "tilt": 8, "drop": 12, "move": "flip"},
      "bar": {"back": "screen", "thickness": 120, "names": false, "border": 3, "border_color": {"light": "#c05000", "dark": "#ff8800"}},
      "columns": {"style": "grid", "count": 3, "rows": 2, "side": "left"},
+     "dock": {"buttons": ["power", "album", "settings", "controllers"]},
      "title": {"style": "bold", "color": {"light": "#c05000", "dark": "#ff8800"}},
      "picture": {"image": "data:image/jpeg;base64,...", "blur": 30, "strength": 60},
      (or "gradient": {"type": "straight", "angle": 160, "light": "#b4d2f0", "dark": "#25507d",
@@ -43,6 +44,9 @@ by default the one of the divider lines.
 
 columns (experimental) puts the button bar at a side and the first games in
 columns that do not scroll (patches.home_columns); the size and place settings of games and bar do nothing then.
+
+dock (experimental, builds only) puts small games at the bottom and the named buttons, in that order, at the top; the
+other buttons are not on HOME (patches.home_dock). Not together with columns.
 
 splash holds the pictures shown while the console starts (gen2ui.splash). Only Gen2 Installer puts them on the
 console; a build on this computer leaves them out.
@@ -268,7 +272,7 @@ class Theme:
             raise ThemeError('a theme file holds one JSON object')
         for k in data:
             if k not in ('format', 'name', 'author', 'light', 'dark', 'cursor', 'corners', 'layout', 'picture', 'gradient', 'motion', 'icons',
-                         'icon_set', 'digits', 'title', 'games', 'bar', 'columns', 'splash'):
+                         'icon_set', 'digits', 'title', 'games', 'bar', 'columns', 'dock', 'splash'):
                 raise ThemeError('unknown section %r' % k)
         if data.get('format', FORMAT) != FORMAT:
             raise ThemeError('theme format %r is not supported (this version reads %d)' % (data['format'], FORMAT))
@@ -301,6 +305,10 @@ class Theme:
         if self.columns:
             from .patches import home_columns
             self.layout = home_columns.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT}, self.columns)
+        self.dock = self._dock(data)
+        if self.dock:
+            from .patches import home_dock
+            self.layout = home_dock.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT})
         title = _section(data, 'title', ('style', 'color'))
         self.title_style = _chosen({'title.style': title.get('style', TITLE_STYLES[0])}, 'title.style', TITLE_STYLES)
         self.title_colours = _two_colours(title, 'title.color', tuple(self.shown(b, 'accent') for b in (0, 1)))
@@ -380,6 +388,19 @@ class Theme:
         if side not in ('left', 'right'):
             raise ThemeError('columns.side: expected left or right, got %r' % (side,))
         return {**out, 'side': side}
+
+    @staticmethod
+    def _dock(data):
+        """The buttons of the dock arrangement, left to right, or None without it."""
+        if 'dock' not in data:
+            return None
+        if 'columns' in data:
+            raise ThemeError('dock: a theme has a dock or columns, not both')
+        from .patches import home_dock
+        names = _section(data, 'dock', ('buttons',)).get('buttons', list(home_dock.STANDARD))
+        if not isinstance(names, list) or not names or any(not isinstance(n, str) or n not in ICONS for n in names) or len(set(names)) < len(names):
+            raise ThemeError('dock.buttons: expected at least one of %s, each once' % ', '.join(ICONS))
+        return tuple(names)
 
     def _bar(self, data):
         """Every value of the bar section filled in, or None for the standard bar."""

@@ -125,6 +125,8 @@ def _button(button, icon):
 def compile_theme(data):
     """The bytes of a .g2t file for the theme object `data` (a theme file's JSON). Raises theme.ThemeError."""
     th = theme.Theme(data)
+    if th.dock:
+        raise theme.ThemeError('dock: Gen2 Installer cannot make this arrangement yet; use a build')
     with _lock:
         return _compile(th, data)
 

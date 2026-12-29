@@ -168,11 +168,11 @@ def pick_entry(g, on):
     return flan.entry(PICK, [flan.tag(b'FLPA', [flan.hermite_curve(*c) for c in curves]), flan.tag(b'FLVC', [fade])]), n
 
 
-def pick(files, g):
+def pick(files, g, picks=PICKS):
     """The HOME archive (edited in place): games that are not selected smaller, narrower, fainter, lower or tilted."""
     if (g['size'], g['opacity'], g['tilt'], g['width'], g['drop'], g['move']) == (100, 100, 0, 100, 0, 'none'):
         return
-    for lyt, inside, focus, unfocus in PICKS:
+    for lyt, inside, focus, unfocus in picks:
         k = 'blyt/%s.bflyt' % lyt
         ps = flyt.parts(files[k])
         high = g['size'] / 100

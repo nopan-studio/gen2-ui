@@ -741,6 +741,8 @@ class Editor(unittest.TestCase):
         self.assertIn(self.server.token, page)
         self.assertNotIn('/*BOOT*/null', page)
         self.assertEqual(self.ask('GET', '/?x')[0], 200)
+        for host, code in (('localhost:9', 200), ('127.0.0.1', 200), ('evil.example', 403), ('localhost.evil.example', 403), ('127.0.0.1:80.evil.example', 403)):
+            self.assertEqual(self.ask('GET', '/', host=host)[0], code, host)
 
     def test_page_does_not_wait_for_the_pictures(self):
         """Drawing the ready-made themes takes half a minute the first time."""
@@ -767,6 +769,15 @@ class Editor(unittest.TestCase):
                 for side in ('left', 'right'):
                     cols = theme.Theme({'columns': {'style': style, 'side': side, **{k: v[k] for k in ('count', 'rows') if k in v}}}).columns
                     self.assertEqual((v[side]['games'], v[side]['launcher']), C.places(cols))
+
+    def test_dock(self):
+        """The page draws the dock from the numbers of the build, and is sent the buttons a theme without any gets."""
+        from gen2ui.patches import home_dock as D
+        got = editor.dock()
+        self.assertEqual(theme.Theme({'dock': {}}).dock, tuple(got['buttons']))
+        self.assertEqual((got['games'], got['step'], got['small'], got['large']), (D.GAMES, D.STEP, D.SMALL, D.LARGE))
+        self.assertEqual(json.loads(json.dumps(editor.schema()))['dock']['buttons'], list(D.STANDARD))
+        self.assertEqual(theme.Theme({'dock': {'buttons': ['shop', 'power']}}).dock, ('shop', 'power'))
 
     def test_strange_requests(self):
         """Every request gets an answer in plain words, never a closed connection."""

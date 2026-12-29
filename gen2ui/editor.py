@@ -7,7 +7,8 @@ opens theme files in the browser, keeps the person's own presets as theme files 
 Themes can also be sent as they are (gen2ui.device): Gen2 Installer builds them on the console, without a dump.
 
 Other web sites open in the same browser can also send requests to a local port, so every request
-must name this address as its host and every API call must carry the token given to the page.
+must name this computer as its host (at any port, for a forwarded one) or a name given with `--allow-host`, and every API
+call must carry the token given to the page. Whoever can open the page through such a name can use the editor.
 
 A desktop app can run this as its helper process (`--app`, docs/DESKTOP.md): it reads the address from
 the first line of output and closes the editor by closing its standard input.
@@ -110,7 +111,7 @@ def schema():
     if data is None:
         data = theme.schema(ready_made=False)
         _cache(path, data)
-    return {**data, 'columns': columns()}
+    return {**data, 'columns': columns(), 'dock': dock()}
 
 
 @_Drawn
@@ -150,6 +151,14 @@ def columns():
                 'size': look['size'], 'font': look['font'], 'title_y': look['title_y'],
                 'bar': [C.button_y({**cols, 'side': 'left'}, i) for i in range(9)], **sides})
     return {'styles': out, 'round': [s for s in C.STYLES if s in getattr(C, 'CIRCLES', ('round',))], 'bar_x': C.BAR_X, 'bar_scale': C.BAR_SCALE}
+
+
+def dock():
+    """The numbers the page draws the dock arrangement from (patches.home_dock), px from the middle of the screen, y up."""
+    from .patches import home_dock as D
+    return {'buttons': D.STANDARD, 'games': D.GAMES, 'step': D.STEP, 'first_x': D.FIRST_X, 'small': D.SMALL, 'large': D.LARGE, 'ground': D.GROUND,
+            'launcher': (D.LAUNCHER_X, D.LAUNCHER), 'top': D.TOP, 'bar_scale': D.BAR_SCALE, 'bar_step': D.BAR_STEP,
+            'faces': (D.FACE_X, D.FACE_STEP, D.FACE_SCALE), 'hud': (D.HUD_X, D.HUD_Y), 'clock_x': D.CLOCK_END}
 
 
 def presets_folder():
@@ -399,11 +408,15 @@ class Server(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
-def make_server(port=0, folder=None, ns1=None, out=None):
+_HERE = re.compile(r'(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?\Z', re.I)
+
+
+def make_server(port=0, folder=None, ns1=None, out=None, hosts=()):
     """The editor's server on 127.0.0.1 (port 0: any free one); .token is the page's API token.
 
     `folder` holds the presets (default: `presets_folder()`); `ns1` and `out` fill in the dump and
-    output folders."""
+    output folders. `hosts` are the names, besides this computer's own, it may be opened by."""
+    hosts, refused = {h.lower() for h in hosts}, set()
     token, builder, presets = secrets.token_urlsafe(24), Builder(), Presets(folder or presets_folder())
 
     class Handler(BaseHTTPRequestHandler):
@@ -422,9 +435,13 @@ def make_server(port=0, folder=None, ns1=None, out=None):
             self.wfile.write(body)
 
         def _allowed(self, api):
-            p = self.server.server_address[1]
-            if self.headers.get('Host') not in ('127.0.0.1:%d' % p, 'localhost:%d' % p):
-                self._send(403, {'error': 'wrong host'})
+            host = (self.headers.get('Host') or '').lower()
+            if not _HERE.match(host) and host not in hosts and host.rpartition(':')[0] not in hosts:
+                if host not in refused and len(refused) < 20:
+                    refused.add(host)
+                    print('refused: opened as %r. If that is your own forwarding, start the editor with --allow-host NAME' % host[:200], file=sys.stderr, flush=True)
+                self._send(403, {'error': 'The editor was opened as "%s", a name it does not know. If you forward it there yourself, '
+                                          'start it with: --allow-host %s' % (host[:200], host[:200].partition(':')[0] or 'NAME')})
             elif api and not secrets.compare_digest((self.headers.get('X-Token') or '').encode(), token.encode()):
                 self._send(403, {'error': 'Reload this page: the editor was restarted.'})
             else:
@@ -533,9 +550,9 @@ def serve_app(port, ns1=None, out=None, folder=None):
     return 0
 
 
-def serve(port, browser=True, ns1=None, out=None, folder=None):
+def serve(port, browser=True, ns1=None, out=None, folder=None, hosts=()):
     try:
-        server = make_server(port, folder, ns1, out)
+        server = make_server(port, folder, ns1, out, hosts)
     except OSError as e:
         print('cannot use port %d (%s); try --port with another number' % (port, e.strerror), file=sys.stderr)
         return 1

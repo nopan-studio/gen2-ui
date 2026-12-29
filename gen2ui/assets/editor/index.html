@@ -66,9 +66,10 @@ main { flex: 1; display: grid; grid-template-columns: 244px minmax(0, 1fr) 88px 
 .row.icon { grid-template-columns: 40px minmax(0, 1fr) 26px 34px 32px; gap: 6px; min-height: 60px; }
 .swatch { display: block; width: 74px; height: 40px; border-radius: 7px; background: center / cover; box-shadow: inset 0 0 0 1px #8883; } .sets { margin: 2px 0 4px; } #gradients { margin-top: 8px; } .choice.styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .styles small { grid-column: 1 / -1; padding: 6px 8px 2px; color: var(--soft); font-size: 12.5px; } .choice.styles button { display: grid; justify-items: center; align-content: center; gap: 1px; height: 64px; padding: 0; font-size: 13px; } .styles .art { grid-template: 34px / 34px; width: 34px; height: 34px; overflow: hidden; pointer-events: none; --ink: currentColor; } .styles .art u.set { width: 34px; height: 34px; } .styles .art u.ns2, .styles .art u.nav { width: 46px; height: 46px; } .styles .art svg { width: 30px; height: 30px; } #backgrounds { margin-bottom: 10px; } .sets + .hint { margin: 0 0 6px; min-height: 20px; }
 .row.switch { grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; margin-bottom: 6px; }
-.switch button { position: relative; width: 50px; height: 28px; margin-right: 8px; border-radius: 99px; background: var(--line); transition: background .15s; }
-.switch button::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px #0004; transition: translate .15s; }
-.switch [aria-checked=true] { background: var(--accent); } .switch [aria-checked=true]::after { translate: 22px; }
+.row.home { grid-template-columns: 40px minmax(0, 1fr) 32px 32px auto; gap: 6px; min-height: 52px; } .row.home.off :is(.face-icon, .face-icon + span) { opacity: .5; } .row.home .round:disabled { opacity: .25; } .flip { display: flex; } .flip :disabled { opacity: .5; }
+:is(.switch, .flip) button { position: relative; width: 50px; height: 28px; margin-right: 8px; border-radius: 99px; background: var(--line); transition: background .15s; }
+:is(.switch, .flip) button::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px #0004; transition: translate .15s; }
+:is(.switch, .flip) [aria-checked=true] { background: var(--accent); } :is(.switch, .flip) [aria-checked=true]::after { translate: 22px; }
 .row.icon .hex { display: block; width: 84px; height: 26px; margin-top: 3px; } .row.icon .round { width: 34px; height: 34px; } .row.icon .reset { width: 26px; height: 26px; }
 select.pickone { min-width: 0; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--field); color: inherit; font: inherit; font-size: 14px; } select.pickone:disabled { opacity: .5; }
 .options { margin: 0 0 10px 12px; padding: 2px 0 6px 12px; border-left: 2px solid var(--line); } .options .row.choose { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; min-height: 42px; } .options .pill { min-height: 34px; padding: 0 14px; font-size: 14px; } .options .hint { margin: 4px 0; }
@@ -93,7 +94,7 @@ body.drop::after { content: 'Drop a theme file or a picture'; position: fixed; i
 #draw-dialog .ends { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; } #draw-dialog .ends .note { flex: 1 1 260px; }
 #title-styles { margin-bottom: 6px; } #title-styles b { font-size: 20px; font-weight: 400; line-height: 26px; }
 [data-style=bold] { text-shadow: .045em 0 currentColor; } [data-style=slanted] { font-style: italic; } [data-style=wide] { --wide: 1.2; } [data-style=narrow] { --wide: .82; } [data-style=spaced] { letter-spacing: .12em; }
-#faces, #hud, #screen .keys { z-index: 101; } #nav { z-index: 100; }      /* the console draws them last */
+#faces, #hud, #clock, #screen .keys { z-index: 101; } #nav { z-index: 100; }      /* the console draws them last */
 #title { transform: translateX(-50%) scaleX(var(--wide, 1)); } #title-styles b { transform: scaleX(var(--wide, 1)); } #screen #title[data-style=hidden] { opacity: 0; } #title-styles b[data-style=hidden] { opacity: .3; text-decoration: line-through; }
 .face-icon { position: relative; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; }
 .face-icon > * { position: absolute; inset: 0; margin: auto; } .face-icon .art { zoom: .55; }
@@ -207,7 +208,7 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 #screen.arrange [data-drag] { cursor: move; touch-action: none; }
 /* the parts a section is about: outlined under the pointer, and for a moment when the section opens */
 #screen [data-drag]:hover { outline: 3px dashed var(--t-accent); outline-offset: 10px; }
-#screen[data-section=games] .tile, #screen[data-section=title] #title, #screen:is([data-section=bar], [data-section=icons]) #nav, #screen[data-section=top] :is(#faces, #hud) { animation: where 1.1s ease-out; }
+#screen[data-section=games] .tile, #screen[data-section=title] #title, #screen:is([data-section=bar], [data-section=icons]) #nav, #screen[data-section=top] :is(#faces, #hud, #clock) { animation: where 1.1s ease-out; }
 @keyframes where { 0%, 55% { outline: 4px solid var(--t-accent); outline-offset: 10px; } 100% { outline: 4px solid transparent; outline-offset: 10px; } }
 .launcher { border-radius: 50%; background: var(--t-plate); } .launcher svg { inset: 0; width: 100%; height: 100%; fill: var(--t-text); }
 #screen.side [data-drag]:not([data-drag=top_y]) { cursor: pointer; touch-action: auto; }
@@ -268,7 +269,8 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
       <div class="view" data-view="home">
         <div id="picture-view"><i></i></div>
         <div id="faces" data-drag="top_y"><div class="face" style="background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="face" style="left:72px;background:linear-gradient(150deg,#7fb0d8,#40598f)"></div></div>
-        <div class="t" id="hud" data-drag="top_y">12:30&emsp;85%</div>
+        <div class="t" id="hud" data-drag="top_y"></div>
+        <div class="t" id="clock" data-drag="top_y" hidden>12:30</div>
         <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#e9a15b,#b3473f 60%,#4c2440)"><div class="ring" style="--r:var(--tiles);--g:8px"></div></div>
         <div class="t" id="title" data-drag="title_y">Paper Lanterns</div>
         <div class="launcher" id="launcher" data-drag="row_y" hidden><svg viewBox="0 0 100 100"><path d="M34 34h13v13H34zM53 34h13v13H53zM34 53h13v13H34zM53 53h13v13H53z"/></svg></div>
@@ -343,6 +345,11 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
         <h3>Button bar</h3><div class="choice" id="side" role="group" aria-label="Side of the button bar"><button type="button" data-v="left">Left</button><button type="button" data-v="right">Right</button></div>
         <p class="hint" id="side-note"></p>
       </div>
+      <div id="dock-options">
+        <h3>Buttons on HOME</h3><div id="dock-buttons" role="group" aria-label="Buttons on HOME"></div>
+        <p class="hint" id="dock-warning" role="status"></p>
+        <p class="hint" id="dock-note"></p>
+      </div>
     </div>
     <div data-tab="colours">
       <h3>Main colours</h3><div id="colours-main"></div>
@@ -393,7 +400,7 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
       <p class="hint">Open a button’s options to give it another icon, movement or size. Your own picture needs a transparent background (PNG, WebP or SVG). Only its shape is used, in one colour. On the Online button the colour is the circle’s.</p>
       <input type="file" id="icon-file" accept="image/png,image/webp,image/svg+xml,.svg" hidden>
     </div>
-    <div data-tab="top"><div id="top"></div></div>
+    <div data-tab="top"><p class="hint" data-side></p><div id="top"></div></div>
   </aside>
 </main>
 <dialog id="ready-dialog" aria-labelledby="ready-title">
@@ -459,7 +466,7 @@ const SECTIONS = {
   cursor: { label: 'Cursor and dialogs', icon: 'cursor', hint: 'Used on every screen of the console', holds: ['cursor', 'corners.dialog'] },
   startup: { label: 'Start-up', icon: 'power', hint: 'Pictures shown while the console starts', holds: ['splash'] },
   background: { label: 'Background', icon: 'image', hint: 'Behind HOME only', modes: true, holds: ['background', 'gradient', 'picture'] },
-  columns: { label: 'Layout', icon: 'columns', hint: 'Where the games and the button bar are', holds: ['columns'] },
+  columns: { label: 'Layout', icon: 'columns', hint: 'Where the games and the button bar are', holds: ['columns', 'dock'] },
   games: { label: 'Games', icon: 'games', hint: 'The tiles on HOME and how they move', holds: ['layout.tile_size', 'layout.tile_gap', 'layout.row_y', 'corners.tiles', 'games'] },
   title: { label: 'Game title', icon: 'title', hint: 'The name over the selected game', modes: true, holds: ['title', 'layout.title_size', 'layout.title_y'] },
   bar: { label: 'Button bar', icon: 'bar', hint: 'The nine buttons of HOME', modes: true, holds: ['bar', 'layout.bar_x', 'layout.bar_y', 'layout.bar_spacing', 'layout.bar_opacity'] },
@@ -479,6 +486,12 @@ function sideBar(c) {            // theme section -> every value filled in; null
   if (!c) return null; const { style = Object.keys(SIDE.styles)[0], side = 'left' } = c, all = SIDE.styles[style]; if (!all) return null;
   const std = all.find(v => v.standard) || all[0], out = 'rows' in std ? { style, count: c.count ?? std.count, rows: c.rows ?? std.rows, side } : { style, side }; return variant(out) ? out : null;
 }
+// ---- games in a row at the bottom, only the chosen buttons at the top (patches/home_dock.py) ----
+const DOCK = S.dock, fixed = t => !!(t.columns || t.dock);      // fixed: the arrangement decides sizes and places
+function dockOf(d) {             // theme section -> every value filled in; null: not this arrangement
+  if (!d) return null; const own = (d.buttons || DOCK.buttons).filter((k, i, all) => k in S.icons.dark && all.indexOf(k) === i); return { buttons: own.length ? own : [...DOCK.buttons] };
+}
+const gamesOf = t => t.dock ? { ...t.games, size: 100 * DOCK.small / DOCK.large, drop: (DOCK.large - DOCK.small) / 2 } : t.games;      // the look of games that are not selected
 function full(t) { const s = filled(t); reach(s); return s; }
 const layoutOf = (own = {}) => { const l = known(standard('layout'), own); if (own.free) for (const k in l) l[k] = Math.max(num('layout.' + k)[1], Math.min(num('layout.' + k)[2], l[k])); return l; };      // free: placement without limits, in older themes
 const known = (all, own = {}) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, own[k] ?? v]));      // without settings of older versions
@@ -490,7 +503,7 @@ function filled(t = {}) {        // theme file -> every value filled in, not yet
     games: known({ ...standard('games'), move: 'none' }, t.games), bar: { ...known({ back: 'fitted', names: true, ...standard('bar') }, t.bar), border_color: iconColour(t.bar?.border_color) },
     gradient: { type: S.gradients[0], ...standard('gradient'), ...S.gradient, ...t.gradient, from: iconColour(t.gradient?.from) },
     splash: { ...Object.fromEntries(Object.keys(S.splash).map(k => [k, null])), ...t.splash },
-    columns: sideBar(t.columns), background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
+    columns: sideBar(t.columns), dock: t.columns ? null : dockOf(t.dock), background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
 }
 // {light, dark}, null = standard; one colour alone (older theme files) stands for both
 function iconColour(c) { return typeof c === 'string' ? { light: c, dark: c } : { light: null, dark: null, ...c }; }
@@ -528,7 +541,7 @@ function slim(s) {               // only what differs from the standard look
   const some = c => Object.fromEntries(Object.entries(c).filter(([, v]) => v)), edge = some(s.bar.border_color); if (s.bar.border && Object.keys(edge).length) o.bar.border_color = edge;
   if (s.background === 'picture' && s.picture.image) o.picture = Object.fromEntries(Object.entries(s.picture).filter(([k, v]) => k === 'image' || v !== num('picture.' + k)[0]));
   if (s.background === 'gradient') { const { type, angle, light, dark } = s.gradient, from = some(s.gradient.from); o.gradient = { type, light, dark, ...(Object.keys(from).length && { from }), ...(S.gradient_turns.includes(type) && { angle }) }; }
-  if (s.columns) o.columns = { ...s.columns }; const splash = some(s.splash); if (Object.keys(splash).length) o.splash = splash;
+  if (s.columns) o.columns = { ...s.columns }; if (s.dock) o.dock = { buttons: [...s.dock.buttons] }; const splash = some(s.splash); if (Object.keys(splash).length) o.splash = splash;
   if (s.icon_set !== 'standard') o.icon_set = s.icon_set;
   const ink = Object.entries(s.title.color).filter(([, v]) => v), title = { ...(s.title.style !== 'regular' && { style: s.title.style }), ...(ink.length && { color: Object.fromEntries(ink) }) }; if (Object.keys(title).length) o.title = title;
   const own = (k, c) => { const d = Object.entries(c).filter(([m, v]) => v && v !== S.icons[m][k]); return d.length ? Object.fromEntries(d) : null; };
@@ -566,7 +579,7 @@ function travel(from, to) {
 }
 const undo = () => travel(past, future), redo = () => travel(future, past);
 
-const ICONS = { power: 'M12 3v9M17.700 6.300a8 8 0 1 1-11.400 0', sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410', moon: 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
+const ICONS = { up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', power: 'M12 3v9M17.700 6.300a8 8 0 1 1-11.400 0', sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410', moon: 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
   bookmark: 'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z', trash: 'M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5', upload: 'M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', undo: 'M9 14 4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11', redo: 'M15 14l5-5-5-5M20 9H9.500a5.500 5.500 0 0 0 0 11H13', x: 'M18 6 6 18M6 6l12 12', drop: 'M12 3s6.500 6.600 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 9.600 12 3 12 3z', cursor: 'M8 3H6a3 3 0 0 0-3 3v2M16 3h2a3 3 0 0 1 3 3v2M8 21H6a3 3 0 0 1-3-3v-2M16 21h2a3 3 0 0 0 3-3v-2M9 9h6v6H9z', image: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 17l5-5 4 4 3-3 6 5M15.500 8.500h.01',
   games: 'M4 5h9v14H4zM17 7h3v10h-3', title: 'M5 7V5h14v2M12 5v14M9 19h6', bar: 'M6 8h12a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8zM8 12h.01M12 12h.01M16 12h.01', icons: 'M4 4h6v6H4zM14 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0zM7 14l3.500 6h-7zM14 14h6v6h-6z', top: 'M3 5h18v14H3zM3 10h18M6.500 7.500h.01M15 7.500h3', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', spark: 'M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.500 18.500h5', columns: 'M4 4v16M9 5h4v5H9zM17 5h4v5h-4zM9 14h4v5H9zM17 14h4v5h-4z', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM9.500 12a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0z', help: 'M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500h.01M12 2.500a9.500 9.500 0 1 0 .01 0z', reset: 'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5' };
@@ -767,7 +780,7 @@ async function openPicture(f) {
   }
   function guides() {
     const p = place(state), b = p.back, box = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`, all = p.launcher ? [p.launcher] : [];
-    $('guides').innerHTML = [...Array.from({ length: p.count }, (_, i) => i && !state.games.opacity ? null : p.tile(i)).filter(Boolean), ...all].map(t => box(t.x - t.w / 2, t.y - t.w / 2, t.w, t.w, t.r)).join('') + box(b.x, b.y, b.w, b.h, b.r) + box(60, 35, 132, 60, 30) + box(1080, 50, 144, 28, 6);
+    $('guides').innerHTML = [...Array.from({ length: p.count }, (_, i) => i && !state.games.opacity ? null : i && p.small ? p.small(i) : p.tile(i)).filter(Boolean), ...all].map(t => box(t.x - t.w / 2, t.y - t.w / 2, t.w, t.w, t.r)).join('') + box(b.x, b.y, b.w, b.h, b.r) + (state.dock ? p.faces.map(f => box(f.x - f.w / 2, f.y - f.w / 2, f.w, f.w, f.w / 2)).join('') + box(78, 52, 70, 28, 6) + box(150, 672, 150, 28, 6) : box(60, 35, 132, 60, 30) + box(1080, 50, 144, 28, 6));
   }
   async function background() {  // what HOME shows now, for the theme shown
     const g = sheet.getContext('2d'); g.filter = 'none'; g.globalAlpha = 1; g.fillStyle = state[mode].background; g.fillRect(0, 0, W, H);
@@ -893,36 +906,46 @@ function place(t, sel = 0) {     // where the HOME parts are on the screen, y do
     return { count: games.length, tile, at, titleX: at.x, titleLow: at.y - z * (v.size / 2 + 13 + v.title_y), font: font * z, titleH: high(font) * z, topY, bar, k, button: i => ({ x, y: 360 - v.bar[i] }),
       launcher: { x: 640 + launcher[0], y: 360 - launcher[1], w: launcher[2] * .79, r: launcher[2] }, back: wide ? { x: x < 640 ? -120 : 640 + inner, y: -120, w: 760 - inner, h: 960, r: 0 } : bar };
   }
+  if (t.dock) {                  // the selected game is over its neighbours, all stand on one line
+    const D = DOCK, k = D.bar_scale, own = t.dock.buttons, r = w => t.corners.tiles * w / 256, tile = i => ({ x: 640 + D.first_x + i * D.step, y: 360 - D.ground - D.large / 2, w: D.large, r: r(D.large) }), at = tile(sel);
+    const y = 360 - D.top, w = (own.length - 1) * D.bar_step + 100 * k, bar = { x: 640 - w / 2, y: y - thick * k / 2, w, h: thick * k, r: Math.min(50, thick / 2) * k };
+    return { count: D.games, tile, small: i => ({ ...tile(i), y: 360 - D.ground - D.small / 2, w: D.small, r: r(D.small) }), at, titleX: at.x, titleLow: at.y - D.large / 2 - 13 - l.title_y, font: l.title_size, titleH: high(l.title_size), topY: y, bar, k, back: bar,
+      button: i => own.includes(KEYS[i]) ? { x: 640 + (own.indexOf(KEYS[i]) - (own.length - 1) / 2) * D.bar_step, y } : null,
+      launcher: { x: 640 + D.launcher[0], y: 360 - D.ground - D.small / 2, w: D.launcher[1] * .79, r: D.launcher[1] }, faces: [0, 1].map(i => ({ x: 640 + D.faces[0], y: y + i * D.faces[1], w: 60 * D.faces[2] })) };
+  }
   const pitch = l.tile_size + l.tile_gap, scroll = Math.max(0, (sel + 1) * pitch - 1080), tile = i => ({ x: 100 + (i + .5) * pitch - scroll, y: 322 - l.row_y, w: l.tile_size, r: t.corners.tiles * l.tile_size / 256 }), at = tile(sel);
   const x = 640 + l.bar_x, y = 561 - l.bar_y, w = 844 + 8 * (l.bar_spacing - 92.5), bar = { x: x - w / 2, y: y - thick / 2, w, h: thick, r: Math.min(50, thick / 2) };
   return { count: GAMES_DRAWN, tile, at, titleX: at.x, titleLow: at.y - l.tile_size / 2 - 13 - l.title_y, font: l.title_size, titleH: high(l.title_size), topY, bar, k: 1, button: i => ({ x: x + (i - 4) * l.bar_spacing, y }), back: wide ? { x: -120, y: bar.y, w: 1520, h: thick, r: 0 } : bar };
 }
 {                                // the drawing's games: as many as the largest arrangement has
-  const LOOKS = ['200deg,#8fc7b5,#33706f', '140deg,#5b6fa8,#262d52', '180deg,#d8cfae,#97814f', '180deg,#ad7694,#573651', '160deg,#6d8f63,#2f4a35', '160deg,#e9a15b,#b3473f 60%,#4c2440'], most = Math.max(GAMES_DRAWN, ...Object.values(SIDE.styles).flat().map(v => v.left.games.length));
+  const LOOKS = ['200deg,#8fc7b5,#33706f', '140deg,#5b6fa8,#262d52', '180deg,#d8cfae,#97814f', '180deg,#ad7694,#573651', '160deg,#6d8f63,#2f4a35', '160deg,#e9a15b,#b3473f 60%,#4c2440'], most = Math.max(GAMES_DRAWN, DOCK.games, ...Object.values(SIDE.styles).flat().map(v => v.left.games.length));
   for (let i = 1; i < most; i++) { const e = el('div', 'tile'); e.dataset.drag = 'row_y'; e.style.background = `linear-gradient(${LOOKS[(i - 1) % LOOKS.length]})`; $('launcher').before(e); }
 }
 const otherGame = (g, k = 1) => ({ scale: `${g.size * g.width / 1e4} ${g.size / 100}`, rotate: -g.tilt + 'deg', translate: `0 ${g.drop * k}px`, opacity: g.opacity / 100 });
 function arrange() {
   const l = state.layout, count = place(state).count; chosenGame = Math.min(chosenGame, count - 1);
-  const p = place(state, chosenGame), b = p.bar, at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; }, tiles = document.querySelectorAll('#screen .tile'), other = otherGame(state.games);
+  const p = place(state, chosenGame), b = p.bar, at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; }, tiles = document.querySelectorAll('#screen .tile'), other = otherGame(gamesOf(state)), over = state.dock ? 2 * count : 2 * chosenGame;
   const put = (e, { x, y, w }) => at(e, { left: x - w / 2, top: y - w / 2, width: w, height: w });
   tiles.forEach((e, i) => {      // each is over the ones before it, and its title too, as on the console
-    e.hidden = i >= count; if (e.hidden) return; const t = p.tile(i); put(e, t); e.style.zIndex = 2 * i + 1; e.style.setProperty('--tiles', t.r + 'px'); Object.assign(e.style, i === chosenGame ? { scale: 1, rotate: '0deg', translate: '0 0', opacity: 1 } : other); });
+    e.hidden = i >= count; if (e.hidden) return; const t = p.tile(i); put(e, t); e.style.zIndex = i === chosenGame ? over + 1 : 2 * i + 1; e.style.setProperty('--tiles', t.r + 'px'); Object.assign(e.style, i === chosenGame ? { scale: 1, rotate: '0deg', translate: '0 0', opacity: 1 } : other); });
   const ring = document.querySelector('#screen .tile .ring'); if (ring.parentElement !== tiles[chosenGame]) tiles[chosenGame].append(ring); ring.style.setProperty('--g', 8 * p.at.w / 256 + 'px');
-  $('launcher').hidden = !p.launcher; if (p.launcher) { put($('launcher'), p.launcher); Object.assign($('launcher').style, other); }
-  at($('title'), { left: p.titleX, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: p.font }); $('title').style.zIndex = 2 * chosenGame + 2;
-  $('title').dataset.style = state.title.style; $('title').style.color = state.title.color[mode] || 'var(--t-accent)'; $('screen').classList.toggle('side', !!state.columns);
+  $('launcher').hidden = !p.launcher; if (p.launcher) { put($('launcher'), p.launcher); Object.assign($('launcher').style, state.dock ? otherGame(plain) : other); }
+  at($('title'), { left: p.titleX, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: p.font }); $('title').style.zIndex = over + 2;
+  $('title').dataset.style = state.title.style; $('title').style.color = state.title.color[mode] || 'var(--t-accent)'; $('screen').classList.toggle('side', fixed(state)); $('screen').classList.toggle('dock', !!state.dock);
   const nav = $('nav').style, k = p.back; at($('nav'), { left: b.x, top: b.y, width: b.w, height: b.h }); nav.setProperty('--bar', l.bar_opacity);
   for (const [n, v] of Object.entries({ pl: k.x - b.x, pt: k.y - b.y, pw: k.w, ph: k.h, pr: k.r, edge: state.bar.border * p.k })) nav.setProperty('--' + n, v + 'px'); nav.setProperty('--edge-ink', edgeOf(state, mode));
-  [...$('nav').children].forEach((e, i) => { const { x, y } = p.button(i); at(e, { left: x - b.x - 32, top: y - b.y - 32 }); e.style.scale = p.k; });
-  at($('faces'), { left: 60 + l.top_inset, top: p.topY - 30, width: 132, height: 60 }); at($('hud'), { right: 56 + l.top_inset, top: p.topY - 13 });
+  [...$('nav').children].forEach((e, i) => { const spot = p.button(i); e.style.display = spot ? '' : 'none'; if (!spot) return; const { x, y } = spot; at(e, { left: x - b.x - 32, top: y - b.y - 32 }); e.style.scale = p.k; });
+  const [f, f2] = p.faces || [{ x: 90 + l.top_inset, y: p.topY, w: 60 }, { x: 162 + l.top_inset, y: p.topY, w: 60 }], corner = { x: f.x - f.w / 2, y: f.y - f.w / 2 };
+  at($('faces'), { left: corner.x, top: corner.y, width: f2.x - f.x + f.w, height: f2.y - f.y + f.w }); [f, f2].forEach((c, i) => at($('faces').children[i], { left: c.x - c.w / 2 - corner.x, top: c.y - c.w / 2 - corner.y, width: c.w, height: c.w }));
+  $('clock').hidden = !state.dock; $('hud').textContent = state.dock ? '85%' : '12:30\u200385%'; if (state.dock) at($('clock'), { right: 640 - DOCK.clock_x, top: p.topY - 13 });
+  at($('hud'), state.dock ? { right: 640 - DOCK.hud[0], top: 360 - DOCK.hud[1] - 13 } : { right: 56 + l.top_inset, top: p.topY - 13 });
   const pic = $('picture-view').firstChild.style, q = state.background === 'gradient' ? { image: true, blur: 0, strength: 100 } : state.picture; $('picture-view').hidden = state.background === 'solid' || !q.image; pic.inset = -2 * q.blur + 'px'; pic.filter = q.blur ? `blur(${q.blur}px)` : 'none'; pic.opacity = q.strength / 100;
   $('steps').style.visibility = view === 'home' ? '' : 'hidden'; $('before').disabled = !chosenGame; $('after').disabled = chosenGame === count - 1; $('game-number').textContent = `${chosenGame + 1} / ${count}`;
 }
 function choose(by) {            // the next or previous game, moving as on the console
   const to = Math.max(0, Math.min(place(state).count - 1, chosenGame + by)); if (to === chosenGame || view !== 'home') return; chosenGame = to;
   $('screen').classList.add('moving'); arrange(); clearTimeout(choose.timer); choose.timer = setTimeout(() => $('screen').classList.remove('moving'), 350);
-  const g = state.games, tile = document.querySelectorAll('#screen .tile')[to], s = g.size / 100, on = S.game_curves[g.move], last = S.game_frames; if (g.move === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const g = gamesOf(state), tile = document.querySelectorAll('#screen .tile')[to], s = g.size / 100, on = S.game_curves[g.move], last = S.game_frames; if (g.move === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const way = (rest, chosen, k) => [[0, rest], ...(on[k] || []), [last, chosen]], wide = way(s * g.width / 100, 1, 'x'), high = way(s, 1, 'y'), up = way(-g.drop, 0, 'up'), turn = way(g.tilt + (g.move === 'spin' ? 360 : 0), 0, 'turn'), seen = way(g.opacity / 100, 1);
   const value = (keys, f) => { const i = Math.max(1, keys.findIndex(([t]) => t >= f)), [f0, a] = keys[i - 1], [f1, b] = keys[i], t = (f - f0) / (f1 - f0); return a + (b - a) * t * t * (3 - 2 * t); };
   tile.animate(Array.from({ length: last + 1 }, (_, f) => ({ scale: `${value(wide, f)} ${value(high, f)}`, rotate: -value(turn, f) + 'deg', translate: `0 ${-value(up, f)}px`, opacity: value(seen, f) })), 300);
@@ -933,7 +956,7 @@ function demo() {                // from the first game to the second: games on 
 }
 $('before').onclick = () => choose(-1); $('after').onclick = () => choose(1);
 function clashes() {
-  const l = state.layout, p = place(state, chosenGame), b = p.bar, out = [], o = slim(state); if (state.columns || (!o.layout && !o.games && !o.bar)) return out;
+  const l = state.layout, p = place(state, chosenGame), b = p.bar, out = [], o = slim(state); if (fixed(state) || (!o.layout && !o.games && !o.bar)) return out;
   const half = l.tile_size / 2, low = p.at.y + half, bar = b.y, titled = state.title.style !== 'hidden';
   if (titled && p.titleLow - p.titleH < p.topY + 38) out.push('The game title touches the top bar.');
   if (low + 8 > bar) out.push('The button bar covers the games.'); else if (low + 48 > bar) out.push('The button bar touches the user line under the games.');
@@ -968,7 +991,7 @@ function pixelsOf(image) {
 const hexOf = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 function sceneOf(t, m, titles) { // the darkest and lightest colours behind HOME (or only where the game titles are), without the few outermost
   if (t.background === 'gradient') return [firstOf(t, m), t.gradient[m]]; const px = t.background === 'picture' && t.picture.image && pixelsOf(t.picture.image); if (!px) return [];
-  const under = [1, 3, 5].map(i => parseInt(t[m].background.substr(i, 2), 16)), all = (titles && !t.columns ? px.slice(8 * 48, 17 * 48) : px).map(c => hexOf(c.map((v, i) => under[i] + (v - under[i]) * t.picture.strength / 100))).sort((a, b) => lum(a) - lum(b)); return [all[Math.floor(all.length * .02)], all[Math.floor(all.length * .98)]];
+  const under = [1, 3, 5].map(i => parseInt(t[m].background.substr(i, 2), 16)), all = (titles && !fixed(t) ? px.slice(8 * 48, 17 * 48) : px).map(c => hexOf(c.map((v, i) => under[i] + (v - under[i]) * t.picture.strength / 100))).sort((a, b) => lum(a) - lum(b)); return [all[Math.floor(all.length * .02)], all[Math.floor(all.length * .98)]];
 }
 const READ = [['text', 'background', 4.5], ['text', 'dialog', 4.5], ['text', 'plate', 3], ['text', 'select', 4.5], ['subtext', 'background', 3], ['accent', 'dialog', 3], ['accent', 'select', 3], ['accent', 'background', 3]];
 function unreadable(t, m) {      // what is hard to see: [colour, on what]
@@ -1057,27 +1080,45 @@ $('section-reset').onclick = () => {
 // ---- arrangement: the standard row, or one with the bar at a side ----
 function sketch(t) {             // drawn from the real places
   const p = place(t), b = p.back, rect = (x, y, w, h, r, o = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" opacity="${o}"/>`;
-  return `<svg viewBox="0 0 1280 720" aria-hidden="true">${rect(b.x, b.y, b.w, b.h, b.r, .4)}${Array.from({ length: p.count }, (_, i) => { const { x, y, w, r } = p.tile(i); return rect(x - w / 2, y - w / 2, w, w, Math.max(r, 16), i ? .75 : 1); }).join('')}${p.launcher ? `<circle cx="${p.launcher.x}" cy="${p.launcher.y}" r="${p.launcher.w / 2 - 12}" fill="none" stroke="currentColor" stroke-width="22" opacity=".5"/>` : ''}</svg>`;
+  return `<svg viewBox="0 0 1280 720" aria-hidden="true">${rect(b.x, b.y, b.w, b.h, b.r, .4)}${Array.from({ length: p.count }, (_, i) => { const { x, y, w, r } = i && p.small ? p.small(i) : p.tile(i); return rect(x - w / 2, y - w / 2, w, w, Math.max(r, 16), i ? .75 : 1); }).join('')}${p.launcher ? `<circle cx="${p.launcher.x}" cy="${p.launcher.y}" r="${p.launcher.w / 2 - 12}" fill="none" stroke="currentColor" stroke-width="22" opacity=".5"/>` : ''}${(p.faces || []).map(f => `<circle cx="${f.x}" cy="${f.y}" r="${f.w / 2}" opacity=".5"/>`).join('')}</svg>`;
 }
 {
   const only = { ...standardLook, bar: { ...standardLook.bar, back: 'fitted' } }, tile = (host, c, name) => { const b = el('button'); b.type = 'button'; b.innerHTML = sketch({ ...only, columns: c }); b.append(name); b.wants = c; host.append(b); return b; };
   const row = tile($('arrangements'), null, 'Standard row'), test = el('small', '', 'Bar at a side'), grid = c => c && 'rows' in c; test.append(el('span', 'badge', 'Test')); $('arrangements').append(test);
   for (const v in SIDE.styles) tile($('arrangements'), sideBar({ style: v }), ARRANGEMENTS[v] || v[0].toUpperCase() + v.slice(1)); let last = '';
-  $('arrangements').onclick = e => { const b = e.target.closest('button'); if (!b || b.wants?.style === state.columns?.style) return; restart(); step(() => { const now = state.columns; state.columns = b.wants && sideBar({ ...(grid(b.wants) && grid(now) && now), style: b.wants.style, side: now?.side }); }); };
+  { const head = el('small', '', 'Bar at the top'), b = tile($('arrangements'), null, 'Dock'); head.append(el('span', 'badge', 'Test')); b.before(head); b.dock = true; b.firstChild.outerHTML = sketch({ ...only, dock: dockOf({}) }); }
+  let dockWas = null;            // the buttons chosen before another arrangement was tried
+  const kindOf = b => b.dock ? 'dock' : b.wants?.style || '', kindNow = () => state.dock ? 'dock' : state.columns?.style || '';
+  $('arrangements').onclick = e => { const b = e.target.closest('button'); if (!b || kindOf(b) === kindNow()) return; restart(); if (state.dock) dockWas = clone(state.dock); step(() => { const now = state.columns; state.dock = b.dock ? dockOf(dockWas || {}) : null; state.columns = b.wants && sideBar({ ...(grid(b.wants) && grid(now) && now), style: b.wants.style, side: now?.side }); }); };
   $('counts').onclick = e => { const b = e.target.closest('button'); if (b) step(() => { state.columns = { ...b.wants }; }); };
   $('side').onclick = e => { const v = e.target.dataset.v; if (v && v !== state.columns.side) step(() => { state.columns.side = v; }); };
   rows.push(() => {
-    const c = state.columns, was = JSON.stringify(c && [c.style, c.side]); $('side-options').hidden = !c; if (was !== last) { last = was; for (const b of [...$('arrangements').querySelectorAll('button')].slice(1)) b.firstChild.outerHTML = sketch({ ...only, columns: { ...b.wants, side: c?.side || 'left' } });
+    const c = state.columns, was = JSON.stringify(c && [c.style, c.side]); $('side-options').hidden = !c; if (was !== last) { last = was; for (const b of [...$('arrangements').querySelectorAll('button')].filter(b => b.wants)) b.firstChild.outerHTML = sketch({ ...only, columns: { ...b.wants, side: c?.side || 'left' } });
       $('counts').replaceChildren(); if (grid(c)) for (const v of SIDE.styles[c.style]) tile($('counts'), { style: c.style, count: v.count, rows: v.rows, side: c.side }, `${v.count} × ${v.rows}`); }
-    for (const b of $('arrangements').querySelectorAll('button')) b.setAttribute('aria-pressed', b.wants?.style === c?.style); for (const b of $('counts').children) b.setAttribute('aria-pressed', b.wants.count === c.count && b.wants.rows === c.rows);
+    for (const b of $('arrangements').querySelectorAll('button')) b.setAttribute('aria-pressed', kindOf(b) === kindNow()); for (const b of $('counts').children) b.setAttribute('aria-pressed', b.wants.count === c.count && b.wants.rows === c.rows);
     $('counts-box').hidden = !grid(c); for (const b of $('side').children) b.setAttribute('aria-pressed', b.dataset.v === c?.side);
     if (c) { const n = place(state).count; $('side-note').textContent = `This is a test. Only the ${n === 1 ? 'first game is' : `first ${n} games are`} on HOME, the others are in All Software. It needs Gen2 Installer 1.5.0.`; }
     // what the arrangement decides itself is not offered
-    const off = (part, on) => { document.querySelector(`[data-part="${part}"]`).hidden = on; }; for (const k of ['tile_size', 'tile_gap', 'row_y', 'title_y']) off('layout-' + k, !!c); off('corners-tiles', !!c && SIDE.round.includes(c.style)); off('layout-title_size', !!c && limits('layout.title_size')[1] <= limits('layout.title_size')[0]);
-    $('bar-place').hidden = !!c; $('titles-head').textContent = c ? 'Colour and size' : 'Colour and place'; $('names-where').textContent = c ? 'Shown beside the selected button' : 'Shown under the selected button'; $('bar-full').textContent = c ? 'Full height' : 'Full width'; $('drag-note').hidden = !!c;
-    for (const n of document.querySelectorAll('[data-side]')) n.hidden = !c;
+    const all = fixed(state), dock = !!state.dock; $('dock-options').hidden = !dock; if (dock) $('dock-note').textContent = `This is a test. Only the first ${DOCK.games} games are on HOME, the others are in All Software. The titles of the first and last games can run off the screen: “Game title” can hide them. Gen2 Installer cannot make it yet: use “Build on this computer instead” under “Send to Switch”.`;
+    const off = (part, on) => { document.querySelector(`[data-part="${part}"]`).hidden = on; }; for (const k of ['tile_size', 'tile_gap', 'row_y', 'title_y']) off('layout-' + k, k === 'title_y' ? !!c : all); for (const k of ['top_y', 'top_inset']) off('layout-' + k, dock); for (const k of ['size', 'drop']) off('games-' + k, dock); off('bar-back', dock); off('corners-tiles', !!c && SIDE.round.includes(c.style)); off('layout-title_size', !!c && limits('layout.title_size')[1] <= limits('layout.title_size')[0]);
+    $('bar-place').hidden = all; $('titles-head').textContent = c ? 'Colour and size' : 'Colour and place'; $('names-where').textContent = c ? 'Shown beside the selected button' : 'Shown under the selected button'; $('bar-full').textContent = c ? 'Full height' : 'Full width'; $('drag-note').hidden = all;
+    for (const n of document.querySelectorAll('[data-side]')) n.hidden = n.parentElement.dataset.tab === 'top' ? !dock : !all;
   });
   for (const n of document.querySelectorAll('[data-side]')) { const b = el('button', '', 'Change the layout'); b.type = 'button'; b.onclick = () => openSection('columns'); n.append('The layout sets size and place. ', b); }
+}
+
+{                                // the buttons of the dock: which, and in what order
+  const host = $('dock-buttons'), list = {}, swap = (k, by) => step(() => { const a = state.dock.buttons, i = a.indexOf(k); [a[i], a[i + by]] = [a[i + by], a[i]]; });
+  for (const k of KEYS) {
+    const d = el('div', 'row home'), face = el('span', 'face-icon'), sw = el('button'), back = roundButton('up', BUTTONS[k] + ': further left', () => { swap(k, -1); (back.disabled ? on : back).focus(); }), on = roundButton('down', BUTTONS[k] + ': further right', () => { swap(k, 1); (on.disabled ? back : on).focus(); });
+    sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-label', BUTTONS[k] + ' on HOME'); sw.onclick = () => { step(() => { const a = state.dock.buttons; state.dock.buttons = a.includes(k) ? a.filter(x => x !== k) : [...a, k]; }); sw.focus(); };
+    const flip = el('span', 'flip'); flip.append(sw); d.append(face, el('span', '', BUTTONS[k]), back, on, flip); list[k] = { d, face, sw, back, on };
+  }
+  rows.push(() => {
+    if (!state.dock) return; const own = state.dock.buttons, order = [...own, ...KEYS.filter(k => !own.includes(k))].map(k => list[k].d); if (order.some((d, i) => host.children[i] !== d)) host.replaceChildren(...order);
+    for (const k of KEYS) { const { d, face, sw, back, on } = list[k], i = own.indexOf(k); d.classList.toggle('off', i < 0); face.style.background = state[mode].plate; face.innerHTML = art(k); sw.setAttribute('aria-checked', i >= 0); sw.disabled = i >= 0 && own.length === 1; back.disabled = i < 1; on.disabled = i < 0 || i === own.length - 1; }
+    const lost = [['settings', 'Without Settings you cannot open System Settings from HOME.'], ['album', 'Without Album you cannot open the homebrew menu from it. Holding R while you start a game still works.']].filter(([k]) => !own.includes(k)); $('dock-warning').textContent = lost.map(([, t]) => t).join(' '); $('dock-warning').hidden = !lost.length;
+  });
 }
 
 // ---- ideas ----
@@ -1163,13 +1204,13 @@ function showEarlier() {
   $('earlier').hidden = !earlier.length; $('earlier-list').replaceChildren(...earlier.flatMap(t => { try { return [presetCard({ label: t.name || 'Untitled theme', theme: t })]; } catch { return []; } }));
 }
 function miniature(t) {          // HOME in small: the arrangement, icons and picture of theme t
-  const thumb = el('span', 'thumb'), p = place(t), b = p.back, k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';'), other = Object.entries(otherGame(t.games, k)).map(e => e.join(':')).join(';');
+  const thumb = el('span', 'thumb'), p = place(t), b = p.back, k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';'), other = Object.entries(otherGame(gamesOf(t), k)).map(e => e.join(':')).join(';');
   paint(thumb.style, t, mode); thumb.style.setProperty('--bar', t.layout.bar_opacity); thumb.style.setProperty('--edge', t.bar.border && Math.max(1, t.bar.border * p.k * k) + 'px'); thumb.style.setProperty('--edge-ink', edgeOf(t, mode));
   const square = ({ x, y, w, r }) => box({ left: x - w / 2, top: y - w / 2, width: w, height: w, '--tiles': r });
-  const games = Array.from({ length: p.count }, (_, i) => `<i class="game" style="${square(p.tile(i))}${i ? ';' + other : ''}">${i ? '' : '<i class="ring"></i>'}</i>`);
-  const grow = t.columns ? 1 : 1.28, high = b.h * grow, area = { left: b.x, top: b.y - (high - b.h) / 2, width: b.w, height: high };
-  const nav = KEYS.map((key, i) => { const { x, y } = p.button(i); return art(key, t).replace('class="art"', `class="art" style="left:${(x - area.left) * k * 4}px;top:${(y - area.top) * k * 4}px;translate:-50% -50%"`); });      // 4: .art is zoomed to a quarter
-  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - (t.columns ? 30 : 54) })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}${p.launcher ? `<i style="${square(p.launcher)};${other};border-radius:50%;background:var(--t-plate)"></i>` : ''}<i class="bar" style="${box(area)};border-radius:${t.columns ? b.r * k : b.r && 10}px">${nav.join('')}</i>`;
+  const games = Array.from({ length: p.count }, (_, i) => `<i class="game" style="${square(p.tile(i))}${i ? ';' + other : t.dock ? ';z-index:1' : ''}">${i ? '' : '<i class="ring"></i>'}</i>`);
+  const grow = fixed(t) ? 1 : 1.28, high = b.h * grow, area = { left: b.x, top: b.y - (high - b.h) / 2, width: b.w, height: high };
+  const nav = KEYS.map((key, i) => { const spot = p.button(i); if (!spot) return ''; const { x, y } = spot; return art(key, t).replace('class="art"', `class="art" style="left:${(x - area.left) * k * 4}px;top:${(y - area.top) * k * 4}px;translate:-50% -50%"`); });      // 4: .art is zoomed to a quarter
+  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - (fixed(t) ? 30 : 54) })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}${p.launcher ? `<i style="${square(p.launcher)};${t.dock ? '' : other};border-radius:50%;background:var(--t-plate)"></i>` : ''}<i class="bar" style="${box(area)};border-radius:${fixed(t) ? b.r * k : b.r && 10}px">${nav.join('')}</i>`;
   return thumb;
 }
 function presetCard(p) {
@@ -1181,7 +1222,7 @@ function presetCard(p) {
 }
 function about({ theme: t }) {   // what a ready-made theme sets besides colours
   const set = Object.values(SETS).find(g => g[t.icon_set])?.[t.icon_set];
-  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.games && 'Games: ' + (t.games.opacity === 0 ? 'hidden' : t.games.tilt ? 'tilted' : t.games.width ? 'slim' : t.games.drop ? t.games.drop > 0 ? 'lower' : 'higher' : t.games.size ? 'smaller' : 'faded'), t.bar?.back && 'Full-width bar', t.bar?.border && 'Bar border', t.columns && 'Side bar', t.layout && 'Own layout'].filter(Boolean).join(' · ') || 'The standard look';
+  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.games && 'Games: ' + (t.games.opacity === 0 ? 'hidden' : t.games.tilt ? 'tilted' : t.games.width ? 'slim' : t.games.drop ? t.games.drop > 0 ? 'lower' : 'higher' : t.games.size ? 'smaller' : 'faded'), t.bar?.back && 'Full-width bar', t.bar?.border && 'Bar border', t.columns && 'Side bar', t.dock && 'Dock', t.layout && 'Own layout'].filter(Boolean).join(' · ') || 'The standard look';
 }
 let kind = '';                   // of background, in the dialog
 // ---- one part of a theme: what a section of the rail holds ----
@@ -1343,7 +1384,7 @@ $('keys').onclick = () => $('keys-dialog').showModal(); $('keys-close').onclick 
 const HOME_PARTS = { row_y: ['layout-tile_size', 'layout-tile_size'], title_y: ['titles-0', 'title-styles'], top_y: ['colours-text', 'layout-top_y'], 'bar_x bar_y': ['colours-plate', 'bar-back'] };
 function partOf(e) {
   if (e.closest('[data-icon]')) return 'icons-' + e.closest('[data-icon]').dataset.icon;
-  const drag = e.closest('[data-drag]')?.dataset.drag, part = HOME_PARTS[drag]; if (state.columns && drag === 'row_y') return section === 'columns' ? 'arrangements' : 'scrolls'; if (part) return part[section === 'colours' ? 0 : 1];
+  const drag = e.closest('[data-drag]')?.dataset.drag, part = HOME_PARTS[drag]; if (state.dock && section !== 'colours' && (drag === 'top_y' || (drag === 'row_y' && section === 'columns'))) return 'arrangements'; if (state.dock && section !== 'colours' && drag === 'bar_x bar_y') return 'bar-names'; if (fixed(state) && drag === 'row_y') return section === 'columns' ? 'arrangements' : 'scrolls'; if (part) return part[section === 'colours' ? 0 : 1];
   if (view === 'home' && section !== 'colours') return 'backgrounds';
   for (; e && e.id !== 'screen'; e = e.parentElement) {
     const css = e.getAttribute('style') || '', m = /(?:color|background):var\(--t-(\w+)\)/.exec(css); if (m) return 'colours-' + m[1];
@@ -1355,7 +1396,7 @@ function partOf(e) {
 // the parts of HOME can also be dragged, but not while the colours are open
 let dragged = false;
 $('screen').onpointerdown = e => {
-  dragged = false; const part = !['colours', 'ideas', 'cursor', 'columns', 'startup'].includes(section) && e.button === 0 && e.target.closest('[data-drag]'); if (!part || (state.columns && part.dataset.drag !== 'top_y')) return;
+  dragged = false; const part = !['colours', 'ideas', 'cursor', 'columns', 'startup'].includes(section) && e.button === 0 && e.target.closest('[data-drag]'); if (!part || state.dock || (state.columns && part.dataset.drag !== 'top_y')) return;
   const keys = part.dataset.drag.split(' '), from = { ...state.layout }, scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
   $('screen').onpointermove = m => {
     const dx = (m.clientX - x) * scale, dy = (y - m.clientY) * scale; if (!dragged) { if (Math.hypot(dx, dy) < 4) return; dragged = true; $('screen').setPointerCapture(e.pointerId); }
@@ -1421,7 +1462,7 @@ $('send-all').onclick = () => { const all = sendable(), every = all.every(o => c
 function buttons() {
   const d = devices.find(d => d.id === $('device').value), n = picks().length, all = sendable();
   $('go').disabled = $('find').disabled = building; $('device').disabled = building || !devices.length;
-  const starts = picks().some(o => o.theme.splash), side = picks().some(o => o.theme.columns); $('send-needs').hidden = !starts && !side; $('send-needs').textContent = [side && 'Themes with the button bar at a side need Gen2 Installer 1.5.0. An older one refuses them.', starts && 'Start-up pictures are optional: Gen2 Installer 1.6.0 asks before it uses them, an older one leaves them out.'].filter(Boolean).join(' '); $('install').disabled = building || !d?.ready; $('send').disabled = building || !d?.themes || !n; $('zip').disabled = building || !n;
+  const starts = picks().some(o => o.theme.splash), side = picks().some(o => o.theme.columns), docked = picks().filter(o => o.theme.dock); $('send-needs').hidden = !starts && !side && !docked.length; $('send-needs').textContent = [docked.length && `Gen2 Installer cannot make the Dock layout yet. Leave out ${docked.map(o => `“${o.label}”`).join(', ')}, or use “Build on this computer instead” below.`, side && 'Themes with the button bar at a side need Gen2 Installer 1.5.0. An older one refuses them.', starts && 'Start-up pictures are optional: Gen2 Installer 1.6.0 asks before it uses them, an older one leaves them out.'].filter(Boolean).join(' '); $('install').disabled = building || !d?.ready; $('send').disabled = building || !d?.themes || !n || docked.length > 0; $('zip').disabled = building || !n || docked.length > 0;
   $('send-title').textContent = n === 1 ? '1 theme chosen' : `${n} themes chosen`; $('send-all').textContent = n && n === all.length ? 'Choose none' : 'Choose all';
 }
 const DOING = { build: 'Building…', install: 'Installing…', send: 'Sending…' }, NAMES = { build: 'build', install: 'installation', send: 'transfer' };
