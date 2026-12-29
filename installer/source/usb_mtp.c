@@ -74,7 +74,8 @@ static uint64_t do_space(void *ctx, bool all) {
 
 static void do_received(void *ctx, const char *file, const char *theme, const char *why) {
     mutexLock(&g.lock);
-    if (why) g.info.refused++; else g.info.received++;
+    if (why) g.info.refused++;
+    else { g.info.received++; snprintf(g.info.file, sizeof g.info.file, "%s", file); }
     snprintf(g.info.last, sizeof g.info.last, "%s", why || !theme[0] ? file : theme);
     snprintf(g.info.why, sizeof g.info.why, "%s", why ? why : "");
     mutexUnlock(&g.lock);

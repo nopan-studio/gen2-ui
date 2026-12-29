@@ -23,6 +23,9 @@ $(OUT)/host_%: host_%.c $(DEPS) $(OUT)/libft.a
 	@mkdir -p $(OUT)
 	$(CC) -o $@ $< $(CORE) $(OUT)/libft.a -lz -lm
 
+../build-host/%: $(OUT)/% ;
+.SECONDARY:
+
 test: $(OUT)/host_pipeline
 	$(OUT)/host_pipeline $(FIX)
 

@@ -39,7 +39,16 @@ STAMP=5-part do_ theme "$A.g2t" 6
 [ -e "$R/atmosphere/contents/010000000000100D" ] && no "screens that were not chosen are still there"
 do_ restore 1-first
 [ "$(find "$R/atmosphere" -type f ! -name fsmitm.flag)" = "$R/atmosphere/contents/0100000000001000/romfs/lyt/Set.szs" ] || no "restore"
-STAMP=6 do_ theme "$B.g2t"; do_ uninstall
+# start-up pictures (a ready-made theme has some): only when chosen, and what was there comes back
+mkdir -p "$R/bootloader"; logo="$R/bootloader/bootlogo.bmp"; echo mine > "$logo"
+STAMP=6 do_ theme "$B.g2t"; [ "$(cat "$logo")" = mine ] || no "start-up pictures nobody chose"
+if grep -aq SPLA "$T/$A.g2t"; then
+    STAMP=7 do_ theme "$A.g2t" 41ffe; [ "$(head -c 2 "$logo")" = BM ] || no "no start-up pictures"
+    STAMP=8 do_ theme "$B.g2t"; [ "$(cat "$logo")" = mine ] || no "the old start-up picture did not come back"
+    STAMP=9 do_ theme "$A.g2t" 41ffe
+fi
+do_ uninstall
+[ "$(cat "$logo")" = mine ] || no "a start-up picture is left"
 [ -z "$(find "$R/atmosphere/contents" -type f)" ] || no "files left"
 [ "$(ls "$R/switch/gen2/themes" | wc -l)" = 2 ] || no "the themes went too"
 [ $bad = 0 ] && echo "all good"

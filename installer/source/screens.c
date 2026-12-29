@@ -82,23 +82,48 @@ static void cursor(const View *v, int x, int y, int w, int h, int r) {
 }
 
 // ---- frame: header, footer, guide ----
-static void header(const char *title) {
+static void header(const char *title, const char *right) {
     ui_logo(58, 30, 38);
     ui_text(110, 61, 30, FG, title);
+    if (right) {
+        int room = UI_W - 60 - 110 - ui_text_width(30, title) - 40, w = ui_text_width(24, right);
+        ui_text_fit(UI_W - 60 - (w < room ? w : room), 61, 24, SUB, right, room);
+    }
     ui_hline(30, HEAD_Y, UI_W - 60, 1, LINE, 0);
 }
 
-typedef struct { char b; const char *label; } Hint;
+typedef struct { char b; const char *label; } Hint;      // b 'L': L and R
+
+// What can be touched besides rows and dialog buttons: the hints, and the pages of S_DETAILS.
+static struct { int x, y, w, h; char b; } g_touch[16];
+static int g_ntouch;
+static void touchable(int x, int y, int w, int h, char b) {
+    if (g_ntouch == (int)(sizeof g_touch / sizeof *g_touch)) return;
+    g_touch[g_ntouch].x = x; g_touch[g_ntouch].y = y; g_touch[g_ntouch].w = w; g_touch[g_ntouch].h = h;
+    g_touch[g_ntouch++].b = b;
+}
+char screens_hit_button(int x, int y) {
+    for (int i = 0; i < g_ntouch; i++)
+        if (x >= g_touch[i].x && x < g_touch[i].x + g_touch[i].w && y >= g_touch[i].y && y < g_touch[i].y + g_touch[i].h) return g_touch[i].b;
+    return 0;
+}
 
 static void footer(const Hint *h, int n, const char *left) {
     ui_hline(30, FOOT_Y, UI_W - 60, 1, LINE, 160);
     if (left) ui_text(60, 690, 20, SUB, left);
     int x = UI_W - 60;
     for (int i = n - 1; i >= 0; i--) {
+        int right = x + 12;
         x -= ui_text_width(22, h[i].label);
         ui_text(x, 690, 22, FG, h[i].label);
         x -= 8 + 26;
-        ui_button_glyph(x, 690, 26, h[i].b, FG, BG);
+        ui_button_glyph(x, 690, 26, h[i].b == 'L' ? 'R' : h[i].b, FG, BG);
+        touchable(x - 5, FOOT_Y + 8, right - x + 5, UI_H - FOOT_Y - 8, h[i].b == 'L' ? 'R' : h[i].b);
+        if (h[i].b == 'L') {
+            x -= 32;
+            ui_button_glyph(x, 690, 26, 'L', FG, BG);
+            touchable(x - 12, FOOT_Y + 8, 39, UI_H - FOOT_Y - 8, 'L');
+        }
         x -= 34;
     }
 }
@@ -126,14 +151,14 @@ static void table(int x, int y, int r, int n, const char *const *labels, const c
     }
 }
 
-static const char *installed_name(const View *v) {
+const char *screens_installed_name(const View *v) {
     if (!v->installed || !v->installed[0]) return tr(T_TH_STANDARD);
     int i = v->lib ? library_find(v->lib, v->installed) : -1;
     return i >= 0 ? v->lib->e[i].t.name : v->installed;
 }
 
 static void status_rows(const View *v, int y) {
-    const char *STATE[] = {tr(T_ST_NOT_INSTALLED), installed_name(v), tr(T_ST_OTHER)};
+    const char *STATE[] = {tr(T_ST_NOT_INSTALLED), screens_installed_name(v), tr(T_ST_OTHER)};
     const char *labels[3] = {tr(T_ST_SYSTEM), tr(T_ST_GEN2), tr(T_ST_THEMES)};
     char fw[64], nb[16];
     snprintf(fw, sizeof fw, "%s%s", v->fw ? v->fw : "?", v->fw_ok ? "" : tr(T_ST_UNTESTED));
@@ -148,12 +173,20 @@ static void pretty_stamp(const char *s, char *out, size_t n) {   // 20261205-020
     else snprintf(out, n, "%s", s);
 }
 
-static int list_first(int sel) { return sel > 6 ? sel - 6 : 0; }
+int screens_top(const View *v, Screen s) {
+    int sel = s == S_THEMES ? v->tsel : s == S_BACKUPS ? v->backup_sel : s == S_PARTS ? v->psel : 0;
+    int n = s == S_THEMES ? v->lib->n + 1 : s == S_BACKUPS ? v->nbackups : s == S_PARTS ? screens_parts_count(v) : 0;
+    int top = s <= S_PARTS ? v->top[s] : 0;
+    if (top > n - LIST_ROWS) top = n - LIST_ROWS;
+    if (top < sel - LIST_ROWS + 1) top = sel - LIST_ROWS + 1;
+    if (top > sel) top = sel;
+    return top < 0 ? 0 : top;
+}
 static void scroll_bar(int x, int n, int first) {        // more rows above / below
-    if (n <= 7) return;
-    int top = row_y(0), h = row_y(6) + ROW_H - top, th = h * 7 / n < 24 ? 24 : h * 7 / n;
+    if (n <= LIST_ROWS) return;
+    int top = row_y(0), h = row_y(LIST_ROWS - 1) + ROW_H - top, th = h * LIST_ROWS / n < 24 ? 24 : h * LIST_ROWS / n;
     ui_rect(x, top, 4, h, 2, LINE);
-    ui_rect(x, top + (h - th) * first / (n - 7), 4, th, 2, SUB);
+    ui_rect(x, top + (h - th) * first / (n - LIST_ROWS), 4, th, 2, SUB);
 }
 
 // ---- parts screen ----
@@ -166,10 +199,12 @@ static void scroll_bar(int x, int n, int first) {        // more rows above / be
 
 #define PRO_ROWS 5
 static const int PRO_ITEMS[PRO_ROWS] = {PART_ICONS, PART_HUD, PART_SND_HOME, PART_SND_USER, PART_SND_OVERLAY};
-int screens_parts_count(const View *v) { return 12 + (v->pro ? (v->pro_ok ? PRO_ROWS : 1) : 0) + 1; }
+bool screens_has_startup(const View *v) { return v->lib && v->tsel > 0 && v->tsel <= v->lib->n && v->lib->e[v->tsel - 1].splashes; }
+int screens_parts_count(const View *v) { return 12 + screens_has_startup(v) + (v->pro ? (v->pro_ok ? PRO_ROWS : 1) : 0) + 1; }
 int screens_parts_item(const View *v, int row) {
     if (row < 12) return PART_HOME + row;
     row -= 12;
+    if (screens_has_startup(v) && row-- == 0) return PART_STARTUP;
     if (v->pro) {
         if (!v->pro_ok) { if (row == 0) return ITEM_NS2; row--; }
         else if (row < PRO_ROWS) return PRO_ITEMS[row];
@@ -177,8 +212,6 @@ int screens_parts_item(const View *v, int row) {
     }
     return ITEM_INSTALL;
 }
-
-static int parts_first(const View *v) { return list_first(v->psel); }
 
 // successor toggle switch: accent track with the knob right when on, grey track when off
 static void toggle(int x, int y, bool on) {
@@ -223,10 +256,9 @@ void screens_ns2_text(const View *v, char *out, size_t n) {
 static int chosen_layouts(const View *v) { int n = 0; for (int k = PART_HOME; k <= PART_OTHER; k++) n += !!(v->parts & PART_BIT(k)); return n; }
 
 static void parts_screen(const View *v, bool focus) {
-    header(tr(T_TITLE_PARTS));
-    if (v->lib) ui_text_right(UI_W - 60, 61, 24, SUB, screens_theme_name(v));
-    int n = screens_parts_count(v), first = parts_first(v);
-    for (int i = first; i < n && i < first + 7; i++) {
+    header(tr(T_TITLE_PARTS), v->lib ? screens_theme_name(v) : NULL);
+    int n = screens_parts_count(v), first = screens_top(v, S_PARTS);
+    for (int i = first; i < n && i < first + LIST_ROWS; i++) {
         int item = screens_parts_item(v, i), y = row_y(i - first);
         bool sel = v->psel == i;
         if (sel) {
@@ -241,7 +273,7 @@ static void parts_screen(const View *v, bool focus) {
         }
         ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : FG, PART_NAME(item));
         int tx = LIST_X + PL_W - 30 - 52;
-        if (item >= PART_SND_HOME) {                       // Pro tag
+        if (item >= PART_SND_HOME && item != PART_STARTUP) {                       // Pro tag
             int w = ui_text_width(16, "Pro") + 20;
             ui_rect(tx - 16 - w, y + 18, w, 28, 14, LINE);
             ui_text(tx - 16 - w + 10, y + 38, 16, FG, "Pro");
@@ -272,11 +304,11 @@ static void parts_screen(const View *v, bool focus) {
         pane_text(PPANE_X, 200, SUB, PART_HELP(item), PPANE_TEXT_W);
     }
     if (item == ITEM_INSTALL) { Hint h[] = {{'A', tr(T_HINT_INSTALL)}, {'B', tr(T_HINT_BACK)}}; footer(h, 2, NULL); }
-    else { Hint h[] = {{'X', tr(T_HINT_INSTALL)}, {'A', tr(item == ITEM_NS2 ? T_HINT_DETAILS : T_HINT_CHOOSE)}, {'B', tr(T_HINT_BACK)}}; footer(h, 3, NULL); }
+    else { Hint h[] = {{'X', tr(T_HINT_INSTALL)}, {'A', tr(item == ITEM_NS2 ? T_HINT_DETAILS : T_HINT_ON_OFF)}, {'B', tr(T_HINT_BACK)}}; footer(h, 3, NULL); }
 }
 
 static void main_screen(const View *v, bool focus) {
-    header(tr(T_APP));
+    header(tr(T_APP), NULL);
     int item = v->sel;
     for (int i = 0; i < MAIN_COUNT; i++) row(v, i, v->sel == i, focus, tr(MAIN_ITEMS[i]), FG);
     ui_vline(RULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
@@ -298,20 +330,63 @@ static const uint8_t STANDARD_CURSOR[4][3] = {{204, 247, 255}, {136, 119, 255}, 
 static const uint8_t STANDARD_ICONS[2][THEME_BUTTONS][3] = {
     {{230, 0, 18}, {68, 184, 48}, {230, 68, 52}, {43, 133, 217}, {8, 179, 191}, {125, 125, 131}, {125, 125, 131}, {125, 125, 131}, {125, 125, 131}},
     {{230, 0, 18}, {41, 172, 56}, {230, 68, 52}, {78, 133, 249}, {32, 174, 177}, {178, 178, 187}, {178, 178, 187}, {178, 178, 187}, {178, 178, 187}}};
+#define STANDARD_DIALOG (16 / 1.5)       // corner radius, gen2ui/theme.py
 static const Theme *standard(void) {
     static Theme t;
     memcpy(t.colours, STANDARD, sizeof t.colours);
     memcpy(t.cursor, STANDARD_CURSOR, sizeof t.cursor);
     memcpy(t.icon_colours, STANDARD_ICONS, sizeof t.icon_colours);
-    t.shown_tiles = 12;
+    t.shown_tiles = 12; t.dialog = STANDARD_DIALOG; t.games[TG_SIZE] = t.games[TG_OPACITY] = t.game_width = 100; t.bar_thick = 100;
     return &t;
 }
 
-#define SHOT_W 640
+#define SHOT_W 640                       // on the themes screen
 #define SHOT_H 360
+#define BIG_W 832                        // on a page of S_DETAILS
+#define BIG_H 468
+#define PAIR_W 566                       // two of them, light and dark
+#define PAIR_H 318
+#define PAIR_GAP 28
 static Color rgb3(const uint8_t *c) { return RGB(c[0], c[1], c[2]); }
-// HOME in the theme's colours and layout, half size: a sketch, so nothing of the system is needed for it.
-static void draw_shot(const Theme *t, bool light, int x, int y) {
+static Color faint(Color c, double percent) { return (c & 0xffffff) | (uint32_t)(percent * 2.55) << 24; }
+
+// The sketches are drawn in px of a 1280 x 720 screen, y down; S() makes them as small as the picture.
+static float g_scale;
+static int S(double v) { return (int)(v * g_scale + 0.5); }
+
+// The game's card with its picture as a plain square; turned and see-through when it is not the selected one.
+static void game(const Theme *t, const uint8_t (*c)[3], int x, int y, double mx, double my, double size, bool selected) {
+    bool look = !selected && t->has_games;
+    double h = look ? size * t->games[TG_SIZE] / 100 : size, w = look ? h * t->game_width / 100 : h;
+    double alpha = look ? t->games[TG_OPACITY] : 100, turn = look ? -t->games[TG_TILT] : 0;
+    double r = t->side_round && t->ngames ? w / 2 : t->shown_tiles * w / 256;
+    float cx = x + mx * g_scale, cy = y + (my + (look ? t->game_drop : 0)) * g_scale, k = g_scale;
+    double mark = r < w / 6 ? r : w / 6;
+    if (selected) {
+        int side = S(size), left = x + S(mx - size / 2), top = y + S(my - size / 2), ring = S(10);
+        ui_rect(left, top, side, side, S(r), rgb3(c[TC_CARD]));
+        ui_rect(left + side / 3, top + side / 3, side / 3, side / 3, S(mark), rgb3(c[TC_ACCENT]));
+        ui_ring(left - ring, top - ring, side + 2 * ring, side + 2 * ring, S(r) + ring, S(6), 0, t->cursor);
+        return;
+    }
+    ui_rect_turned(cx, cy, w * k, h * k, r * k, turn, faint(rgb3(c[TC_CARD]), alpha));
+    ui_rect_turned(cx, cy, w / 3 * k, h / 3 * k, mark * k, turn, faint(rgb3(c[TC_LINE]), alpha));
+}
+
+// The button bar from (left, top), w x h.
+static void bar(const Theme *t, bool light, int x, int y, double left, double top, double w, double h, double opacity) {
+    double thin = w < h ? w : h;
+    int r = t->bar_screen ? 0 : S(thin / 2 < 46 ? thin / 2 : 46);
+    ui_rect(x + S(left), y + S(top), S(w), S(h), r, faint(rgb3(t->colours[light ? 0 : 1][TC_PLATE]), opacity));
+    if (!t->bar_border || opacity < 20) return;  // on the bar, as see-through as it is
+    const uint8_t *e = t->border_rgb[light ? 0 : 1];
+    const uint8_t all[4][3] = {{e[0], e[1], e[2]}, {e[0], e[1], e[2]}, {e[0], e[1], e[2]}, {e[0], e[1], e[2]}};
+    int th = S(t->bar_border) > 1 ? S(t->bar_border) : 1;
+    ui_ring(x + S(left), y + S(top), S(w), S(h), r, th, 0, all);
+}
+
+// HOME in the theme's colours and layout: a sketch, so nothing of the system is needed for it.
+static void draw_home(const Theme *t, bool light, int x, int y, int w, int h) {
     const uint8_t (*c)[3] = t->colours[light ? 0 : 1];
     double size = 256, gap = 14, row_y = 0, bar_x = 0, bar_y = 0, spacing = 92.5, opacity = 100, title = 24, title_y = 0, top_y = 0, inset = 0;
     if (t->has_layout) {
@@ -319,76 +394,128 @@ static void draw_shot(const Theme *t, bool light, int x, int y) {
         size = l[TL_TILE_SIZE]; gap = l[TL_TILE_GAP]; row_y = l[TL_ROW_Y]; bar_x = l[TL_BAR_X]; bar_y = l[TL_BAR_Y];
         spacing = l[TL_BAR_SPACING]; opacity = l[TL_BAR_OPACITY]; title = l[TL_TITLE_SIZE]; title_y = l[TL_TITLE_Y]; top_y = l[TL_TOP_Y]; inset = l[TL_TOP_INSET];
     }
-#define H(v) ((int)((v) / 2 + 0.5))
-    ui_clip(x, y, SHOT_W, SHOT_H);
-    ui_rect(x, y, SHOT_W, SHOT_H, 0, rgb3(c[TC_BACKGROUND]));
+    ui_rect(x, y, w, h, 0, rgb3(c[TC_BACKGROUND]));
     if (t->preview && t->has_gradient) {
         static uint8_t mixed[160 * 90 * 3];
         const uint8_t *from = t->has_from ? t->from[light ? 0 : 1] : c[TC_BACKGROUND], *to = t->gradient[light ? 0 : 1];
         for (int i = 0; i < 160 * 90 * 3; i++) mixed[i] = (from[i % 3] * (255 - t->preview[i]) + to[i % 3] * t->preview[i] + 127) / 255;
-        ui_picture(x, y, SHOT_W, SHOT_H, mixed, 160, 90, 1);
-    } else if (t->preview) ui_picture(x, y, SHOT_W, SHOT_H, t->preview, 160, 90, t->preview_strength / 100.0f);
-    double mx = 100 + size / 2, my = 328 - row_y;
-    int tiles_y = y + H(my - size / 2);
-    for (int i = 5; i; i--) {                    // the selected game is the first; the others as the theme shows them
-        double s = t->has_games ? size * t->games[TG_SIZE] / 100 : size, w = t->has_games ? s * t->game_width / 100 : s;
-        uint32_t a = t->has_games ? (uint32_t)(t->games[TG_OPACITY] * 2.55) : 255;
-        float cx = x + (mx + i * (size + gap)) / 2, cy = y + (my + (t->has_games ? t->game_drop : 0)) / 2, turn = t->has_games ? -t->games[TG_TILT] : 0;
-        float r = t->shown_tiles * w / 512;
-        ui_rect_turned(cx, cy, w / 2, s / 2, r, turn, (rgb3(c[TC_CARD]) & 0xffffff) | a << 24);
-        ui_rect_turned(cx, cy, w / 6, s / 6, r < w / 12 ? r : w / 12, turn, (rgb3(c[TC_LINE]) & 0xffffff) | a << 24);
-    }
-    int tx = x + H(mx - size / 2), side = H(size), r = H(t->shown_tiles * size / 256);
-    ui_rect(tx, tiles_y, side, side, r, rgb3(c[TC_CARD]));
-    ui_rect(tx + side / 3, tiles_y + side / 3, side / 3, side / 3, side / 6 < r ? side / 6 : r, rgb3(c[TC_ACCENT]));
-    ui_ring(tx - 5, tiles_y - 5, side + 10, side + 10, r + 5, 3, 0, t->cursor);
+        ui_picture(x, y, w, h, mixed, 160, 90, 1);
+    } else if (t->preview) ui_picture(x, y, w, h, t->preview, 160, 90, t->preview_strength / 100.0f);
+
+    double mx = 100 + size / 2, my = 328 - row_y;                // of the selected game, which is the first
+    if (t->ngames) {                                             // side bar: every game has its place
+        const Place *p = t->place, *all = &p[t->ngames];
+        mx = 640 + p->x; my = 360 - p->y; size = p->size;
+        for (int i = t->ngames - 1; i; i--) game(t, c, x, y, 640 + p[i].x, 360 - p[i].y, p[i].size, false);
+        double r = all->size * 0.34, ax = 640 + all->x, ay = 360 - all->y, q = r * 0.34;
+        ui_circle(x + ax * g_scale, y + ay * g_scale, r * g_scale, rgb3(c[TC_PLATE]));
+        for (int i = 0; i < 4; i++)
+            ui_rect(x + S(ax + (i & 1 ? q * 0.12 : -q * 1.12)), y + S(ay + (i & 2 ? q * 0.12 : -q * 1.12)), S(q), S(q), 1, rgb3(c[TC_TEXT]));
+    } else for (int i = 5; i; i--) game(t, c, x, y, mx + i * (size + gap), my, size, false);
+    game(t, c, x, y, mx, my, size, true);
     if (t->title_style != TS_HIDDEN)
-        ui_text_center(x + H(mx), tiles_y - 11,
-                       H(title), rgb3(t->title_colour ? t->title_rgb[light ? 0 : 1] : c[TC_ACCENT]), "Aa");
-    double bw = 844 + 8 * (spacing - 92.5), mid = 640 + bar_x;
-    int by = y + H(570 - bar_y);
-    Color plate = rgb3(c[TC_PLATE]);
-    double bh = (t->bar_thick ? t->bar_thick : 100) * .92, px = mid - bw / 2, py = (by - y) * 2 - bh / 2;
-    int pr = H(bh / 2) < 23 ? H(bh / 2) : 23;
-    if (t->bar_screen) { px = 0; bw = 1280; pr = 0; }
-    ui_rect(x + H(px), y + H(py), H(bw), H(bh), pr, (plate & 0xffffff) | (uint32_t)(opacity * 2.55) << 24);
-    if (t->bar_border) {                         // on the bar, as see-through as it is
-        const uint8_t *e = t->border_rgb[light ? 0 : 1];
-        const uint8_t all[4][3] = {{e[0], e[1], e[2]}, {e[0], e[1], e[2]}, {e[0], e[1], e[2]}, {e[0], e[1], e[2]}};
-        int th = t->bar_border > 2 ? (int)(t->bar_border / 2 + .5) : 1;
-        if (opacity < 20) th = 0;
-        if (t->bar_screen && th) { ui_rect(x, y + H(py), SHOT_W, th, 0, rgb3(e)); ui_rect(x, y + H(py) + H(bh) - th, SHOT_W, th, 0, rgb3(e)); }
-        else if (th) ui_ring(x + H(px), y + H(py), H(bw), H(bh), pr, th, 0, all);
-    }
-    for (int i = 0; i < THEME_BUTTONS; i++) {
-        int bx = x + H(mid + (i - 4) * spacing);
-        ui_rect(bx - 9, by - 9, 18, 18, 6, rgb3(t->icon_colours[light ? 0 : 1][i]));
+        ui_text_center(x + S(mx), y + S(my - size / 2 - 22 - title_y), S(title), rgb3(t->title_colour ? t->title_rgb[light ? 0 : 1] : c[TC_ACCENT]), "Aa");
+
+    double thick = t->bar_thick ? t->bar_thick : 100;
+    if (t->ngames) {                                             // gen2ui/patches/home_columns.py
+        double k = 0.62, bx = t->side_right ? 1220 : 60, by = 360 - t->side_middle, bw = thick * k, bh = 8 * t->side_step + 62;
+        double left = bx - bw / 2, top = by - bh / 2;
+        if (t->bar_screen) { bw = 60 + bw / 2; bh = 720; top = 0; if (!t->side_right) left = 0; }
+        bar(t, light, x, y, left, top, bw, bh, opacity);
+        for (int i = 0; i < THEME_BUTTONS; i++)
+            ui_rect(x + S(bx) - S(13), y + S(by + (i - 4) * t->side_step) - S(13), 2 * S(13), 2 * S(13), S(8), rgb3(t->icon_colours[light ? 0 : 1][i]));
+    } else {
+        double bw = 844 + 8 * (spacing - 92.5), mid = 640 + bar_x, by = 570 - bar_y, bh = thick * .92;
+        bar(t, light, x, y, t->bar_screen ? 0 : mid - bw / 2, by - bh / 2, t->bar_screen ? 1280 : bw, bh, opacity);
+        for (int i = 0; i < THEME_BUTTONS; i++)
+            ui_rect(x + S(mid + (i - 4) * spacing) - S(18), y + S(by) - S(18), 2 * S(18), 2 * S(18), S(12), rgb3(t->icon_colours[light ? 0 : 1][i]));
     }
     // the console draws these last
-    int fx = x + H(90 + inset), fy = y + H(62 - top_y);
-    ui_circle(fx, fy, 15, rgb3(c[TC_CARD]));
-    ui_circle(fx, fy, 11, rgb3(c[TC_ACCENT]));
-    int cy = y + H(62 - top_y);
-    ui_text_right(x + SHOT_W - H(130 + inset), cy + 5, 14, rgb3(c[TC_TEXT]), "12:00");
-    ui_rect(x + SHOT_W - H(116 + inset), cy - 5, 18, 10, 3, rgb3(c[TC_TEXT]));
-    ui_hline(x + 15, y + H(646), SHOT_W - 30, 1, rgb3(c[TC_LINE]), 40);
-    ui_text_right(x + SHOT_W - 30, y + H(690), 11, rgb3(c[TC_TEXT]), "OK");
-    ui_text_right(x + SHOT_W - 60, y + H(690), 11, rgb3(c[TC_SUBTEXT]), "+");
-#undef H
-    ui_clip(0, 0, 0, 0);
+    int cy = y + S(62 - top_y);
+    ui_circle(x + S(90 + inset), cy, 30 * g_scale, rgb3(c[TC_CARD]));
+    ui_circle(x + S(90 + inset), cy, 22 * g_scale, rgb3(c[TC_ACCENT]));
+    ui_text_right(x + w - S(130 + inset), cy + S(10), S(28), rgb3(c[TC_TEXT]), "12:00");
+    ui_rect(x + w - S(116 + inset), cy - S(10), S(36), S(20), S(6), rgb3(c[TC_TEXT]));
+    ui_hline(x + S(30), y + S(646), w - S(60), 1, rgb3(c[TC_LINE]), S(80));
+    ui_text_right(x + w - S(60), y + S(690), S(22), rgb3(c[TC_TEXT]), "OK");
+    ui_text_right(x + w - S(120), y + S(690), S(22), rgb3(c[TC_SUBTEXT]), "+");
 }
 
-// Drawn once for each theme, then copied: the picture is the slow part of the screen.
-static void shot(const View *v, const Theme *t, int x, int y) {
-    static uint32_t kept[SHOT_W * SHOT_H];
-    static const Library *lib; static int row = -1, n; static bool light; static const void *entries;
-    if (row != v->tsel || light != v->light || lib != v->lib || n != v->lib->n || entries != v->lib->e) {
-        draw_shot(t, v->light, x, y);
-        ui_grab(x, y, SHOT_W, SHOT_H, kept);
-        row = v->tsel; light = v->light; lib = v->lib; n = v->lib->n; entries = v->lib->e;
+// A list like System Settings, which has the theme's colours but not its picture.
+static void draw_list(const Theme *t, bool light, int x, int y, int w, int h) {
+    const uint8_t (*c)[3] = t->colours[light ? 0 : 1];
+    Color text = rgb3(c[TC_TEXT]), sub = rgb3(c[TC_SUBTEXT]), line = rgb3(c[TC_LINE]), accent = rgb3(c[TC_ACCENT]);
+    ui_rect(x, y, w, h, 0, rgb3(c[TC_BACKGROUND]));
+    ui_text(x + S(60), y + S(62), S(32), text, tr(T_PN_SETTINGS));
+    ui_hline(x + S(30), y + S(88), w - S(60), 1, line, 0);
+    static const TextId LEFT[] = {T_PN_USER, T_PN_LOCK, T_PN_NOTIFY, T_PN_CONTROLLER, T_PN_KEYBOARD, T_PN_ALBUM};
+    for (int i = 0; i < 6; i++) {
+        int ry = y + S(120 + i * 82), rh = S(70);
+        if (i == 1) {
+            ui_rect(x + S(50), ry, S(390), rh, S(8), rgb3(c[TC_SELECT]));
+            ui_ring(x + S(50) - S(8), ry - S(8), S(390) + 2 * S(8), rh + 2 * S(8), S(16), S(6), 0, t->cursor);
+        }
+        ui_text_fit(x + S(76), ry + S(45), S(28), i == 1 ? accent : text, tr(LEFT[i]), S(345));
     }
-    ui_put(x, y, SHOT_W, SHOT_H, kept);
-    ui_frame(x - 1, y - 1, SHOT_W + 2, SHOT_H + 2, 0, 1, LINE);
+    ui_vline(x + S(480), y + S(108), S(520), 1, line);
+    static const TextId RIGHT[] = {T_PN_QUICK, T_PN_ICONS, T_PN_POWER, T_PN_OTHER};
+    for (int i = 0; i < 4; i++) {
+        int ry = y + S(130 + i * 100);
+        ui_text_fit(x + S(530), ry + S(50), S(28), text, tr(RIGHT[i]), S(530));
+        if (i % 2) ui_text_right(x + w - S(80), ry + S(50), S(26), sub, "12:00");
+        else {
+            ui_rect(x + w - S(80) - S(64), ry + S(22), S(64), S(36), S(18), i ? line : accent);
+            ui_circle(x + w - S(80) - S(i ? 46 : 18), ry + S(22) + S(36) / 2.0f, S(26) / 2.0f, RGB(255, 255, 255));
+        }
+        ui_hline(x + S(530), ry + S(86), w - S(610), 1, line, 0);
+    }
+    ui_hline(x + S(30), y + S(646), w - S(60), 1, line, S(80));
+    ui_text_right(x + w - S(60), y + S(690), S(26), text, tr(T_HINT_BACK));
+}
+
+// A question over that list.
+static void draw_dialog(const Theme *t, bool light, int x, int y, int w, int h) {
+    const uint8_t (*c)[3] = t->colours[light ? 0 : 1];
+    draw_list(t, light, x, y, w, h);
+    ui_rect(x, y, w, h, 0, RGBA(0, 0, 0, light ? 115 : 153));
+    int dw = S(770), dh = S(320), dx = x + (w - dw) / 2, dy = y + (h - dh) / 2, by = dy + dh - S(90);
+    ui_rect(dx, dy, dw, dh, S((t->has_dialog ? t->dialog : STANDARD_DIALOG)), rgb3(c[TC_DIALOG]));
+    ui_text_center(x + w / 2, dy + S(110), S(32), rgb3(c[TC_TEXT]), tr(T_BTN_INSTALL));
+    ui_text_center(x + w / 2, dy + S(160), S(24), rgb3(c[TC_SUBTEXT]), "Gen2 UI");
+    ui_hline(dx, by, dw, 1, rgb3(c[TC_LINE]), 0);
+    ui_vline(x + w / 2, by, S(90), 1, rgb3(c[TC_LINE]));
+    int bx = x + w / 2 + S(16), bw = dw / 2 - 2 * S(16), bh = S(58);
+    ui_rect(bx, by + S(16), bw, bh, S(8), rgb3(c[TC_SELECT]));
+    ui_ring(bx - S(8), by + S(16) - S(8), bw + 2 * S(8), bh + 2 * S(8), S(16), S(6), 0, t->cursor);
+    ui_text_center(x + w / 2 - dw / 4, by + S(55), S(28), rgb3(c[TC_TEXT]), tr(T_BTN_CANCEL));
+    ui_text_center(bx + bw / 2, by + S(55), S(28), rgb3(c[TC_ACCENT]), tr(T_BTN_OK));
+}
+
+typedef void (*Draw)(const Theme *t, bool light, int x, int y, int w, int h);
+static void sketch(Draw draw, const Theme *t, bool light, int x, int y, int w, int h) {
+    g_scale = w / 1280.0f;
+    ui_clip(x, y, w, h);
+    draw(t, light, x, y, w, h);
+    ui_clip(0, 0, 0, 0);
+    ui_frame(x - 1, y - 1, w + 2, h + 2, 0, 1, LINE);
+}
+
+// Drawn once for each theme and page, then copied: the pictures are the slow part of a screen.
+#define THEME_TOO_NEW "the theme needs a newer version of this app"      // theme_parse
+#define PAGE_NONE -1                     // the themes screen
+static void shot(const View *v, const Theme *t, int page, int x, int y) {
+    static uint32_t kept[(BIG_W + 2) * (BIG_H + 2)];
+    static struct { const Library *lib; unsigned serial; int row, page; bool light; Lang lang; } was = {.row = -1};
+    bool two = page == PAGE_SETTINGS || page == PAGE_DIALOG, big = page != PAGE_NONE && !two;
+    int w = two ? 2 * PAIR_W + PAIR_GAP : big ? BIG_W : SHOT_W, h = two ? PAIR_H : big ? BIG_H : SHOT_H;
+    _Static_assert((2 * PAIR_W + PAIR_GAP + 2) * (PAIR_H + 2) <= sizeof kept / sizeof *kept, "kept is too small");
+    if (was.row != v->tsel || was.page != page || was.light != v->light || was.lib != v->lib || was.serial != v->lib->serial || was.lang != i18n_get()) {
+        if (two) for (int i = 0; i < 2; i++) sketch(page == PAGE_SETTINGS ? draw_list : draw_dialog, t, !i, x + i * (PAIR_W + PAIR_GAP), y, PAIR_W, PAIR_H);
+        else sketch(draw_home, t, big ? page == PAGE_HOME_LIGHT : v->light, x, y, w, h);
+        ui_grab(x - 1, y - 1, w + 2, h + 2, kept);
+        was.lib = v->lib; was.serial = v->lib->serial; was.row = v->tsel; was.page = page; was.light = v->light; was.lang = i18n_get();
+    }
+    ui_put(x - 1, y - 1, w + 2, h + 2, kept);
 }
 
 const char *screens_theme_name(const View *v) { return v->tsel ? v->lib->e[v->tsel - 1].t.name : tr(T_TH_STANDARD); }
@@ -399,9 +526,11 @@ static bool is_installed(const View *v, int row) {
 }
 
 static void themes_screen(const View *v, bool focus) {
-    header(tr(T_TITLE_THEMES));
-    int n = v->lib->n + 1, first = list_first(v->tsel);
-    for (int i = first; i < n && i < first + 7; i++) {
+    int n = v->lib->n + 1, first = screens_top(v, S_THEMES);
+    char at[32];
+    snprintf(at, sizeof at, "%d / %d", v->tsel + 1, n);
+    header(tr(T_TITLE_THEMES), at);
+    for (int i = first; i < n && i < first + LIST_ROWS; i++) {
         const LibTheme *e = i ? &v->lib->e[i - 1] : NULL;
         row(v, i - first, v->tsel == i, focus, e ? e->t.name : tr(T_TH_STANDARD), e && e->why ? SUB : FG);
         if (is_installed(v, i)) ui_circle(LIST_X + LIST_W - 18, row_y(i - first) + ROW_H / 2, 5, ACCENT);
@@ -411,11 +540,11 @@ static void themes_screen(const View *v, bool focus) {
     const LibTheme *e = v->tsel ? &v->lib->e[v->tsel - 1] : NULL;
     int x = PANE_X + (PANE_R - PANE_X - SHOT_W) / 2, y = 118;
     bool good = !e || !e->why;
-    if (good) shot(v, e ? &e->t : standard(), x, y);
+    if (good) shot(v, e ? &e->t : standard(), PAGE_NONE, x, y);
     else {
-        ui_text(PANE_X, 152, 30, FG, e->file);
-        pane_text(PANE_X, 200, WARN, tr(T_TH_BROKEN), PANE_TEXT_W);
-        pane_text(PANE_X, 240, SUB, tr_msg(e->why), PANE_TEXT_W);
+        ui_text_fit(PANE_X, 152, 30, FG, e->file, PANE_R - PANE_X);
+        pane_text(PANE_X, 200, WARN, tr_msg(e->why), PANE_TEXT_W);
+        pane_text(PANE_X, 300, SUB, tr(!strcmp(e->why, THEME_TOO_NEW) ? T_TH_TOO_NEW_HELP : T_TH_BROKEN_HELP), PANE_TEXT_W);
     }
     if (good) {
         const char *now = is_installed(v, v->tsel) ? tr(T_TH_NOW) : "";
@@ -428,17 +557,129 @@ static void themes_screen(const View *v, bool focus) {
         ui_text_fit(x, y + SHOT_H + 88, 22, SUB, by, SHOT_W);
         if (!v->lib->n) pane_text(x, y + SHOT_H + 90, SUB, tr(T_TH_EMPTY), SHOT_W);
     }
-    Hint h[4];
+    Hint h[5];
     int k = 0;
     if (e && !e->built_in) h[k++] = (Hint){'X', tr(T_HINT_DELETE)};
-    if (good) { h[k++] = (Hint){'Y', tr(T_HINT_SCREENS)}; h[k++] = (Hint){'A', tr(T_HINT_INSTALL)}; }
+    if (good) { h[k++] = (Hint){'-', tr(T_HINT_PARTS)}; h[k++] = (Hint){'Y', tr(T_TITLE_CONTENTS)}; h[k++] = (Hint){'A', tr(T_HINT_INSTALL)}; }
     h[k++] = (Hint){'B', tr(T_HINT_BACK)};
     footer(h, k, NULL);
 }
 
+// ---- what is in a theme ----
+static void also(char *out, size_t cap, const char *fmt, int n) {      // "a", then "a · b"
+    char one[96];
+    snprintf(one, sizeof one, fmt, n);
+    size_t o = strlen(out);
+    snprintf(out + o, cap - o, "%s%s", o ? " \xc2\xb7 " : "", one);
+}
+
+#define FACTS 11
+static void overview(const View *v, const LibTheme *e, const Theme *t) {
+    const TextId label[FACTS] = {T_F_AUTHOR, T_F_FILE, T_F_BACKGROUND, T_F_CORNERS, T_F_CURSOR, T_F_ICONS, T_F_TITLES, T_F_GAMES, T_F_BAR, T_F_PLACES, T_F_STARTUP};
+    char val[FACTS][160] = {""};
+    bool own[FACTS] = {false};                   // not the standard look
+    snprintf(val[0], sizeof *val, "%s", t->author[0] ? t->author : "\xe2\x80\x93");
+    if (!e) snprintf(val[1], sizeof *val, "\xe2\x80\x93");
+    else if (e->built_in) snprintf(val[1], sizeof *val, "%s", tr(T_TH_BUILT_IN));
+    else snprintf(val[1], sizeof *val, "%s \xc2\xb7 %u KB", e->file, (unsigned)((e->size + 1023) / 1024));
+    snprintf(val[2], sizeof *val, "%s", tr(t->has_gradient ? T_V_GRADIENT : t->preview ? T_V_PICTURE : T_V_ONE_COLOUR));
+    own[2] = t->preview != NULL;
+    double dialog = t->has_dialog ? t->dialog : STANDARD_DIALOG;
+    snprintf(val[3], sizeof *val, tr(T_V_CORNERS), (int)(t->shown_tiles + 0.5), (int)(dialog + 0.5));
+    own[3] = t->has_tiles || t->has_dialog;
+    if ((own[4] = e && e->own_cursor)) snprintf(val[4], sizeof *val, "%s", tr(T_V_OWN_COLOURS));
+    int shapes = 0, colours = 0, moves = 0, any = 0;
+    for (int i = 0; i < THEME_BUTTONS; i++) {    // a button's own movement is the one with its number (custom_icon.PRESS)
+        bool s = e && (e->shapes & 1 << i), c = t->icon_colour[i], m = t->has_buttons && t->press[i] != i;
+        shapes += s; colours += c; moves += m; any += s || c || m || (t->has_buttons && t->icon_size[i] != 40);
+    }
+    if ((own[5] = any)) {
+        also(val[5], sizeof *val, tr(T_V_ICONS), any);
+        if (shapes) also(val[5], sizeof *val, tr(T_V_SHAPES), shapes);
+        if (colours) also(val[5], sizeof *val, tr(T_V_COLOURS), colours);
+        if (moves) also(val[5], sizeof *val, tr(T_V_MOVES), moves);
+    }
+    static const TextId STYLE[TS_COUNT] = {T_TH_STANDARD, T_V_BOLD, T_V_SLANTED, T_V_WIDE, T_V_NARROW, T_V_SPACED, T_V_HIDDEN};
+    if (t->title_style) snprintf(val[6], sizeof *val, "%s", tr(STYLE[t->title_style]));
+    if (t->title_colour && t->title_style != TS_HIDDEN) also(val[6], sizeof *val, tr(T_V_OWN_COLOUR), 0);
+    own[6] = val[6][0];
+    if (t->has_games) {
+        if (t->games[TG_SIZE] != 100) also(val[7], sizeof *val, tr(T_V_SIZE), (int)(t->games[TG_SIZE] + 0.5));
+        if (t->game_width != 100) also(val[7], sizeof *val, tr(T_V_NARROWER), 0);
+        if (t->games[TG_OPACITY] != 100) also(val[7], sizeof *val, tr(T_V_SEE_THROUGH), 100 - (int)(t->games[TG_OPACITY] + 0.5));
+        if (t->games[TG_TILT]) also(val[7], sizeof *val, tr(T_V_TILTED), 0);
+        if (t->game_move) also(val[7], sizeof *val, tr(T_V_ANIMATED), 0);
+    }
+    own[7] = val[7][0];
+    if (t->bar_screen) also(val[8], sizeof *val, tr(T_V_BAR_SCREEN), 0);
+    if (t->bar_thick && t->bar_thick != 100) also(val[8], sizeof *val, tr(t->bar_thick > 100 ? T_V_THICKER : T_V_THINNER), 0);
+    if (t->bar_border) also(val[8], sizeof *val, tr(T_V_BORDER), 0);
+    if (t->no_names) also(val[8], sizeof *val, tr(T_V_NO_NAMES), 0);
+    if (t->has_layout && t->layout[TL_BAR_OPACITY] < 100) also(val[8], sizeof *val, tr(T_V_SEE_THROUGH), 100 - (int)(t->layout[TL_BAR_OPACITY] + 0.5));
+    own[8] = val[8][0];
+    if ((own[9] = t->ngames)) snprintf(val[9], sizeof *val, tr(t->side_right ? T_V_SIDE_RIGHT : T_V_SIDE_LEFT), t->ngames);
+    else if ((own[9] = t->has_layout)) snprintf(val[9], sizeof *val, "%s", tr(T_V_MOVED));
+    static const TextId SPLASH[SPLASH_COUNT] = {T_SP_HEKATE, T_SP_ATMOSPHERE, T_SP_LOGO};
+    for (int i = 0; i < SPLASH_COUNT; i++) if (e && e->splashes & 1 << i) also(val[10], sizeof *val, tr(SPLASH[i]), 0);
+    own[10] = val[10][0];
+
+    int x = LIST_X, r = 772, y = 160, step = 42;
+    ui_rect(x, y, r - x, FACTS * step, 14, PLATE);
+    for (int i = 0; i < FACTS; i++) {
+        int ry = y + i * step, w = ui_text_width(20, tr(label[i])) + 24, room = r - x - 48 - w;
+        const char *s = val[i][0] ? val[i] : tr(T_TH_STANDARD);
+        int tw = ui_text_width(20, s);
+        if (i) ui_hline(x + 24, ry, r - x - 48, 1, LINE, 0);
+        ui_text(x + 24, ry + 29, 20, FG, tr(label[i]));
+        ui_text_fit(r - 24 - (tw < room ? tw : room), ry + 29, 20, own[i] ? ACCENT : SUB, s, room);
+    }
+
+    // the ten colours, and the icons' in the cursor's ring; light, then dark
+    int cx = 808, cw = PANE_R - cx;
+    for (int b = 0; b < 2; b++) {
+        int by = 160 + b * 236;
+        ui_text(cx, by + 20, 20, FG, tr(b ? T_DARK : T_LIGHT));
+        ui_rect(cx, by + 36, cw, 100, 14, rgb3(t->colours[b][TC_BACKGROUND]));
+        ui_frame(cx, by + 36, cw, 100, 14, 1, LINE);
+        for (int i = 1; i < TC_COUNT; i++) {     // the background is what they are on
+            int k = i - 1, sx = cx + 22 + k * (cw - 44 - 34) / 8;
+            ui_circle(sx + 17, by + 86, 18, LINE);
+            ui_circle(sx + 17, by + 86, 17, rgb3(t->colours[b][i]));
+        }
+        ui_rect(cx + 6, by + 160, cw - 12, 48, 12, rgb3(t->colours[b][TC_PLATE]));
+        ui_ring(cx, by + 154, cw, 60, 18, 4, 0, t->cursor);
+        for (int i = 0; i < THEME_BUTTONS; i++) ui_rect(cx + 28 + i * (cw - 56 - 22) / 8, by + 173, 22, 22, 7, rgb3(t->icon_colours[b][i]));
+    }
+}
+
+static void details_screen(const View *v) {
+    const LibTheme *e = v->tsel ? &v->lib->e[v->tsel - 1] : NULL;
+    const Theme *t = e ? &e->t : standard();
+    header(tr(T_TITLE_CONTENTS), screens_theme_name(v));
+    static const TextId NAME[DETAIL_PAGES] = {T_PAGE_OVERVIEW, T_PAGE_HOME_LIGHT, T_PAGE_HOME_DARK, T_PN_SETTINGS, T_PAGE_DIALOG};
+    int total = 36 * (DETAIL_PAGES - 1);
+    for (int i = 0; i < DETAIL_PAGES; i++) total += ui_text_width(22, tr(NAME[i]));
+    for (int i = 0, x = (UI_W - total) / 2; i < DETAIL_PAGES; i++) {
+        int w = ui_text_width(22, tr(NAME[i]));
+        ui_text(x, 126, 22, i == v->page ? ACCENT : SUB, tr(NAME[i]));
+        if (i == v->page) ui_rect(x, 136, w, 3, 1, ACCENT);
+        touchable(x - 18, 92, w + 36, 56, '1' + i);
+        x += w + 36;
+    }
+    if (v->page == PAGE_OVERVIEW) overview(v, e, t);
+    else if (v->page <= PAGE_HOME_DARK) shot(v, t, v->page, (UI_W - BIG_W) / 2, 160);
+    else {
+        int x = (UI_W - 2 * PAIR_W - PAIR_GAP) / 2, y = 210;
+        shot(v, t, v->page, x, y);
+        for (int i = 0; i < 2; i++) ui_text_center(x + PAIR_W / 2 + i * (PAIR_W + PAIR_GAP), y + PAIR_H + 40, 22, SUB, tr(i ? T_DARK : T_LIGHT));
+    }
+    Hint h[] = {{'L', tr(T_HINT_PAGE)}, {'-', tr(T_HINT_PARTS)}, {'A', tr(T_HINT_INSTALL)}, {'B', tr(T_HINT_BACK)}};
+    footer(h, 4, NULL);
+}
+
 // ---- receiving over the network or USB ----
 static void receive_screen(const View *v) {
-    header(tr(T_TITLE_RECEIVE));
+    header(tr(T_TITLE_RECEIVE), NULL);
     int x = 200, r = UI_W - 200;
     char got[16], last[256] = "\xe2\x80\x93";
     snprintf(got, sizeof got, "%d", v->rx_got);
@@ -453,15 +694,17 @@ static void receive_screen(const View *v) {
                     v->rx_got ? ACCENT : SUB, refused ? WARN : SUB};
     table(x, 286, r, 4, labels, vals, cols);
     pane_text(x, 560, SUB, tr(T_RX_FOLDER), r - x);
-    Hint h[] = {{'A', tr(T_HINT_THEMES)}, {'B', tr(T_HINT_BACK)}};
+    Hint h[] = {{'A', tr(v->rx_got ? T_HINT_SHOW : T_HINT_THEMES)}, {'B', tr(T_HINT_BACK)}};
     footer(h, 2, NULL);
 }
 
 static void backups_screen(const View *v, bool focus) {
-    header(tr(T_TITLE_BACKUPS));
-    int first = list_first(v->backup_sel);
+    char at[32];
+    snprintf(at, sizeof at, "%d / %d", v->backup_sel + 1, v->nbackups);
+    header(tr(T_TITLE_BACKUPS), v->nbackups > LIST_ROWS ? at : NULL);
+    int first = screens_top(v, S_BACKUPS);
     char s[40];
-    for (int i = first; i < v->nbackups && i < first + 7; i++) {
+    for (int i = first; i < v->nbackups && i < first + LIST_ROWS; i++) {
         pretty_stamp(v->backups[i], s, sizeof s);
         row(v, i - first, v->backup_sel == i, focus, s, FG);
     }
@@ -597,7 +840,10 @@ static const char *dlg_text(const View *v) {
     wrap_even(v->message ? v->message : "", 24, DLG_TEXT_W, buf, sizeof buf);
     return buf;
 }
-static int dlg_h(const View *v) { return 64 + lines(dlg_text(v)) * 36 + 40 + DLG_BTN_H; }
+// The install dialog can have a switch between its text and its buttons (Y).
+#define DLG_SWITCH_H 80
+static bool dlg_switch(const View *v) { return v->screen == S_CONFIRM_INSTALL && v->ask_startup; }
+static int dlg_h(const View *v) { return 64 + lines(dlg_text(v)) * 36 + 40 + (dlg_switch(v) ? DLG_SWITCH_H : 0) + DLG_BTN_H; }
 static int dlg_y(const View *v) { return (UI_H - dlg_h(v)) / 2; }
 static bool two_buttons(Screen s) { return (s >= S_CONFIRM_INSTALL && s <= S_CONFIRM_THEME_DELETE) || s == S_DISCLAIMER; }
 
@@ -606,6 +852,18 @@ static void dialog(const View *v) {
     ui_rect(x, y, DLG_W, h, 21, DIALOG);
     paragraph(UI_W / 2, y + 64 + 10, 24, 36, v->screen == S_ERROR ? BAD : FG, dlg_text(v), true);
     int by = y + h - DLG_BTN_H;
+    if (dlg_switch(v)) {
+        int sx = x + 40, sy = by - DLG_SWITCH_H - 8, sw = DLG_W - 80, sh = 64;
+        ui_rect(sx, sy, sw, sh, 14, PLATE);
+        static const TextId NAME[SPLASH_COUNT] = {T_SP_HEKATE, T_SP_ATMOSPHERE, T_SP_LOGO};
+        char names[128] = "";
+        for (int i = 0; i < SPLASH_COUNT; i++) if (v->lib->e[v->tsel - 1].splashes & 1 << i) also(names, sizeof names, tr(NAME[i]), 0);
+        ui_button_glyph(sx + 22, sy + 41, 26, 'Y', FG, PLATE);
+        ui_text(sx + 62, sy + 29, 22, FG, tr(T_PN_STARTUP));
+        ui_text(sx + 62, sy + 52, 18, SUB, names);
+        toggle(sx + sw - 24 - 52, sy + 17, v->parts & PART_BIT(PART_STARTUP));
+        touchable(sx, sy, sw, sh, 'Y');
+    }
     ui_hline(x, by, DLG_W, 1, LINE, 0);
     if (two_buttons(v->screen)) {
         const char *ok[] = {tr(T_BTN_INSTALL), tr(T_BTN_REMOVE), tr(T_BTN_RESTORE), tr(T_BTN_DELETE), tr(T_BTN_DELETE)};
@@ -661,7 +919,7 @@ static void splash_screen(const View *v) {
 
 static void progress_screen(const View *v) {
     if (v->splash) { splash_screen(v); return; }
-    header(tr(T_APP));
+    header(tr(T_APP), NULL);
     int w = 640, x = (UI_W - w) / 2, y = 344;
     ui_text_center(UI_W / 2, 300, 28, FG, v->ptitle ? v->ptitle : "");
     // successor meter: rounded frame (border 3 successor px), accent track inside
@@ -682,8 +940,7 @@ Screen screens_under(const View *v, Screen s) {
     switch (s) {
     case S_CONFIRM_RESTORE: case S_CONFIRM_DELETE: return S_BACKUPS;
     case S_CONFIRM_THEME_DELETE: return S_THEMES;
-    case S_CONFIRM_INSTALL: return v->from_parts ? S_PARTS : S_THEMES;
-    case S_INFO: return S_PARTS;
+    case S_CONFIRM_INSTALL: case S_INFO: return v->from;
     case S_RESTART: case S_ERROR: case S_DISCLAIMER: return S_PROGRESS;
     default: return S_MAIN;
     }
@@ -693,12 +950,14 @@ void screens_draw(const View *v) {
     P = v->light ? &LIGHT : &DARK;
     ui_text_background(BG);
     ui_clear(BG);
+    g_ntouch = 0;
     switch (v->screen) {
     case S_MAIN: main_screen(v, true); break;
     case S_THEMES: themes_screen(v, true); break;
     case S_RECEIVE: receive_screen(v); break;
     case S_BACKUPS: backups_screen(v, true); break;
     case S_PARTS: parts_screen(v, true); break;
+    case S_DETAILS: details_screen(v); break;
     case S_PROGRESS: progress_screen(v); break;
     default: {                                                // dialogs
         Screen u = screens_under(v, v->screen);
@@ -706,9 +965,11 @@ void screens_draw(const View *v) {
         else if (u == S_THEMES) themes_screen(v, false);
         else if (u == S_BACKUPS) backups_screen(v, false);
         else if (u == S_PARTS) parts_screen(v, false);
+        else if (u == S_DETAILS) details_screen(v);
         else if (v->splash) splash_screen(v);
-        else header(tr(T_APP));
+        else header(tr(T_APP), NULL);
         ui_dim(P->dim);
+        g_ntouch = 0;                                         // the hints below are covered
         if (v->screen == S_LANG) lang_dialog(v); else dialog(v);
     }
     }
@@ -716,14 +977,14 @@ void screens_draw(const View *v) {
 
 int screens_hit(const View *v, int x, int y) {
     if (v->screen == S_MAIN || v->screen == S_THEMES || v->screen == S_BACKUPS || v->screen == S_PARTS) {
-        int first = v->screen == S_THEMES ? list_first(v->tsel) : v->screen == S_BACKUPS ? list_first(v->backup_sel) : v->screen == S_PARTS ? parts_first(v) : 0;
+        int first = screens_top(v, v->screen);
         int total = v->screen == S_MAIN ? MAIN_COUNT : v->screen == S_THEMES ? v->lib->n + 1 : v->screen == S_BACKUPS ? v->nbackups : screens_parts_count(v);
         int w = v->screen == S_PARTS ? PL_W : LIST_W;
-        for (int i = 0; i < 7 && first + i < total; i++)
+        for (int i = 0; i < LIST_ROWS && first + i < total; i++)
             if (x >= LIST_X && x < LIST_X + w && y >= row_y(i) && y < row_y(i) + ROW_H) return first + i;
         return -1;
     }
-    if (v->screen == S_PROGRESS || v->screen == S_RECEIVE) return -1;
+    if (v->screen == S_PROGRESS || v->screen == S_RECEIVE || v->screen == S_DETAILS) return -1;
     if (v->screen == S_LANG) {
         int x0 = (UI_W - DLG_W) / 2 + 24;
         for (int i = 0; i < LANG_ROWS; i++)

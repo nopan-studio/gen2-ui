@@ -12,15 +12,17 @@
 
 typedef enum {
     S_MAIN, S_THEMES, S_BACKUPS, S_PARTS,                    // list screens
+    S_DETAILS,                                               // what is in the chosen theme, in DETAIL_PAGES pages
     S_RECEIVE,
     S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_CONFIRM_RESTORE, S_CONFIRM_DELETE, S_CONFIRM_THEME_DELETE,   // two-button dialogs
-    S_PROGRESS, S_RESTART, S_ERROR, S_INFO, S_ABOUT, S_LANG, S_DISCLAIMER          // one-button dialogs (S_INFO: a note on the parts screen)
+    S_PROGRESS, S_RESTART, S_ERROR, S_INFO, S_ABOUT, S_LANG, S_DISCLAIMER          // one-button dialogs (S_INFO: a note on the screen `from`)
 } Screen;
 
 // Every row opens the next step (a screen or a confirmation); About is Y, Exit is +.
 enum { MAIN_THEMES, MAIN_RECEIVE, MAIN_RESTORE, MAIN_REMOVE, MAIN_COUNT };
 // rows of the parts screen besides the parts themselves
 enum { ITEM_NS2 = 100, ITEM_INSTALL = 101 };
+enum { PAGE_OVERVIEW, PAGE_HOME_LIGHT, PAGE_HOME_DARK, PAGE_SETTINGS, PAGE_DIALOG, DETAIL_PAGES };
 enum { RX_WAITING, RX_CONNECTED, RX_FAILED };
 enum { STATE_SHOWN_NONE, STATE_SHOWN_BASIC, STATE_SHOWN_OTHER };
 
@@ -37,7 +39,9 @@ typedef struct {
     const char *rx_address;          // the console's on the network, "" without one
     bool rx_net_failed;
     const char *rx_last, *rx_why;    // the last file, and why it was refused (NULL or "" when it was not)
-    bool from_parts;                 // the install dialog was opened on the parts screen, not on the themes
+    Screen from;                     // where the install dialog or the note was opened
+    int page;                        // of S_DETAILS
+    int top[S_PARTS + 1];            // first row shown in each list (screens_top)
     int dsel;                        // dialog button: 0 = cancel (left), 1 = confirm (right)
     const char *fw;                  // "23.5.0"
     bool fw_ok;
@@ -56,6 +60,7 @@ typedef struct {
     int lang_choice;                 // 0 = same as the console, else Lang + 1
     int lang_system;                 // Lang of the console's system language
     int lsel;                        // language picker row (0 = same as the console)
+    bool ask_startup;                // the install dialog has a switch for the start-up pictures (PART_STARTUP in parts)
     bool splash;                     // start-up: the progress screen is the splash (logo, name, version)
 } View;
 
@@ -66,9 +71,18 @@ void screens_ns2_text(const View *v, char *out, size_t n);
 int screens_hit(const View *v, int x, int y);
 // Name shown for the chosen theme (themes screen row).
 const char *screens_theme_name(const View *v);
-// Parts screen rows: the layout parts, the Pro parts (or a status row) when v->pro, Install.
+// Does the chosen theme have start-up pictures?
+bool screens_has_startup(const View *v);
+// Parts screen rows: the layout parts, the start-up pictures when the theme has some, the Pro parts (or a status row) when v->pro, Install.
 int screens_parts_count(const View *v);
 int screens_parts_item(const View *v, int row);   // PART_* or ITEM_*
+// The first row a list shows: the one it had, moved as little as needed to show the chosen row.
+#define LIST_ROWS 7                      // rows on the screen
+int screens_top(const View *v, Screen s);
+// Touch: the button whose hint is under (x, y) ('A', 'X', '+', ...; '1'.. for a page of S_DETAILS), or 0.
+char screens_hit_button(int x, int y);
+// Name of the installed theme.
+const char *screens_installed_name(const View *v);
 // Screen a dialog sits on.
 Screen screens_under(const View *v, Screen s);
 #define LANG_ROWS 6                      // language picker: same as the console, English, 简体中文, 日本語, Deutsch, Français

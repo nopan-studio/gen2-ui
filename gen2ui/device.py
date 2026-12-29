@@ -19,6 +19,9 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     RADT RADD   f64 corner radius of the tiles / the dialogs
     CURS        u16 frames of a turn, u8 own colours, the eight still colours (RGBA), the rainbow texture
                 (64 x 64 BC3), the FLVC block of the overlay's cursors
+    COLS        side bar, before LAYO: u8 flags (1 bar on the right, 2 games are circles), u8 number of games, f64 from
+                button to button, f64 height of the middle button, then f64 x, y, size of each game and of All Software
+                (patches.home_columns; the places themselves, so that new styles need no newer app)
     LAYO        f64 for every name of theme.LAYOUT
     GAME        the game row: f64 0, f64 size, opacity and tilt, u8 0, u8 number in theme.GAME_MOVES (the zeros: settings that are gone)
     BARS        the button bar: u8 0, u8 flags (1 background over the whole width, 2 no names), f64 thickness
@@ -27,10 +30,12 @@ and must give the same bytes as a build on this computer (installer/tests/theme_
     TITL        game titles: u8 number in theme.TITLE_STYLES, u8 own colour, that colour (light, dark; 3 bytes each)
     BTNS        for each of the nine buttons: u8 number in custom_icon.MOVES (255: none), f64 icon size
     PICT        u16 width, u16 height, u8 format (0 RGBA8, 1 BC1), pixels
+    SPLA        a picture shown while the console starts: u8 number in splash.NAMES, zlib of its pixels (splash.pixels)
     ICON        u8 button, u8 flags (1 picture, 2 colour), 60 x 60 BC4 when it has a picture
 
 A file with TITL or BTNS has format 2, one with GAME or BARS format 3, one with GAM2, BARB
-or a movement after "bounce" format 4, so that an app that does not know them says that it is too old.
+or a movement after "bounce" format 4, one with COLS format 5, so that an app that does not know them says that it is too old.
+SPLA changes no format: these pictures are only used when the person chooses them, an older app does without.
 Textures are linear here (not block-linear): the console knows each texture's block height.
 """
 import json
@@ -41,13 +46,13 @@ from struct import pack
 
 import numpy as np
 
-from . import icon_sets, theme
+from . import icon_sets, splash, theme
 from .formats import bntx, texcodec
-from .patches import cursor, custom_icon, home_layout, min_cursor
+from .patches import cursor, custom_icon, home_columns, home_layout, min_cursor
 from .recipe import colours
 from .recipe.common import LOCK_TEXEL
 
-MAGIC, FORMAT, FORMAT_2, FORMAT_3, FORMAT_4 = b'G2TH', 1, 2, 3, 4
+MAGIC, FORMAT, FORMAT_2, FORMAT_3, FORMAT_4, FORMAT_5 = b'G2TH', 1, 2, 3, 4, 5
 SUFFIX = '.g2t'
 CONSOLE_FOLDER = 'switch/gen2/themes'      # on the SD card (THEMES_DIR in installer/source/core/library.h)
 PREVIEW = (160, 90)
@@ -105,6 +110,13 @@ def _icon(number, button, icon):
     return head + _linear(texcodec.bc4(px, 1), n, n, 8, 0)
 
 
+def _columns(cols):
+    games, launcher = home_columns.places(cols)
+    look = home_columns.shape(cols)
+    return (pack('<BBdd', (cols['side'] == 'right') | (cols['style'] == 'round') << 1, len(games), look['step'], look['middle']) +
+            b''.join(pack('<3d', *p) for p in (*games, launcher)))
+
+
 def _button(button, icon):
     move = icon and icon.press or custom_icon.PRESS[button]
     return pack('<Bd', 255 if move == custom_icon.STILL else list(custom_icon.MOVES).index(move), icon and icon.size or custom_icon.PANE)
@@ -157,6 +169,9 @@ def _compile(th, data):
                 version = FORMAT_4
         if th.games or th.bar:
             version = max(version, FORMAT_3)
+        if th.columns:
+            chunks.append(_chunk('COLS', _columns(th.columns)))
+            version = FORMAT_5
         if th.layout:
             chunks.append(_chunk('LAYO', pack('<%dd' % len(theme.LAYOUT), *(th.layout[k] for k in theme.LAYOUT))))
         if th.picture:
@@ -167,6 +182,9 @@ def _compile(th, data):
             if th.gradient_from != (th.shown(0, 'background'), th.shown(1, 'background')):
                 chunks.append(_chunk('GRA0', b''.join(bytes(c) for c in th.gradient_from)))
         chunks += [_chunk('ICON', _icon(n, k, th.icons[k])) for n, k in enumerate(theme.ICONS) if k in th.icons]
+        for n, k in enumerate(splash.NAMES):
+            if k in th.splash:
+                chunks.append(_chunk('SPLA', bytes([n]) + zlib.compress(splash.pixels(th.splash[k], k), 9)))
     finally:
         theme.use(before)
     body = b''.join(chunks)

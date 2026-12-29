@@ -63,9 +63,25 @@ static bool flvc_ok(const uint8_t *d) {
     return true;
 }
 
+// The bar at a side and fixed places of the games (device.py COLS). Every game is beside a button, where the D-pad finds both.
+static bool columns(Theme *t, const uint8_t *d, uint32_t n) {
+    if (n < 2 || d[0] > 3 || !d[1] || d[1] > THEME_GAMES || n != 2 + 16 + 24 * (d[1] + 1u)) return false;
+    t->side_right = d[0] & 1; t->side_round = d[0] & 2; t->ngames = d[1];
+    if (!range(t->side_step = rdd(d + 2), 40, 60) || !range(t->side_middle = rdd(d + 10), -60, 20)) return false;
+    for (int i = 0; i <= t->ngames; i++) {
+        const uint8_t *q = d + 18 + 24 * i;
+        Place *p = &t->place[i];
+        if (!range(p->x = rdd(q), -640, 640) || !range(p->y = rdd(q + 8), -300, 300) || !range(p->size = rdd(q + 16), 100, 420)) return false;
+        double off = (p->y - t->side_middle) / t->side_step;
+        if (fabs(off) > 4.001 || fabs(off - rint(off)) > 0.001) return false;
+    }
+    return true;
+}
+
 static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
     static const double LOW[TL_COUNT] = {200, 8, -20, 18, 0, -200, -20, 90, 0, -20, -30};
     static const double HIGH[TL_COUNT] = {320, 60, 30, 36, 40, 200, 60, 130, 100, 20, 30};
+    if (!memcmp(id, "COLS", 4)) return columns(t, d, n);             // it comes before LAYO
     if (!memcmp(id, "NAME", 4)) return text(t->name, sizeof t->name, d, n);
     if (!memcmp(id, "AUTH", 4)) return text(t->author, sizeof t->author, d, n);
     if (!memcmp(id, "LOOK", 4)) {
@@ -109,7 +125,8 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         if (n != 8 * TL_COUNT) return false;
         t->has_layout = true;
         for (int i = 0; i < TL_COUNT; i++)
-            if (!range(t->layout[i] = rdd(d + 8 * i), LOW[i], HIGH[i])) return t->unusable;
+            if (!range(t->layout[i] = rdd(d + 8 * i), !t->ngames ? LOW[i] : i == TL_TILE_SIZE ? 100 : i == TL_TITLE_SIZE ? 12 : i == TL_TITLE_Y ? -20 : LOW[i],
+                       HIGH[i])) return t->unusable;
         return true;
     }
     if (!memcmp(id, "FREE", 4)) return t->unusable = true;       // free placement, which is gone; it comes before LAYO
@@ -162,6 +179,11 @@ static bool chunk(Theme *t, const char *id, const uint8_t *d, uint32_t n) {
         t->icon_colour[d[0]] = d[1] & 2;
         return true;
     }
+    if (!memcmp(id, "SPLA", 4)) {                // unpacked when it is installed
+        if (n < 9 || d[0] >= SPLASH_COUNT) return false;
+        t->splash[d[0]] = d + 1; t->splash_n[d[0]] = n - 1;
+        return true;
+    }
     return true;                                 // from a newer editor, or not for the console (JSON)
 }
 
@@ -169,7 +191,7 @@ bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
     memset(t, 0, sizeof *t);
     t->games[TG_SIZE] = t->games[TG_OPACITY] = t->game_width = 100; t->bar_thick = 100;
     if (n < 16 || n > THEME_MAX_SIZE || memcmp(d, "G2TH", 4)) return fail(why, "not a theme file");
-    if (rd16le(d + 4) < 1 || rd16le(d + 4) > 4) return fail(why, "the theme needs a newer version of this app");
+    if (rd16le(d + 4) < 1 || rd16le(d + 4) > 5) return fail(why, "the theme needs a newer version of this app");
     if (rd32le(d + 8) != n - 16 || crc32(crc32(0, NULL, 0), d + 16, (uInt)(n - 16)) != rd32le(d + 12)) return fail(why, "the theme file is damaged");
     size_t o = 16;
     bool look = false;
@@ -179,7 +201,7 @@ bool theme_parse(Theme *t, const uint8_t *d, size_t n, const char **why) {
         if (!chunk(t, (const char *)d + o, d + o + 8, rd32le(d + o + 4))) return fail(why, "the theme file is damaged");
         o += 8 + rd32le(d + o + 4);
     }
-    if (o != n || !look) return fail(why, "the theme file is damaged");
+    if (o != n || !look || (t->ngames && !t->has_layout)) return fail(why, "the theme file is damaged");
     if (t->unusable) return fail(why, "send this theme again from a newer Gen2 UI: the D-pad cannot reach everything");
     return true;
 }
@@ -1087,6 +1109,93 @@ static bool arrange(const Theme *t, Members *m) {
     return true;
 }
 
+// patches/home_columns.py
+static void put(uint8_t *p, double x, double y) { wrf(p + POS, x); wrf(p + POS + 4, y); wrf(p + POS + 8, 0); }
+static void put_scale(uint8_t *p, double x, double y) { wrf(p + SCALE, x); wrf(p + SCALE + 4, y); }
+static void put_size(uint8_t *p, double w, double h) { wrf(p + SIZE, w); wrf(p + SIZE + 4, h); }
+
+// S_RoundRadius of every pane with this name, also of one without user data (usd.edit_layout writes it anew).
+static bool round_pane(Layout *l, const char *name, double r) {
+    static const uint8_t NONE[4] = {0};
+    for (int i = 0; i < l->n; i++) {
+        if (!tag_is(l->s[i].tag, USD_PANES) || !named(l->s[i].p, l->s[i].n, name)) continue;
+        bool has = i + 1 < l->n && !memcmp(l->s[i + 1].tag, "usd1", 4);
+        Usd u;
+        Buf b = {0};
+        bool ok = (has || lyt_insert(l, i + 1, "usd1", NONE, 4)) && usd_parse(&u, l->s[i + 1].p, l->s[i + 1].n) &&
+                  usd_floats(&u, "S_RoundRadius", 1, r) && usd_build(&u, &b) && lyt_set(l, i + 1, &b);
+        buf_free(&b);
+        NEED(ok);
+    }
+    return true;
+}
+
+static bool side_bar(const Theme *t, Members *m) {
+    const double K = 0.62, BAR_X = 580, WIDE = 100000, SQUEEZE = 1e-5, step = t->side_step, middle = t->side_middle;
+    const Place *g = t->place, *last = &g[t->ngames];
+    size_t n;
+    char name[32];
+    uint8_t *d = edit(m, "blyt/RdtBase.bflyt", &n), *p;
+    NEED(d);
+    double left = 1e9, right = -1e9, bottom = 1e9, top = -1e9;
+    for (const Place *q = g; q <= last; q++) {
+        left = fmin(left, q->x - q->size / 2); right = fmax(right, q->x + q->size / 2);
+        bottom = fmin(bottom, q->y - q->size / 2); top = fmax(top, q->y + q->size / 2);
+    }
+    // the games stay where they are
+    NEED((p = pane(d, n, "N_ScrollWindow", PANES))); put(p, 0, -27); put_size(p, WIDE, 540);
+    NEED((p = pane(d, n, "N_ScrollArea", PANES))); put(p, (left + right) / 2, (top + bottom) / 2); put_size(p, right - left, top - bottom);
+    NEED((p = pane(d, n, "N_GameRoot", PANES))); put(p, g->x, g->y); put_scale(p, SQUEEZE, 1);
+    NEED((p = pane(d, n, "N_Game", PANES))); put_scale(p, 1 / SQUEEZE, 1);
+    for (int i = 0; i <= THEME_GAMES; i++) {
+        snprintf(name, sizeof name, "N_Icon_%02d", i);
+        NEED((p = pane(d, n, name, PANES)));
+        if (i == THEME_GAMES) put(p, last->x - g->x, last->y - g->y);
+        else if (i < t->ngames) { double k = g[i].size / t->layout[TL_TILE_SIZE]; put(p, g[i].x - g->x, g[i].y - g->y); put_scale(p, k, k); }
+        else { put(p, 1, 9999); p[0] &= ~1; }
+    }
+    NEED((p = pane(d, n, "L_BtnFlc", PANES))); put(p, 0, 0);
+    NEED((p = pane(d, n, "L_BtnChangeUser", PANES))); p[0] &= ~1;
+    // the bar
+    double side = t->side_right ? 1 : -1, thick = t->bar_thick, len = 8 * step / K + 100;
+    NEED((p = pane(d, n, "N_System", PANES))); put(p, side * BAR_X, middle); put_scale(p, K, K);
+    static const char *const NAV[] = {"L_BtnLR", "L_BtnNoti", "L_BtnShop", "L_BtnPvr", "L_BtnSplay", "L_BtnCtrl", "L_BtnVgc", "L_BtnSet", "L_BtnPow"};
+    for (int i = 0; i < 9; i++) { NEED((p = pane(d, n, NAV[i], PANES))); put(p, 0, (4 - i) * step / K); }
+    NEED((p = pane(d, n, "P_NavPill", PANES)));
+    put(p, 0, 0);
+    if (t->bar_screen) {                         // the whole height, out to the edge of the screen
+        double inner = BAR_X - thick * K / 2, outer = (1280.0 + 240) / 2;
+        len = (720.0 + 240) / K; thick = (outer - inner) / K;
+        put(p, side * ((outer + inner) / 2 - BAR_X) / K, -middle / K);
+    }
+    put_size(p, thick, len);
+    // touch areas that do not overlap, and the names beside the bar
+    for (int i = 0; i < THEME_BUTTONS; i++) {
+        snprintf(name, sizeof name, "blyt/%s.bflyt", BUTTONS[i].layout);
+        NEED((d = edit(m, name, &n)) && (p = pane(d, n, "B_Hit", "bnd1")));
+        put(p, 0, 0); put_size(p, 90, (step - 2) / K);
+        NEED((p = pane(d, n, "N_Tip", "pan1")));
+        put(p, -side * 185 / K, 0); put_scale(p, 0.88 / K, 0.88 / K);
+    }
+    // All Software
+    NEED((d = edit(m, "blyt/RdtBtnFullLauncher.bflyt", &n)) && (p = pane(d, n, "B_Hit", "bnd1")));
+    double k = last->size / rdf(p + SIZE);
+    put_size(p, last->size, last->size);
+    NEED((p = pane(d, n, "N_Root", "pan1"))); put_scale(p, k, k);
+    NEED((p = pane(d, n, "N_Tip", "pan1"))); put_scale(p, 0.75 / k, 0.75 / k); put(p, 0, (last->size / 2 + 14.0) / k);
+    if (!t->side_round) return true;
+    Layout l;
+    NEED(lyt_open(&l, m, "blyt/RdtBtnIconGame.bflyt"));
+    int ring = lyt_find(&l, "pan1", "N_BtnFocusKey");
+    double r = ring < 0 ? 0 : rdf(l.s[ring].p + SIZE) / 2 + 5;
+    static const char *const P[] = {"P_BtnBase", "P_PresentBack", "P_IconGame", "P_Blank", "P_BtnDecideKey", "P_BtnTouch"};
+    bool ok = ring >= 0;
+    for (int i = 0; ok && i < 6; i++) ok = round_pane(&l, P[i], 128);
+    ok = ok && round_pane(&l, "P_InnerCursor", 132) && round_pane(&l, "N_BtnFocusKey", r) && lyt_save(&l, m, "blyt/RdtBtnIconGame.bflyt");
+    lyt_free(&l);
+    return ok;
+}
+
 // patches/home_layout.py title_look
 static bool title_look(const Theme *t, Members *m) {
     size_t n;
@@ -1146,6 +1255,7 @@ bool theme_archive(const Theme *t, const char *path, Members *m, const char **wh
         if (t->rainbow) NEED(turning_cursor(t, m));
         if (t->picture) NEED(picture(t, m));
         if (t->has_layout) NEED(arrange(t, m));
+        if (t->ngames) NEED(side_bar(t, m));
         if (t->title_style || t->title_colour) NEED(title_look(t, m));
         for (int k = 0; k < THEME_BUTTONS; k++) {
             if (t->icon[k]) NEED(set_icon(t, m, k));

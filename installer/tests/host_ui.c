@@ -44,7 +44,7 @@ static void *slurp(const char *p) {
     void *d = malloc(n); fread(d, 1, n, f); fclose(f); return d;
 }
 
-static char m_cf[1024], m_cf2[1024], m_done[512], m_del[512], m_rst[1024], ns2t[1024];
+static char m_cf[1024], m_cf2[1536], m_done[512], m_del[512], m_rst[1024], ns2t[1024];
 
 int main(int argc, char **argv) {
     void *font = slurp(argv[1]), *zh = argc > 3 && strcmp(argv[3], "-") ? slurp(argv[3]) : NULL;
@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
     ui_font_zh_first(lang == LANG_ZH);
     View base = {.screen = S_MAIN, .fw = "23.5.0", .fw_ok = true, .state = STATE_SHOWN_OTHER,
                  .nbackups = 3, .backups = backups, .backup_fw = backup_fw, .frame = 70, .lang_system = lang,
-                 .lib = &lib, .installed = lib.n > 1 ? lib.e[1].file : "", .rx_last = "", .rx_why = "", .rx_address = "192.168.1.20"};
+                 .lib = &lib, .installed = lib.n > 1 ? lib.e[1].file : "", .rx_last = "", .rx_why = "", .rx_address = "192.168.1.20", .from = S_THEMES};
     struct { const char *name; View v; } shots[] = {
         {"1-main", base},
         {"2-main-restore", base},
@@ -105,6 +105,11 @@ int main(int argc, char **argv) {
         {"R2-receive-got-light", base},
         {"R3-receive-refused", base},
         {"R4-receive-failed", base},
+        {"D1-contents", base}, {"D2-contents-home-light", base}, {"D3-contents-home-dark", base}, {"D4-contents-settings", base},
+        {"D5-contents-dialog", base}, {"D6-contents-standard", base}, {"D7-contents-side-bar", base}, {"D8-side-bar-home-light", base},
+        {"D9-contents-confirm", base}, {"T6-theme-broken", base}, {"T7-theme-too-new", base}, {"T8-themes-side-bar", base},
+        {"T9-themes-round", base}, {"M3-nothing-to-remove", base},
+        {"P8-startup-off", base}, {"P9-startup-on", base}, {"P10-parts-startup", base},
     };
     for (int i = 12; i < 18; i++) {
         shots[i].v.screen = S_PARTS; shots[i].v.parts = PARTS_LAYOUT & ~PART_BIT(PART_ALBUM) & ~PART_BIT(PART_KEYBOARD);
@@ -117,9 +122,11 @@ int main(int argc, char **argv) {
     shots[13].v.parts |= PART_BIT(PART_ICONS) | PART_BIT(PART_SND_HOME) | PART_BIT(PART_SND_OVERLAY);
     shots[14].v.pro = true; shots[14].v.ns2 = &bad; shots[14].v.psel = 12;
     shots[15].v.psel = 12;
-    shots[16].v.screen = S_CONFIRM_INSTALL; shots[16].v.dsel = 1; shots[16].v.psel = 12;
+    shots[16].v.screen = S_CONFIRM_INSTALL; shots[16].v.dsel = 1; shots[16].v.psel = 12; shots[16].v.from = S_PARTS;
     snprintf(build, sizeof build, tr(T_CF_BUILD), what, tr(T_CF_WITH_LOOK_SOUNDS));
-    snprintf(m_cf2, sizeof m_cf2, "%s\n\n%s\n\n%s", build, tr(T_CF_BASIC), tr(T_CF_RESTARTS));
+    char now[256];
+    snprintf(now, sizeof now, tr(T_CF_BASIC), quoted);
+    snprintf(m_cf2, sizeof m_cf2, "%s\n\n%s\n\n%s", build, now, tr(T_CF_RESTARTS));
     shots[16].v.message = m_cf2;
     shots[17].v.light = true; shots[17].v.pro = shots[17].v.pro_ok = true; shots[17].v.ns2 = &ok; shots[17].v.psel = 14;
     shots[1].v.sel = MAIN_RESTORE; shots[1].v.frame = 200;
@@ -127,7 +134,7 @@ int main(int argc, char **argv) {
     snprintf(build, sizeof build, tr(T_CF_BUILD), quoted, "");
     snprintf(m_cf, sizeof m_cf, "%s\n\n%s\n\n%s", build, tr(T_CF_OTHER), tr(T_CF_RESTARTS));
     shots[2].v.message = m_cf;
-    shots[3].v.screen = S_PROGRESS; shots[3].v.ptitle = tr(T_PR_INSTALLING); shots[3].v.pwhat = "0100000000001000/romfs/lyt/Set.szs";
+    shots[3].v.screen = S_PROGRESS; shots[3].v.ptitle = tr(T_PR_INSTALLING); shots[3].v.pwhat = tr(T_PN_SETTINGS);
     shots[3].v.pdone = 31; shots[3].v.ptotal = 53;
     shots[4].v.screen = S_RESTART;
     char bk[160];
@@ -152,7 +159,7 @@ int main(int argc, char **argv) {
     snprintf(m_rst, sizeof m_rst, tr(T_CF_RESTORE), "2026-12-05  02:02:07", warn);
     shots[20].v.message = m_rst;
     shots[21].v = shots[14].v; screens_ns2_text(&shots[21].v, ns2t, sizeof ns2t);
-    shots[21].v.screen = S_INFO; shots[21].v.message = ns2t;
+    shots[21].v.screen = S_INFO; shots[21].v.from = S_PARTS; shots[21].v.message = ns2t;
     shots[22].v.screen = S_LANG; shots[22].v.lsel = 2; shots[22].v.lang_choice = 0;
     shots[23].v.screen = S_PROGRESS; shots[23].v.splash = true; shots[23].v.pwhat = tr(T_PR_KEYS);
     shots[24].v.screen = S_DISCLAIMER; shots[24].v.splash = true; shots[24].v.dsel = 1; shots[24].v.message = tr(T_DISCLAIMER);
@@ -168,9 +175,37 @@ int main(int argc, char **argv) {
     for (int i = 31; i < 35; i++) shots[i].v.screen = S_RECEIVE;
     shots[31].v.rx = RX_WAITING;
     shots[32].v.rx = RX_CONNECTED; shots[32].v.rx_got = 3; shots[32].v.rx_last = lib.n ? lib.e[0].t.name : "Plum"; shots[32].v.light = true;
-    shots[33].v.rx = RX_CONNECTED; shots[33].v.rx_got = 1; shots[33].v.rx_last = "holiday.g2t"; shots[33].v.rx_why = "This file is not a Gen2 UI theme.";
+    shots[33].v.rx = RX_CONNECTED; shots[33].v.rx_got = 1; shots[33].v.rx_last = "holiday.g2t"; shots[33].v.rx_why = "the theme file is damaged";
     shots[34].v.rx = RX_FAILED; shots[34].v.rx_address = "";
     shots[31].v.rx_address = "";
+    // a theme with much of its own, one with a side bar, one with round games, a damaged file and one of another version
+    int much = 0, side = 0, circles = 0, broken = 0;
+    for (int i = 0; i < lib.n; i++) {
+        const LibTheme *e = &lib.e[i];
+        if (e->why) { broken = i + 1; continue; }
+        if (e->built_in && (!much || e->shapes)) much = i + 1;
+        if (e->t.ngames && !e->t.side_round) side = i + 1;
+        if (e->t.ngames && e->t.side_round) circles = i + 1;
+    }
+    for (int i = 0; i < 9; i++) { shots[35 + i].v.screen = S_DETAILS; shots[35 + i].v.tsel = i < 5 || i == 8 ? much : i == 5 ? 0 : side; }
+    for (int i = 0; i < 5; i++) shots[35 + i].v.page = i;
+    shots[42].v.page = PAGE_HOME_LIGHT; shots[42].v.light = true;
+    shots[43].v.screen = S_CONFIRM_INSTALL; shots[43].v.from = S_DETAILS; shots[43].v.message = m_cf; shots[43].v.dsel = 1;
+    for (int i = 44; i < 48; i++) shots[i].v.screen = S_THEMES;
+    shots[44].v.tsel = shots[45].v.tsel = broken; shots[46].v.tsel = side; shots[47].v.tsel = circles;
+    static LibTheme newer;
+    static Library later;
+    if (broken) { newer = lib.e[broken - 1]; newer.why = "the theme needs a newer version of this app"; later.e = &newer; later.n = 1; shots[45].v.lib = &later; shots[45].v.tsel = 1; }
+    shots[48].v.screen = S_INFO; shots[48].v.from = S_MAIN; shots[48].v.sel = MAIN_REMOVE; shots[48].v.message = tr(T_NOT_INSTALLED);
+    // a theme with start-up pictures: the switch in the install dialog, and its row among the parts
+    for (int i = 49; i < 52; i++) { shots[i].v.tsel = much; shots[i].v.parts = PARTS_LAYOUT; shots[i].v.from = S_THEMES; shots[i].v.ask_startup = true; }
+    static char m_off[1536], m_on[1536];
+    snprintf(m_off, sizeof m_off, "%s%s\n\n%s\n\n%s", build, tr(T_CF_STARTUP_BACK), now, tr(T_CF_RESTARTS));
+    snprintf(build, sizeof build, tr(T_CF_BUILD), what, tr(T_CF_WITH_LOOK_SOUNDS));             // the longest there is
+    snprintf(m_on, sizeof m_on, "%s\n\n%s\n\n%s", build, tr(T_CF_OTHER), tr(T_CF_RESTARTS));
+    shots[49].v.screen = shots[50].v.screen = S_CONFIRM_INSTALL; shots[49].v.message = m_off; shots[50].v.message = m_on;
+    shots[50].v.parts |= PART_BIT(PART_STARTUP); shots[50].v.dsel = 1; shots[50].v.light = true;
+    shots[51].v.screen = S_PARTS; shots[51].v.psel = 12;
     char path[512];
     snprintf(path, sizeof path, "mkdir -p '%s%s'", argv[2], DIR[lang]);
     if (system(path)) return 1;

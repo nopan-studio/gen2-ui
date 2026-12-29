@@ -15,6 +15,8 @@ typedef struct {
     u8 key_index, key_gen; // from the header, for the report
 } Romfs;
 
+// Reads a whole file of a program's ExeFS ("main"). Caller frees *out.
+Result exefs_read(NcmContentStorage *cs, const NcmContentId *cid, const Keys *k, const char *name, u8 **out, u64 *size, const char **stage);
 // Opens section 0's RomFS. On failure *stage names the step that failed.
 Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, const Keys *k, const char **stage);
 void romfs_close(Romfs *r);

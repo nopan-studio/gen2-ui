@@ -9,6 +9,7 @@ typedef struct {
     int received, refused, removed;          // since the start
     char last[128];                          // name of the last theme received, or file name of a refused one
     char why[96];                            // why the last one was refused ("" when it was not)
+    char file[64];                           // file name of the last one received
 } UsbMtpInfo;
 
 Result usb_mtp_start(const char *root, const char *version);

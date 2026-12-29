@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 from gen2ui import build, device, gradient, icon_sets, ready, theme  # noqa: E402
-from gen2ui.patches import custom_icon  # noqa: E402
+from gen2ui.patches import custom_icon, home_columns  # noqa: E402
 
 PACK = os.path.join(HERE, '..', 'packs', 'basic.pack')
 
@@ -123,6 +123,12 @@ def cases():
     for back in theme.BAR_BACKS:
         yield 'bar-' + back, {'bar': {'back': back, 'names': back == 'screen', 'thickness': 84 if back == 'screen' else 131},
                               'layout': {'bar_x': 23, 'bar_y': 9, 'bar_spacing': 101, 'bar_opacity': 70}}
+    for i, style in enumerate(home_columns.STYLES):
+        side, back = ('left', 'right')[i % 2], theme.BAR_BACKS[i % 2]
+        yield 'columns-' + style, {'columns': {'style': style, 'side': side}, 'bar': {'back': back, 'thickness': 90 + 10 * i, 'names': i != 3, 'border': i % 3},
+                                   'corners': {'tiles': 4 * i}, 'title': {'style': theme.TITLE_STYLES[i % 6]},
+                                   **({'games': {'size': 80, 'opacity': 60, 'tilt': 4, 'move': 'hop'}} if i % 2 else {})}
+    yield 'columns-12', {'columns': {'count': 4, 'rows': 3}, 'layout': {'bar_opacity': 40, 'top_y': 5}, 'icon_set': 'rounded'}
     yield 'icon-options', {'icon_set': 'cute', 'icons': {k: options(rnd) for k in theme.ICONS}}
     yield 'moves', {'icon_set': 'solid', 'icons': {k: {'press': m, 'size': 53.7} for k, m in zip(theme.ICONS, [*custom_icon.MOVES][::-1])}}
     for seed in range(1, 7):

@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 
-from . import pixel_scenes, rice_scenes
+from . import calm_scenes, pixel_scenes, rice_scenes
 from .scene_art import H, W, X, Y, _around, _disc, _glow, _lay, _line, _rgb, _sky, _specks, _stars, _under
 
 
@@ -413,7 +413,7 @@ def dots(c, rnd):
 
 
 SCENES = {f.__name__: f for f in (dunes, peaks, sea, sunset, city, aurora, icebergs, forest, shapes, ribbons, planets, reef, blossom, grid, hills,
-                                  snow, scales, crystal, galaxy, contours, leaves, dots)} | pixel_scenes.SCENES | rice_scenes.SCENES
+                                  snow, scales, crystal, galaxy, contours, leaves, dots)} | pixel_scenes.SCENES | rice_scenes.SCENES | calm_scenes.SCENES
 
 
 DRAWN = {}                                                  # the pictures so far

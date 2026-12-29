@@ -4,16 +4,19 @@
 #include "buf.h"
 #include "sarc.h"
 
-#define THEME_MAX_SIZE (4u << 20)
+#define THEME_MAX_SIZE (12u << 20)              // three start-up pictures make most of it
 #define THEME_BUTTONS 9
 #define THEME_MOVES 10
+#define THEME_GAMES 12
 enum { TL_TILE_SIZE, TL_TILE_GAP, TL_ROW_Y, TL_TITLE_SIZE, TL_TITLE_Y, TL_BAR_X, TL_BAR_Y, TL_BAR_SPACING,
        TL_BAR_OPACITY, TL_TOP_Y, TL_TOP_INSET, TL_COUNT };
 enum { TS_REGULAR, TS_BOLD, TS_SLANTED, TS_WIDE, TS_NARROW, TS_SPACED, TS_HIDDEN, TS_COUNT };        // theme.TITLE_STYLES
 enum { TG_GONE, TG_SIZE, TG_OPACITY, TG_TILT, TG_COUNT };                                              // 0, then of theme.GAMES
 enum { TM_NONE, TM_FLIP, TM_TUMBLE, TM_SPIN, TM_BOUNCE, TM_HOP, TM_SWING, TM_STRETCH, TM_COUNT };                                     // theme.GAME_MOVES
+enum { SPLASH_HEKATE, SPLASH_ATMOSPHERE, SPLASH_LOGO, SPLASH_COUNT };                                 // splash.NAMES
 enum { TC_BACKGROUND, TC_PLATE, TC_DIALOG, TC_CARD, TC_SELECT, TC_TEXT, TC_SUBTEXT, TC_ACCENT, TC_LINE, TC_ONLINE, TC_COUNT };
 
+typedef struct { double x, y, size; } Place;       // px of a 1280 x 720 screen from its middle, y up
 typedef struct {
     char name[128], author[128];                 // UTF-8, no control characters
     // what the console shows of it
@@ -34,6 +37,10 @@ typedef struct {
     bool bar_screen, no_names, unusable;         // unusable: from before gen2ui/reach.py had the limits of the D-pad
     double bar_thick, bar_border;                // border: 0 without one
     uint8_t border_rgb[2][3];                    // [light, dark]
+    int ngames;                                  // side bar: this many games at fixed places (0: the standard row)
+    Place place[THEME_GAMES + 1];                // of the games, then of All Software
+    double side_step, side_middle;               // the bar's buttons: from one to the next, height of the middle one
+    bool side_right, side_round;                 // the bar is on the right; games are circles
     int title_style; bool title_colour;
     uint8_t title_rgb[2][3];                     // [light, dark]
     bool has_buttons;                            // else every icon has its button's own movement and is 40 wide
@@ -44,6 +51,7 @@ typedef struct {
     bool cursor_colours;
     const uint8_t *picture; uint32_t pic_w, pic_h; bool pic_bc1;
     const uint8_t *icon[THEME_BUTTONS]; bool icon_colour[THEME_BUTTONS];
+    const uint8_t *splash[SPLASH_COUNT]; uint32_t splash_n[SPLASH_COUNT];     // packed start-up pictures (splash.h), or NULL
 } Theme;
 
 // Checks everything it reads: a theme file can come from anyone. d must stay valid while t is used.

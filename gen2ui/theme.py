@@ -7,10 +7,12 @@
      "layout": {"tile_size": 280, "title_size": 30, "bar_y": 10, ...},
      "games": {"size": 70, "width": 80, "opacity": 40, "tilt": 8, "drop": 12, "move": "flip"},
      "bar": {"back": "screen", "thickness": 120, "names": false, "border": 3, "border_color": {"light": "#c05000", "dark": "#ff8800"}},
+     "columns": {"style": "grid", "count": 3, "rows": 2, "side": "left"},
      "title": {"style": "bold", "color": {"light": "#c05000", "dark": "#ff8800"}},
      "picture": {"image": "data:image/jpeg;base64,...", "blur": 30, "strength": 60},
      (or "gradient": {"type": "straight", "angle": 160, "light": "#b4d2f0", "dark": "#25507d",
                   "from": {"light": "#f0e0ff", "dark": "#101820"}},)
+     "splash": {"hekate": "data:image/jpeg;base64,...", "atmosphere": "data:...", "logo": "data:image/png;base64,..."},
      "icon_set": "rounded",
      "icons": {"shop": {"image": "data:image/png;base64,...", "color": {"light": "#c05000", "dark": "#ff8800"}},
                "news": {"set": "cute", "press": "swing", "size": 46}}}
@@ -39,6 +41,12 @@ A gradient (gen2ui.gradient) goes from its first colour ("from", by default the 
 games is the look of games that are not selected (patches.home_layout.pick). The bar's border is drawn on the bar, so it is as see-through as that; its colour is
 by default the one of the divider lines.
 
+columns (experimental) puts the button bar at a side and the first games in
+columns that do not scroll (patches.home_columns); the size and place settings of games and bar do nothing then.
+
+splash holds the pictures shown while the console starts (gen2ui.splash). Only Gen2 Installer puts them on the
+console; a build on this computer leaves them out.
+
 An icon's image is a PNG or WebP with a transparent background; only its shape counts
 (patches.custom_icon). In a theme file read with `load` it can also be a file name, relative to the theme file.
 Its color is set for the light and dark console theme separately; one colour alone ("color": "#ff8800") stands for both.
@@ -52,7 +60,7 @@ import os
 import re
 from typing import NamedTuple
 
-from . import gradient, icon_sets, reach
+from . import gradient, icon_sets, reach, splash
 
 FORMAT = 1
 MODES = ('light', 'dark')                  # index = palette block (patches.palette LIGHT, DARK)
@@ -158,21 +166,24 @@ def _within(v, default, low, high, where):
     return None if abs(v - default) < 0.05 else v
 
 
-def _picture(text):
-    """The theme's picture (a data URL) as a PIL image."""
+def _picture(text, where='picture.image'):
+    """A picture of the theme (a data URL) as a PIL image; what is transparent in a start-up picture is black."""
     from PIL import Image
     m = _PICTURE.match(text) if isinstance(text, str) and len(text) <= MAX_PICTURE else None
     if not m:
-        raise ThemeError('picture.image: expected a small JPEG, PNG or WebP as a data URL')
+        raise ThemeError('%s: expected a small JPEG, PNG or WebP as a data URL' % where)
     try:
         im = Image.open(io.BytesIO(base64.b64decode(m[1])), formats=('JPEG', 'PNG', 'WEBP'))
         if im.width > 1280 or im.height > 1280:
-            raise ThemeError('picture.image: at most 1280 px wide and high')
+            raise ThemeError('%s: at most 1280 px wide and high' % where)
+        if where.startswith('splash.'):
+            im = im.convert('RGBA')
+            return Image.alpha_composite(Image.new('RGBA', im.size, 'black'), im).convert('RGB')
         return im.convert('RGB')
     except (OSError, ValueError, SyntaxError) as e:       # what Pillow raises for damaged files
         if isinstance(e, ThemeError):
             raise
-        raise ThemeError('picture.image: cannot read the picture') from e
+        raise ThemeError('%s: cannot read the picture' % where) from e
 
 
 def _icon(text, where):
@@ -257,7 +268,7 @@ class Theme:
             raise ThemeError('a theme file holds one JSON object')
         for k in data:
             if k not in ('format', 'name', 'author', 'light', 'dark', 'cursor', 'corners', 'layout', 'picture', 'gradient', 'motion', 'icons',
-                         'icon_set', 'digits', 'title', 'games', 'bar'):
+                         'icon_set', 'digits', 'title', 'games', 'bar', 'columns', 'splash'):
                 raise ThemeError('unknown section %r' % k)
         if data.get('format', FORMAT) != FORMAT:
             raise ThemeError('theme format %r is not supported (this version reads %d)' % (data['format'], FORMAT))
@@ -286,6 +297,10 @@ class Theme:
         self.games, self.bar = self._games(data), self._bar(data)
         if self.games or self.bar or self.layout:          # they are worked out together
             self._within_reach()
+        self.columns = self._columns(data)
+        if self.columns:
+            from .patches import home_columns
+            self.layout = home_columns.layout(self.layout or {k: NUMBERS['layout', k][0] for k in LAYOUT}, self.columns)
         title = _section(data, 'title', ('style', 'color'))
         self.title_style = _chosen({'title.style': title.get('style', TITLE_STYLES[0])}, 'title.style', TITLE_STYLES)
         self.title_colours = _two_colours(title, 'title.color', tuple(self.shown(b, 'accent') for b in (0, 1)))
@@ -311,6 +326,7 @@ class Theme:
                                             NUMBERS['gradient', 'angle'][0] if angle is None else angle)
             self.picture_blur, self.picture_strength = None, 100   # as it is; its greys stand for the two colours
         self.icons = _icons(data, _chosen(data, 'icon_set', ICON_SETS))
+        self.splash = {k: _picture(v, 'splash.' + k) for k, v in _section(data, 'splash', splash.NAMES).items()}
 
     @staticmethod
     def _layout(d):
@@ -339,6 +355,31 @@ class Theme:
             return None
         return {**{k: NUMBERS['games', k][0] if v is None else v for k, v in num.items()},
                 'move': move or GAME_MOVES[0]}
+
+    @staticmethod
+    def _columns(data):
+        """Every value of the columns section filled in, or None for the standard arrangement."""
+        if 'columns' not in data:
+            return None
+        from .patches import home_columns as C
+        d = _section(data, 'columns', ('style', 'count', 'rows', 'side'))
+        style = d.get('style', C.STYLES[0])
+        if style not in C.STYLES:
+            raise ThemeError('columns.style: expected %s, got %r' % (' or '.join(C.STYLES), style))
+        if style not in C.GRIDS and ('count' in d or 'rows' in d):
+            raise ThemeError('columns: count and rows are only for %s' % ' and '.join(C.GRIDS))
+        out = {'style': style}
+        for k, (default, low, high) in (('count', C.COUNT), ('rows', C.ROWS)):
+            v = d.get(k, default)
+            if type(v) is not int or not low <= v <= high:
+                raise ThemeError('columns.%s: expected a whole number from %d to %d, got %r' % (k, low, high, v))
+            out[k] = v
+        if out['count'] > C.MOST[out['rows']]:
+            raise ThemeError('columns.count: at most %d with %d rows' % (C.MOST[out['rows']], out['rows']))
+        side = d.get('side', 'left')
+        if side not in ('left', 'right'):
+            raise ThemeError('columns.side: expected left or right, got %r' % (side,))
+        return {**out, 'side': side}
 
     def _bar(self, data):
         """Every value of the bar section filled in, or None for the standard bar."""
@@ -388,7 +429,7 @@ def _read_icons(data, folder):
 def read(path):
     """The theme object in a file, with the pictures it names read into it."""
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8-sig') as f:        # some Windows editors put a mark before the text
             data = json.load(f)
     except (OSError, ValueError) as e:                 # ValueError: not JSON / not UTF-8
         raise ThemeError('cannot read theme %s: %s' % (path, e)) from e
@@ -408,9 +449,8 @@ def _mask(coverage):
     return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 
 
-def schema():
-    """Defaults and limits for the editor."""
-    from . import ready
+def schema(ready_made=True):
+    """Defaults and limits for the editor. The ready-made themes can be left out: drawing their pictures takes long."""
     from .patches import custom_icon, home_layout
     return {'format': FORMAT,
             'colours': {m: {k: v[i] for k, v in COLOURS.items()} for i, m in enumerate(MODES)},
@@ -420,9 +460,14 @@ def schema():
             'icons': {m: {k: v[i] for k, v in ICONS.items()} for i, m in enumerate(MODES)},
             'icon_sets': {s: {k: _mask(icon_sets.icon(k, 90, s)) for k in ICONS} for s in icon_sets.NAMES},
             'moves': {m: [[t, k] for t, k in c.items()] for m, c in custom_icon.MOVES.items()}, 'press': custom_icon.PRESS,
-            'icon_size': ICON_SIZE, 'titles': list(TITLE_STYLES), 'game_moves': list(GAME_MOVES),
-            'game_curves': home_layout.MOVE_CURVES, 'game_frames': home_layout.MOVE_FRAMES, 'ready': ready.themes(),
-            'numbers': {'%s.%s' % k: v for k, v in NUMBERS.items()}}
+            'splash': splash.SIZES, 'icon_size': ICON_SIZE, 'titles': list(TITLE_STYLES), 'game_moves': list(GAME_MOVES),
+            'game_curves': home_layout.MOVE_CURVES, 'game_frames': home_layout.MOVE_FRAMES,
+            'numbers': {'%s.%s' % k: v for k, v in NUMBERS.items()}, **(_ready() if ready_made else {})}
+
+
+def _ready():
+    from . import ready
+    return {'ready': ready.themes()}
 
 
 _current = Theme()

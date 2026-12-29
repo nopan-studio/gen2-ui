@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -38,10 +39,12 @@ static NcmContentMetaDatabase g_db;
 static NcmContentStorage g_cs;
 static Romfs g_rom;
 static u64 g_rom_tid;
-static char g_fw[32], g_message[1024], g_backups[16][32], g_backup_fw[16][16];
+static char g_fw[32], g_message[1536], g_backups[16][32], g_backup_fw[16][16];
 static View g_v;
 static Library g_lib;
 static char g_installed[THEME_FILE_MAX];         // file of the installed theme
+static char g_new[THEME_FILE_MAX];               // file of the theme received last, until the themes screen shows it
+static Screen g_parts_from;                      // where the parts screen was opened
 static UsbMtpInfo g_usb;
 static LanInfo g_lan;
 static Ns2Report g_ns2;
@@ -66,6 +69,22 @@ static bool open_title(u64 tid, const char **why) {
     if (R_FAILED(romfs_open(&g_rom, &g_cs, &cid, &g_keys, why))) return false;
     g_rom_tid = tid;
     return true;
+}
+
+// The Switch logo is a picture inside the vi sysmodule (core/splash.h).
+static bool find_logo(void *ctx, uint8_t id[32], uint32_t *offset) {
+    (void)ctx;
+    NcmContentMetaKey key;
+    NcmContentId cid;
+    const u64 VI = 0x010000000000002DULL;
+    const char *stage;
+    u8 *nso; u64 n;
+    if (R_FAILED(ncmContentMetaDatabaseGetLatestContentMetaKey(&g_db, &key, VI)) ||
+        R_FAILED(ncmContentMetaDatabaseGetContentIdByType(&g_db, &cid, &key, NcmContentType_Program)) ||
+        R_FAILED(exefs_read(&g_cs, &cid, &g_keys, "main", &nso, &n, &stage))) return false;
+    bool ok = splash_find_logo(nso, n, id, offset);
+    free(nso);
+    return ok;
 }
 
 static bool g_stock_failed;                      // a file of the title being listed was left out
@@ -115,7 +134,12 @@ static void draw(void) {
 
 static void progress(void *ctx, int done, int total, const char *what) {
     g_v.screen = S_PROGRESS;
-    g_v.ptitle = ctx; g_v.pwhat = tr_msg(what); g_v.pdone = done; g_v.ptotal = total;
+    g_v.ptitle = ctx; g_v.pwhat = tr_msg(what);
+    if (!strncmp(what, "0100", 4) && strstr(what, "/romfs/")) {      // a file: the screen it belongs to says more
+        int part = part_of(what);
+        g_v.pwhat = tr(part < 0 ? T_PN_OTHER : (TextId)(T_PN_BASE + part));
+    }
+    g_v.pdone = done; g_v.ptotal = total;
     g_v.frame++;
     draw();
 }
@@ -158,11 +182,14 @@ static void save_settings(void) {
     if (!g_v.lang_choice && !g_agreed) { remove(SETTINGS); rmdir(DATA); return; }
     mkdir("sdmc:/switch", 0777);
     mkdir(DATA, 0777);
-    FILE *f = fopen(SETTINGS, "w");
+    FILE *f = fopen(SETTINGS ".new", "w");       // next to it first: a card pulled out leaves the old ones
     if (!f) return;
     if (g_v.lang_choice) fprintf(f, "lang %s\n", LANG_CODE[g_v.lang_choice - 1]);
     if (g_agreed) fprintf(f, "agreed %d\n", g_agreed);
-    fclose(f);
+    bool ok = !ferror(f);
+    if (fclose(f) || !ok) { remove(SETTINGS ".new"); return; }
+    remove(SETTINGS);
+    rename(SETTINGS ".new", SETTINGS);
 }
 
 static void save_lang(int choice) {
@@ -286,20 +313,50 @@ static void last_parts(void) {
     g_v.parts &= ~PART_BIT(PART_BASE);           // goes with the screens, not a choice
 }
 
+// The start-up pictures are off for every theme, until switched on for that one; again on when it is installed again.
+static int g_startup_for = -1;                   // the row of the themes screen it was decided for
+static void startup_choice(void) {
+    if (g_startup_for == g_v.tsel) return;
+    g_startup_for = g_v.tsel;
+    Env e = {"sdmc:"};
+    g_v.parts &= ~PART_BIT(PART_STARTUP);
+    if (screens_has_startup(&g_v) && g_v.state == STATE_BASIC && !strcasecmp(g_installed, g_lib.e[g_v.tsel - 1].file))
+        g_v.parts |= installed_parts(&e) & PART_BIT(PART_STARTUP);
+}
+
+// On the theme that just came, else where the list was left; the first time on the installed one.
 static void open_themes(void) {
+    static bool again;
     refresh_state();
-    load_themes();
     last_parts();
-    g_v.tsel = g_v.state == STATE_BASIC && g_installed[0] ? library_find(&g_lib, g_installed) + 1 : 0;
+    int i = g_new[0] ? library_find(&g_lib, g_new) : -1;
+    if (i >= 0) g_v.tsel = i + 1;
+    else if (!again) g_v.tsel = g_v.state == STATE_BASIC && g_installed[0] ? library_find(&g_lib, g_installed) + 1 : 0;
+    again = true;
+    g_new[0] = 0;
+    g_startup_for = -1;
+    startup_choice();
     g_v.screen = S_THEMES;
 }
 
+static bool usable(void) { return !g_v.tsel || !g_lib.e[g_v.tsel - 1].why; }
+
 static const Theme *chosen(void) { return g_v.tsel ? &g_lib.e[g_v.tsel - 1].t : NULL; }
+
+// "hekate, Atmosphère" for a mask of start-up pictures.
+static void splash_names(uint32_t mask, char *out, size_t n) {
+    static const TextId NAME[SPLASH_COUNT] = {T_SP_HEKATE, T_SP_ATMOSPHERE, T_SP_LOGO};
+    size_t o = 0;
+    out[0] = 0;
+    for (int i = 0; i < SPLASH_COUNT; i++)
+        if (mask & 1u << i && o < n) o += snprintf(out + o, n - o, "%s%s", o ? ", " : "", tr(NAME[i]));
+}
 
 static int count_bits(uint32_t m) { int n = 0; for (; m; m &= m - 1) n++; return n; }
 
 static void confirm_install(void) {
-    g_v.from_parts = g_v.screen == S_PARTS;
+    if (g_v.screen != S_CONFIRM_INSTALL) g_v.from = g_v.screen;      // else its switch was used
+    startup_choice();
     if (!(g_v.parts & (PARTS_LAYOUT | PARTS_SOUND))) {
         show(S_INFO, "%s", tr(g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)) ? T_CHOOSE_SCREEN_PRO : T_CHOOSE_SCREEN));
         return;
@@ -314,8 +371,18 @@ static void confirm_install(void) {
     else snprintf(what, sizeof what, "%s", tr(T_CF_SOUNDS));
     snprintf(build, sizeof build, tr(T_CF_BUILD), what,
              ico && snd && k ? tr(T_CF_WITH_LOOK_SOUNDS) : ico ? tr(T_CF_WITH_LOOK) : k && snd ? tr(T_CF_AND_SOUNDS) : "");
-    show(S_CONFIRM_INSTALL, "%s\n\n%s\n\n%s", build,
-         tr(g_v.state == STATE_NONE ? T_CF_NONE : g_v.state == STATE_BASIC ? T_CF_BASIC : T_CF_OTHER), tr(T_CF_RESTARTS));
+    char now[720];                               // what happens to what is there
+    if (g_v.state == STATE_BASIC && !strcasecmp(g_installed, g_v.tsel ? g_lib.e[g_v.tsel - 1].file : "")) snprintf(now, sizeof now, "%s", tr(T_CF_AGAIN));
+    else if (g_v.state == STATE_BASIC) {
+        snprintf(name, sizeof name, tr(T_CF_QUOTED), screens_installed_name(&g_v));
+        snprintf(now, sizeof now, tr(T_CF_BASIC), name);
+    } else snprintf(now, sizeof now, "%s", tr(g_v.state == STATE_NONE ? T_CF_NONE : T_CF_OTHER));
+    char start[256] = "";                        // the pictures shown while the console starts
+    Env e = {"sdmc:"};
+    g_v.ask_startup = k && screens_has_startup(&g_v);
+    if (!(g_v.ask_startup && g_v.parts & PART_BIT(PART_STARTUP)) && g_v.state == STATE_BASIC && installed_parts(&e) & PART_BIT(PART_STARTUP))
+        snprintf(start, sizeof start, "%s", tr(T_CF_STARTUP_BACK));
+    show(S_CONFIRM_INSTALL, "%s%s\n\n%s\n\n%s", build, start, now, tr(T_CF_RESTARTS));
 }
 
 // After the stock check stopped an install: how many system files differ from the data pack, and
@@ -350,6 +417,8 @@ static void run(Screen what) {
     char st[32];
     stamp(st);
     Env e = {"sdmc:", sha1_fn, read_stock, NULL, progress, (void *)titles[k], st, false, g_fw, g_stock, g_nstock};
+    uint32_t failed = 0;                         // start-up pictures left as they were
+    e.logo = find_logo; e.splash_failed = &failed;
     const char *why = "";
     char name[32];
     snprintf(name, sizeof name, "%s", g_backups[g_v.backup_sel]);
@@ -380,12 +449,16 @@ static void run(Screen what) {
     if (k != 2 && !stat(path, &sb)) snprintf(bk, sizeof bk, tr(T_DONE_BACKUP), st);      // a switch makes none
     if (k == 0) snprintf(done, sizeof done, tr(T_DONE_INSTALL), theme_name);
     else snprintf(done, sizeof done, "%s", tr(k == 1 ? T_DONE_REMOVE : T_DONE_RESTORE));
-    if (ok) show(S_RESTART, "%s\n%s%s", done, tr(T_DONE_RESTART), bk);
+    char left[320] = "", names[128];
+    splash_names(failed, names, sizeof names);
+    if (failed) snprintf(left, sizeof left, tr(T_DONE_STARTUP), names);
+    if (ok) show(S_RESTART, "%s\n%s%s%s", done, tr(T_DONE_RESTART), left, bk);
     else if (k == 0 && !strcmp(why, "stock file differs (firmware?)")) {
         char list[200];
         int cnt = stock_mismatches(list, sizeof list);
         show(S_ERROR, tr(T_ERR_STOCK), g_fw, cnt, list);
     }
+    else if (k == 0 && tr_msg(why) == why) show(S_ERROR, tr(T_ERR_BUILD), why);    // a detail of the build, before any change
     else show(S_ERROR, "%s", tr_msg(why));
 }
 
@@ -396,7 +469,6 @@ static void open_receive(void) {
     g_v.rx_address = g_lan.address; g_v.rx_net_failed = g_lan.failed;
     g_v.rx = R_SUCCEEDED(usb_mtp_start("sdmc:", APP_VERSION)) ? RX_WAITING : RX_FAILED;
     appletSetAutoSleepDisabled(true);
-    load_themes();
     g_v.rx_got = 0; g_v.rx_last = g_v.rx_why = "";
     g_v.screen = S_RECEIVE;
 }
@@ -413,6 +485,8 @@ static void poll_receive(void) {
     bool by_usb = usb.received != g_usb.received || usb.refused != g_usb.refused;
     bool by_lan = lan.received != g_lan.received || lan.refused != g_lan.refused;
     bool more = usb.received != g_usb.received || lan.received != g_lan.received, fewer = usb.removed != g_usb.removed;
+    if (usb.received != g_usb.received) snprintf(g_new, sizeof g_new, "%s", usb.file);
+    if (lan.received != g_lan.received) snprintf(g_new, sizeof g_new, "%s", lan.file);
     g_usb = usb; g_lan = lan;
     if (more || fewer) load_themes();
     if (more) audio_play(SND_FOCUS);
@@ -425,13 +499,15 @@ static void poll_receive(void) {
 static void close_receive(void) {
     usb_mtp_stop();
     lan_stop();
+    poll_receive();                              // what came until the very end
     appletSetAutoSleepDisabled(false);
-    load_themes();
 }
 
 static void delete_theme(void) {
     bool ok = g_v.tsel && library_delete("sdmc:", g_lib.e[g_v.tsel - 1].file);
     load_themes();
+    g_startup_for = -1;                          // the row is another theme's now
+    startup_choice();
     g_v.screen = S_THEMES;
     if (!ok) show(S_ERROR, "%s", tr(T_THEME_DELETE_FAILED));
 }
@@ -534,13 +610,16 @@ static bool activate(void) {                     // false = leave the app
         case MAIN_RECEIVE: open_receive(); break;
         case MAIN_RESTORE: refresh_state(); g_v.backup_sel = 0; g_v.screen = S_BACKUPS; break;
         case MAIN_REMOVE:
-            show(S_CONFIRM_REMOVE, "%s", tr(T_CF_REMOVE));
+            refresh_state();
+            g_v.from = S_MAIN;
+            if (g_v.state == STATE_NONE) show(S_INFO, "%s", tr(T_NOT_INSTALLED));
+            else show(S_CONFIRM_REMOVE, "%s", tr(T_CF_REMOVE));
             break;
         default: return false;
         }
         break;
-    case S_THEMES:
-        if (!g_v.tsel || !g_lib.e[g_v.tsel - 1].why) confirm_install();
+    case S_THEMES: case S_DETAILS:
+        if (usable()) confirm_install();
         break;
     case S_RECEIVE:
         close_receive();
@@ -550,7 +629,7 @@ static bool activate(void) {                     // false = leave the app
         int item = screens_parts_item(&g_v, g_v.psel);
         if (item == ITEM_INSTALL) confirm_install();
         else if (item < PART_COUNT) g_v.parts ^= PART_BIT(item);
-        else if (item == ITEM_NS2) { char t[1024]; screens_ns2_text(&g_v, t, sizeof t); show(S_INFO, "%s", t); }
+        else if (item == ITEM_NS2) { char t[1024]; screens_ns2_text(&g_v, t, sizeof t); g_v.from = S_PARTS; show(S_INFO, "%s", t); }
         break;
     }
     case S_BACKUPS:
@@ -579,7 +658,7 @@ static bool activate(void) {                     // false = leave the app
         if (R_SUCCEEDED(spsmInitialize())) spsmShutdown(true);
         break;
     case S_INFO:
-        g_v.screen = S_PARTS;
+        g_v.screen = g_v.from;
         break;
     case S_ABOUT:
         g_v.screen = S_MAIN;
@@ -607,12 +686,13 @@ static bool activate(void) {                     // false = leave the app
 static void back(void) {
     switch (g_v.screen) {
     case S_BACKUPS: case S_THEMES: g_v.screen = S_MAIN; break;
-    case S_PARTS: g_v.screen = S_THEMES; break;
+    case S_PARTS: g_v.screen = g_parts_from; break;
+    case S_DETAILS: g_v.screen = S_THEMES; break;
     case S_RECEIVE: close_receive(); g_v.screen = S_MAIN; break;
     case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE: case S_CONFIRM_DELETE: case S_CONFIRM_THEME_DELETE:
         g_v.screen = screens_under(&g_v, g_v.screen); break;
     case S_ERROR: if (!g_v.fatal) { refresh_state(); g_v.screen = S_MAIN; } break;
-    case S_INFO: g_v.screen = S_PARTS; break;
+    case S_INFO: g_v.screen = g_v.from; break;
     case S_ABOUT: case S_LANG: g_v.screen = S_MAIN; break;
     default: break;
     }
@@ -638,6 +718,16 @@ static int list_step(PadState *pad, u64 down) {
         every = 6 - (int)(t * 4 + 0.5f);
     }
     return (held - 18) % every == 0 ? d : 0;
+}
+
+// The button a touched hint stands for; a page of S_DETAILS is opened here.
+static u64 touched_button(char b) {
+    switch (b) {
+    case 'A': return HidNpadButton_A; case 'B': return HidNpadButton_B; case 'X': return HidNpadButton_X; case 'Y': return HidNpadButton_Y;
+    case 'L': return HidNpadButton_L; case 'R': return HidNpadButton_R; case '+': return HidNpadButton_Plus; case '-': return HidNpadButton_Minus;
+    }
+    if (b >= '1' && b < '1' + DETAIL_PAGES && g_v.page != b - '1') { g_v.page = b - '1'; audio_play(SND_FOCUS); }
+    return 0;
 }
 
 int main(int argc, char *argv[]) {
@@ -667,28 +757,11 @@ int main(int argc, char *argv[]) {
     if (!ok) { show(S_ERROR, "%s", err); g_v.fatal = true; }
     else if (g_agreed < DISCLAIMER_VERSION) { show(S_DISCLAIMER, "%s", tr(T_DISCLAIMER)); g_v.dsel = 1; }
     else start_main();
-    bool touching = false;
-    int tx = 0, ty = 0;
+    bool touching = false, dragging = false;
+    int tx = 0, ty = 0, ty0 = 0, dragged = 0;    // dragged: rows, since the finger came down
     while (appletMainLoop()) {
         padUpdate(&pad);
         u64 k = padGetButtonsDown(&pad);
-        HidTouchScreenState ts = {0};
-        if (hidGetTouchScreenStates(&ts, 1)) {
-            if (ts.count) { touching = true; tx = ts.touches[0].x; ty = ts.touches[0].y; }
-            else if (touching) {                     // tap on release: select, then act
-                touching = false;
-                int i = screens_hit(&g_v, tx, ty);
-                if (i >= 0) {
-                    if (g_v.screen == S_MAIN) g_v.sel = i;
-                    else if (g_v.screen == S_THEMES) g_v.tsel = i;
-                    else if (g_v.screen == S_BACKUPS) g_v.backup_sel = i;
-                    else if (g_v.screen == S_PARTS) g_v.psel = i;
-                    else if (g_v.screen == S_LANG) g_v.lsel = i;
-                    else g_v.dsel = i;
-                    k |= HidNpadButton_A;
-                }
-            }
-        }
         int none = 0, *sel = &none, n = 0;           // the list on this screen, if it has one
         switch (g_v.screen) {
         case S_MAIN: sel = &g_v.sel; n = MAIN_COUNT; break;
@@ -699,14 +772,51 @@ int main(int argc, char *argv[]) {
         default: break;
         }
         bool list = n > 0;
+        HidTouchScreenState ts = {0};
+        if (hidGetTouchScreenStates(&ts, 1)) {
+            if (ts.count) {
+                tx = ts.touches[0].x; ty = ts.touches[0].y;
+                if (!touching) { touching = true; dragging = false; ty0 = ty; dragged = 0; }
+                if (abs(ty - ty0) > 24) dragging = true;
+                int rows = (ty0 - ty) / 72;          // a list follows the finger, row by row
+                for (; list && n > LIST_ROWS && dragged != rows; dragged += rows > dragged ? 1 : -1) {
+                    int to = *sel + (rows > dragged ? 1 : -1);
+                    if (to >= 0 && to < n) { *sel = to; audio_play(SND_NAVI); }
+                }
+            } else if (touching) {                   // tap on release: select, then act
+                touching = false;
+                int i = dragging ? -1 : screens_hit(&g_v, tx, ty);
+                char b = dragging || i >= 0 ? 0 : screens_hit_button(tx, ty);
+                if (b) k |= touched_button(b);
+                if (i >= 0) {
+                    // a theme or a backup is shown first; the second tap opens it
+                    bool look = (g_v.screen == S_THEMES || g_v.screen == S_BACKUPS) && *sel != i;
+                    if (list) *sel = i; else g_v.dsel = i;
+                    if (look) audio_play(SND_NAVI); else k |= HidNpadButton_A;
+                }
+            }
+        }
+        const u64 BEFORE = HidNpadButton_L | HidNpadButton_ZL, AFTER = HidNpadButton_R | HidNpadButton_ZR;
         bool dialog = (g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_THEME_DELETE) || g_v.screen == S_DISCLAIMER;
         if (list) {
             int step = list_step(&pad, k);
             if (step) {
                 int to = *sel + step;
+                bool press = k & (HidNpadButton_AnyDown | HidNpadButton_AnyUp);     // held: it stops at the end
+                if (press && n > LIST_ROWS) to = (to + n) % n;                       // a long list goes round
                 if (to >= 0 && to < n) { *sel = to; audio_play(SND_NAVI); }
-                else if (k & (HidNpadButton_AnyDown | HidNpadButton_AnyUp)) audio_play(SND_LIMIT);  // only on the press
+                else if (press) audio_play(SND_LIMIT);
             }
+            if (n > LIST_ROWS && (k & (BEFORE | AFTER))) {                           // a screenful
+                int to = *sel + (k & AFTER ? LIST_ROWS : -LIST_ROWS);
+                to = to < 0 ? 0 : to >= n ? n - 1 : to;
+                audio_play(to == *sel ? SND_LIMIT : SND_NAVI);
+                *sel = to;
+            }
+        }
+        if (g_v.screen == S_DETAILS) {
+            int step = k & (AFTER | HidNpadButton_AnyRight) ? 1 : k & (BEFORE | HidNpadButton_AnyLeft) ? DETAIL_PAGES - 1 : 0;
+            if (step) { g_v.page = (g_v.page + step) % DETAIL_PAGES; audio_play(SND_FOCUS); }
         }
         if (dialog && (k & HidNpadButton_AnyLeft)) { if (g_v.dsel != 0) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 0; }
         if (dialog && (k & HidNpadButton_AnyRight)) { if (g_v.dsel != 1) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 1; }
@@ -716,9 +826,17 @@ int main(int argc, char *argv[]) {
             audio_play(SND_DIALOG);
             k &= ~(u64)HidNpadButton_A;
         }
-        if ((k & HidNpadButton_Y) && g_v.screen == S_THEMES && (!g_v.tsel || !g_lib.e[g_v.tsel - 1].why)) {
+        if ((k & HidNpadButton_Y) && g_v.screen == S_THEMES && usable()) {
+            audio_play(SND_DECIDE);
+            g_v.page = PAGE_OVERVIEW;
+            g_v.screen = S_DETAILS;
+            k &= ~(u64)HidNpadButton_A;
+        }
+        if ((k & HidNpadButton_Minus) && (g_v.screen == S_THEMES || g_v.screen == S_DETAILS) && usable()) {
             audio_play(SND_DECIDE);
             g_v.psel = 0;
+            startup_choice();
+            g_parts_from = g_v.screen;
             g_v.screen = S_PARTS;
             k &= ~(u64)HidNpadButton_A;
         }
@@ -740,6 +858,15 @@ int main(int argc, char *argv[]) {
             show(S_ABOUT, "%s", tr(T_ABOUT));
             audio_play(SND_DIALOG);
         }
+        if (g_v.screen == S_THEMES) startup_choice();
+        if ((k & HidNpadButton_Y) && g_v.screen == S_CONFIRM_INSTALL && g_v.ask_startup) {
+            int button = g_v.dsel;
+            g_v.parts ^= PART_BIT(PART_STARTUP);
+            confirm_install();                       // its text says what happens to the pictures
+            g_v.dsel = button;
+            audio_play(SND_FOCUS);
+            k &= ~(u64)HidNpadButton_A;
+        }
         if ((k & HidNpadButton_X) && g_v.screen == S_PARTS) {
             audio_play(SND_DECIDE);
             confirm_install();
@@ -753,15 +880,16 @@ int main(int argc, char *argv[]) {
         }
         if (k & HidNpadButton_A) {
             Screen before = g_v.screen;
-            bool quiet = false;
+            bool nothing = before == S_THEMES && !usable();
             bool sw = before == S_PARTS && screens_parts_item(&g_v, g_v.psel) < PART_COUNT;
-            if (!quiet) audio_play(sw ? SND_FOCUS : SND_DECIDE);
+            audio_play(nothing ? SND_LIMIT : sw ? SND_FOCUS : SND_DECIDE);
             if (!activate()) break;
             bool opened = g_v.screen != before && ((g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_THEME_DELETE) ||
                                                    g_v.screen == S_RESTART || g_v.screen == S_ERROR || g_v.screen == S_INFO || g_v.screen == S_ABOUT);
             if (opened) audio_play(SND_DIALOG);
         }
         if (g_v.screen == S_RECEIVE) poll_receive();
+        if (g_v.screen <= S_PARTS) g_v.top[g_v.screen] = screens_top(&g_v, g_v.screen);
         g_v.frame++;
         draw();                                      // every frame: the cursor turns
     }

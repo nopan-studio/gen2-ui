@@ -13,8 +13,8 @@ local network or USB.
 > Unofficial fan project, not affiliated with Nintendo. Use at your own risk. **Supports firmware 23.5.0 and
 > 23.6.0**: the app checks every system file before it builds anything.
 
-**No system file is changed.** Everything it installs lives on the SD card (in `atmosphere/contents`), and
-Atmosphère loads it at boot. Remove Gen2 UI and the console is stock again. Do not mix it with other theme tools
+**No system file is changed.** Everything it installs lives on the SD card (in `atmosphere/contents`, and for a theme
+with start-up pictures the three places below), and Atmosphère loads it at boot. Remove Gen2 UI and the console is stock again. Do not mix it with other theme tools
 (NXThemes Installer, 2on1 Installer): they replace the same files. Remove one before you use another.
 
 ## Use
@@ -23,12 +23,39 @@ Atmosphère loads it at boot. Remove Gen2 UI and the console is stock again. Do 
 2. Open **Receive themes**, on the same network as the computer or with a USB cable, and choose **Send to Switch**
    in the Gen2 UI app (or `python -m gen2ui send my-theme.json`). If the app does not find the console, type the
    address the screen shows.
-3. **Themes**: choose one, press A, and restart when asked. Five themes come with the app (Catppuccin, Dracula, Gruvbox,
-   Nord, Tokyo Night). Y picks the screens it applies to, X deletes a theme you added; the
-   built-in ones stay. "Standard" is Gen2 UI without a theme.
+3. **Themes**: choose one, press A, and restart when asked. "Standard" is Gen2 UI without a theme; your own themes
+   come next, then the ones that come with the app.
+
+| In **Themes** | |
+| --- | --- |
+| A | install |
+| Y | **Contents**: what the theme sets, its colours, and sketches of HOME (light and dark), the settings and a dialog; L and R turn the pages |
+| − | **Choose parts**: the screens to install; the others stay (or go back to) stock |
+| X | delete a theme you added; the built-in ones stay |
+| L, R | seven themes up or down |
+
+The touch screen works too: tap a theme to see it, tap it again to install it; the hints at the bottom are buttons.
 
 Without either: put `.g2t` files into `sdmc:/switch/gen2/themes/` in any way (the app's download is a ZIP
 to unpack on the SD card).
+
+### Start-up pictures
+
+A theme can also have pictures for what the console shows before HOME (`source/core/splash.c`). They are optional: turn
+them on with Y in the install dialog, or under **Choose parts**. The switch is off for every theme, and only on by itself
+when you install the same theme again.
+
+| | where | shown |
+| --- | --- | --- |
+| hekate's boot logo | `bootloader/bootlogo.bmp` | when hekate starts a boot entry by itself; not with `bootwait=0`, and an entry's `logopath` goes before it |
+| Atmosphère's splash screen | the picture inside `atmosphere/package3`, nothing else of that file | when `fusee.bin` starts Atmosphère; hekate's `pkg3` / `fss0` entries skip it |
+| the Switch logo | a patch in `atmosphere/exefs_patches/gen2ui` for the `vi` sysmodule | on every start |
+
+What was there is kept in `sdmc:/switch/gen2/splash/` and comes back when a theme is installed with the switch off or
+has no such picture, with **Restore a backup** and with **Remove Gen2 UI**. Updating Atmosphère replaces `package3`: install the theme again. The
+place of the Switch logo depends on the system version; the app knows some and looks for it in others. When it is not
+sure, it leaves the logo alone and says so. After a system update, install the theme again. Remove other tools' logo
+patches from `atmosphere/exefs_patches` first: with two, either can win.
 
 **Restore a backup** and **Remove Gen2 UI** go back. The app speaks English, 简体中文, 日本語, Deutsch and Français.
 
@@ -40,7 +67,9 @@ to unpack on the SD card).
 | `settings.txt` | language and the like |
 
 A backup is made only when a file at our paths is not one this app installed. Switching from one theme to
-another makes none, because the first can be built again, and writes only the files that differ.
+another makes none, because the first can be built again, and writes only the files that differ. Restoring a backup
+makes none either: the files installed at that moment are replaced. While files are being changed, `installed.txt`
+and `files.txt` are gone, so an install that stopped halfway is never taken for a finished one: install again.
 
 ## How it works
 
@@ -89,6 +118,7 @@ Makefile; run `make clean` after changing it.
 | `theme_check.py` | the same for a set of themes that covers every setting |
 | `test_themes.sh`, `test_whole.sh` | install, switch, back up, restore and remove on a folder as SD card |
 | `test_mtp.sh` | the USB side against the libmtp tools, through a stand-in for libusb |
+| `test_splash.py` | the start-up pictures (`host_splash`) on a folder as SD card, also with a real `package3` |
 | `host_fuzz`, `host_mtp` | damaged themes and USB traffic, for the sanitizers (`SAN=…`) |
 | `test_lan.py` | the network side (`host_lan`) against `gen2ui/lan.py`, and damaged requests |
 | `host_ui` | draws every screen to PNG in all languages |
@@ -100,5 +130,6 @@ resampling (`source/core/pilimg.c`) is re-implemented from Pillow 13's libImagin
 decoder in `source/third_party/astc` is from texture2ddecoder (MIT). Portions of this software are copyright
 © 2026 The FreeType Project (www.freetype.org), all rights reserved: FreeType 2.14.3 under the FreeType License
 (`source/third_party/freetype/FTL.TXT`). Text is drawn with [stb_truetype](https://github.com/nothings/stb)
-(public domain) from the console's own font. Thanks to 761699368 and haydn213 for testing the original; its German
+(public domain) from the console's own font. The known places of the Switch logo come from
+[switch-logo-patcher](https://github.com/friedkeenan/switch-logo-patcher) and its forks. Thanks to 761699368 and haydn213 for testing the original; its German
 and French texts were inspired by [tiderunner](https://github.com/tiderunner).

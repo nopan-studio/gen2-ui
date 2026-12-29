@@ -12,6 +12,7 @@ enum {
     PART_SND_HOME, PART_SND_USER, PART_SND_OVERLAY,   // Pro
     PART_ICONS,                                  // Pro: successor icons on the chosen screens
     PART_HUD,                                    // Pro: successor clock / battery digits there
+    PART_STARTUP,                                // the theme's start-up pictures (splash.h): only when asked for
     PART_COUNT
 };
 #define PART_BIT(p) (1u << (p))

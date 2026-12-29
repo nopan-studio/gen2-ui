@@ -72,9 +72,19 @@ main { flex: 1; display: grid; grid-template-columns: 244px minmax(0, 1fr) 88px 
 .row.icon .hex { display: block; width: 84px; height: 26px; margin-top: 3px; } .row.icon .round { width: 34px; height: 34px; } .row.icon .reset { width: 26px; height: 26px; }
 select.pickone { min-width: 0; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--field); color: inherit; font: inherit; font-size: 14px; } select.pickone:disabled { opacity: .5; }
 .options { margin: 0 0 10px 12px; padding: 2px 0 6px 12px; border-left: 2px solid var(--line); } .options .row.choose { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; min-height: 42px; } .options .pill { min-height: 34px; padding: 0 14px; font-size: 14px; } .options .hint { margin: 4px 0; }
+#arrangements svg, #counts svg { width: 64px; height: 36px; fill: currentColor; } #arrangements button { height: 72px; } #arrangements { margin-top: 0; } #side { margin-bottom: 8px; }
+.badge { margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 700; }
+.wide { width: 100%; min-height: 46px; } #locks { display: flex; flex-wrap: wrap; gap: 6px; } #locks button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 99px; background: var(--field); color: var(--soft); font-size: 14px; font-weight: 550; } #locks [aria-pressed=true] { background: var(--accent); color: var(--on-accent); } #locks svg { display: none; } #locks [aria-pressed=true] svg { display: block; }
+#less button { height: 82px; gap: 4px; } #less .thumb { pointer-events: none; }
+.hint button { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; } #tab-intro { padding: 0 0 10px; }
+.keys-help { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; align-items: center; } .keys-help kbd { justify-self: start; padding: 3px 10px; border-radius: 9px; background: var(--control); font: inherit; font-weight: 650; } #keys-dialog { width: min(440px, calc(100vw - 32px)); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 10px; } .filters label { display: flex; align-items: center; gap: 8px; font-size: 14px; } .filters select { width: auto; }
+.earlier summary { padding: 0 8px; min-height: 36px; line-height: 36px; font-size: 14px; font-weight: 600; cursor: pointer; }
+#before-note { left: 50%; top: 24px; z-index: 120; translate: -50%; padding: 6px 22px; border-radius: 99px; background: #0D0D0F; color: #F1E9DA; font: 650 24px Allo, system-ui; }
+body.drop::after { content: 'Drop a theme file or a picture'; position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: color-mix(in srgb, var(--ground) 86%, transparent); font-size: 24px; font-weight: 750; }
 .row.icon .round[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-text); }
 #scrolls { margin-bottom: 8px; } #scrolls svg { width: 48px; height: 30px; fill: currentColor; } .setting { margin: 6px 0 8px; } .setting > span { display: block; margin-bottom: 4px; font-weight: 550; }
-#steps { display: flex; gap: 6px; align-items: center; color: var(--soft); font-size: 14px; } #steps .round { width: 38px; height: 38px; background: var(--line); color: var(--text); }
+#steps { display: flex; gap: 6px; align-items: center; color: var(--soft); font-size: 14px; } #steps .round { width: 38px; height: 38px; background: var(--line); color: var(--text); } #steps span { min-width: 42px; text-align: center; } #steps #compare { margin-left: 6px; touch-action: none; }
 #draw-dialog { width: min(1180px, calc(100vw - 32px)); max-width: none; padding: 16px 18px 18px; } #draw-dialog .top { margin-bottom: 8px; }
 #board { position: relative; width: min(100%, calc((100vh - 260px) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; touch-action: none; cursor: crosshair; background: var(--field); } #board > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #board svg { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 8 6; mix-blend-mode: difference; opacity: .6; }
@@ -83,7 +93,7 @@ select.pickone { min-width: 0; width: 100%; height: 34px; padding: 0 10px; borde
 #draw-dialog .ends { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; } #draw-dialog .ends .note { flex: 1 1 260px; }
 #title-styles { margin-bottom: 6px; } #title-styles b { font-size: 20px; font-weight: 400; line-height: 26px; }
 [data-style=bold] { text-shadow: .045em 0 currentColor; } [data-style=slanted] { font-style: italic; } [data-style=wide] { --wide: 1.2; } [data-style=narrow] { --wide: .82; } [data-style=spaced] { letter-spacing: .12em; }
-#faces, #hud { z-index: 1; }      /* the console draws them last */
+#faces, #hud, #screen .keys { z-index: 101; } #nav { z-index: 100; }      /* the console draws them last */
 #title { transform: translateX(-50%) scaleX(var(--wide, 1)); } #title-styles b { transform: scaleX(var(--wide, 1)); } #screen #title[data-style=hidden] { opacity: 0; } #title-styles b[data-style=hidden] { opacity: .3; text-decoration: line-through; }
 .face-icon { position: relative; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; }
 .face-icon > * { position: absolute; inset: 0; margin: auto; } .face-icon .art { zoom: .55; }
@@ -96,6 +106,7 @@ select.pickone { min-width: 0; width: 100%; height: 34px; padding: 0 10px; borde
 
 .row { display: grid; grid-template-columns: minmax(0, 1fr) 86px 32px 26px; gap: 8px; align-items: center; min-height: 40px; margin: 0 -8px; padding: 0 0 0 8px; border-radius: 12px; font-weight: 550; line-height: 1.2; }
 .row small { display: block; color: var(--soft); font-size: 13px; font-weight: 450; }
+.splash { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; margin: 6px 0 14px; border-radius: 12px; background: #000; color: #8d8d92; font-size: 14px; overflow: hidden; } .splash img { display: block; width: 100%; } .splash img.logo { position: absolute; inset: 0; margin: auto; width: auto; height: 48.6%; }
 .row.found { animation: found 1.4s ease-out; }
 @keyframes found { 0%, 40% { background: var(--accent-soft); } }
 .hex { width: 100%; height: 32px; padding: 0 10px; border-radius: 11px; background: var(--field); font-size: 14px; }
@@ -144,7 +155,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 2px sol
 .thumb .bar .art { position: absolute; top: 4px; translate: -50%; zoom: .25; } .thumb .bar .art s { width: 54px; height: 54px; }
 #ready-dialog { width: min(900px, calc(100vw - 32px)); height: min(760px, calc(100vh - 48px)); } #ready-dialog[open] { display: flex; flex-direction: column; }
 .search input { width: 100%; height: 46px; padding: 0 16px; border-radius: 16px; background: var(--field); font-size: 16px; }
-#ready-kinds { align-self: flex-start; margin-top: 10px; } #ready-count { margin: 10px 2px 8px; }
+#ready-count { margin: 10px 2px 8px; }
 .gallery { display: grid; flex: 1; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-content: start; gap: 8px; min-height: 0; margin: 0 -8px; padding: 4px 8px; overflow-y: auto; scrollbar-width: thin; }
 .gallery .face { flex-direction: column; height: auto; gap: 8px; padding: 10px; } .gallery .thumb { zoom: 1.2; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
 .gallery .face > b { flex: none; width: 240px; max-width: 100%; padding-bottom: 2px; font-size: 15px; } .gallery small { display: block; color: var(--soft); font-size: 13px; font-weight: 450; overflow: hidden; text-overflow: ellipsis; }
@@ -198,6 +209,8 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 #screen [data-drag]:hover { outline: 3px dashed var(--t-accent); outline-offset: 10px; }
 #screen[data-section=games] .tile, #screen[data-section=title] #title, #screen:is([data-section=bar], [data-section=icons]) #nav, #screen[data-section=top] :is(#faces, #hud) { animation: where 1.1s ease-out; }
 @keyframes where { 0%, 55% { outline: 4px solid var(--t-accent); outline-offset: 10px; } 100% { outline: 4px solid transparent; outline-offset: 10px; } }
+.launcher { border-radius: 50%; background: var(--t-plate); } .launcher svg { inset: 0; width: 100%; height: 100%; fill: var(--t-text); }
+#screen.side [data-drag]:not([data-drag=top_y]) { cursor: pointer; touch-action: auto; }
 .nav i { width: 64px; height: 64px; top: 18px; display: grid; grid-template: 100% / 100%; place-items: center; }
 .art { display: grid; place-items: center; width: 72px; height: 72px; } .art > * { grid-area: 1 / 1; }
 .art svg { width: 38px; height: 38px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -210,6 +223,8 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 .tog { width: 47px; height: 24px; border-radius: 12px; right: 24px; background: var(--t-subtext); } .tog b { width: 22px; height: 22px; left: 1px; top: 1px; border-radius: 50%; background: #fff; }
 .tog.on { background: var(--t-accent); } .tog.on b { left: 24px; }
 @media (max-width: 1180px) { main { grid-template-columns: 212px minmax(0, 1fr) 86px 308px; } .stage { padding-inline: 14px; } .status { font-size: 0; } }
+@media (max-width: 1180px) and (min-width: 981px) { .bar { gap: 6px; } .bar .choice button { padding: 0 7px; font-size: 13px; } #steps { gap: 3px; } #steps .round { width: 32px; height: 32px; } #steps span { min-width: 34px; font-size: 13px; } .long { display: none; } }
+@media (max-height: 760px) and (min-width: 981px) { .rail { gap: 0; padding-block: 6px; } .rail button { min-height: 49px; padding: 3px 2px; gap: 2px; font-size: 11.5px; } .rail small { padding: 4px 0 0; } }
 /* One column: the screen stays on top while the settings scroll under it. */
 @media (max-width: 980px) {
   html, body { height: auto; } body { overflow: visible; }
@@ -235,6 +250,7 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
   <button type="button" class="round" id="open" data-glyph="upload" title="Open a theme file" aria-label="Open a theme file"></button>
   <button type="button" class="round" id="save" data-glyph="download" title="Download as a theme file" aria-label="Download as a theme file"></button>
   <button type="button" class="round" id="look" data-glyph="moon"></button>
+  <button type="button" class="round" id="keys" data-glyph="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
   <i class="split"></i>
   <button type="button" class="pill" id="keep-new" hidden>Save as new</button>
   <button type="button" class="pill" id="keep" title="Ctrl+S">Save preset</button>
@@ -245,8 +261,8 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
   <section class="stage" aria-label="Preview">
     <div class="bar">
       <div class="choice" id="views" role="group" aria-label="Screen"><button type="button" data-v="home">HOME</button><button type="button" data-v="settings">Settings</button><button type="button" data-v="dialog">Dialog</button></div>
-      <div id="steps"><button type="button" class="round" id="before" aria-label="Select the game before">‹</button><span>Try scrolling</span><button type="button" class="round" id="after" aria-label="Select the next game">›</button></div>
-      <div class="choice modes" role="group" aria-label="Console theme"><button type="button" data-v="light">Light theme</button><button type="button" data-v="dark">Dark theme</button></div>
+      <div id="steps"><button type="button" class="round" id="before" title="Select the game before (←)" aria-label="Select the game before">‹</button><span id="game-number" title="The selected game"></span><button type="button" class="round" id="after" title="Select the next game (→)" aria-label="Select the next game">›</button><button type="button" class="round" id="compare" data-glyph="eye" title="Hold to see the theme you started from (B)" aria-label="Hold to see the theme you started from"></button></div>
+      <div class="choice modes" role="group" aria-label="Console theme"><button type="button" data-v="light">Light<span class="long">&nbsp;theme</span></button><button type="button" data-v="dark">Dark<span class="long">&nbsp;theme</span></button></div>
     </div>
     <div class="canvas"><div id="fit"><div id="screen">
       <div class="view" data-view="home">
@@ -254,13 +270,8 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
         <div id="faces" data-drag="top_y"><div class="face" style="background:linear-gradient(150deg,#e7b769,#c0605c)"></div><div class="face" style="left:72px;background:linear-gradient(150deg,#7fb0d8,#40598f)"></div></div>
         <div class="t" id="hud" data-drag="top_y">12:30&emsp;85%</div>
         <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#e9a15b,#b3473f 60%,#4c2440)"><div class="ring" style="--r:var(--tiles);--g:8px"></div></div>
-        <!-- over its own tile, under the next, as on the console -->
         <div class="t" id="title" data-drag="title_y">Paper Lanterns</div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(200deg,#8fc7b5,#33706f)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(140deg,#5b6fa8,#262d52)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#d8cfae,#97814f)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(180deg,#ad7694,#573651)"></div>
-        <div class="tile" data-drag="row_y" style="background:linear-gradient(160deg,#6d8f63,#2f4a35)"></div>
+        <div class="launcher" id="launcher" data-drag="row_y" hidden><svg viewBox="0 0 100 100"><path d="M34 34h13v13H34zM53 34h13v13H53zM34 53h13v13H34zM53 53h13v13H53z"/></svg></div>
         <div class="nav" id="nav" data-drag="bar_x bar_y"></div>
         <div class="hl" style="left:0;right:0;top:645px;opacity:0"></div>
         <div class="t keys" style="right:48px;top:661px"><b data-key="plus"></b>Options<b data-key="a"></b>Start</div>
@@ -293,18 +304,21 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
           <div style="left:386px;top:221px;width:384px;height:71px;background:var(--t-select);border-radius:0 0 var(--dialog-r) 0"><div class="ring" style="--r:var(--dialog-r);--g:4px"></div><div class="t acc" style="left:0;right:0;top:22px;text-align:center">Sleep</div></div>
         </div>
       </div>
+      <div id="before-note" hidden>Before</div>
     </div></div></div>
     <div class="under">
       <div id="warn" role="status"></div>
-      <p class="note" id="note">Click a part of the screen to open its settings. On HOME you can also drag it, except while “Colours” is open. This is a drawing: text and spacing differ on your console.<span id="icon-note"></span></p>
+      <p class="note" id="note">Click a part of the screen to open its settings. <span id="drag-note">While a HOME section is open, you can also drag the parts of HOME.</span> This is a drawing: text and spacing differ on your console.<span id="icon-note"></span></p>
     </div>
   </section>
   <aside class="panel" id="presets" aria-label="Presets">
     <h2>Your presets</h2>
     <p class="none" id="none">Nothing here yet. “Save preset” adds the theme you are editing.</p>
     <ul class="presets" id="mine"></ul>
+    <details class="earlier" id="earlier" hidden><summary>Replaced lately</summary><ul class="presets" id="earlier-list"></ul></details>
     <div class="sidehead"><h2>Ready-made</h2><button type="button" class="pill" id="ready-open"></button></div>
     <ul class="presets" id="ready"></ul>
+    <p class="none" id="ready-wait" role="status" hidden>Drawing the ready-made themes. The first time this takes about half a minute. You can already use everything else.</p>
     <p class="hint">Yours are kept in <span id="folder"></span></p>
   </aside>
   <nav class="rail" id="sections" aria-label="Design settings"></nav>
@@ -314,6 +328,22 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
       <p id="section-hint"></p>
       <div class="choice modes" id="section-modes" role="group" aria-label="Set the colours of"><button type="button" data-v="light">Light theme</button><button type="button" data-v="dark">Dark theme</button></div>
     </div>
+    <div data-tab="ideas">
+      <button type="button" class="pill main wide" id="surprise" title="R">Surprise me</button>
+      <h3>Keep as it is</h3><div id="locks" role="group" aria-label="What “Surprise me” leaves alone"></div>
+      <h3>Less is more</h3><div class="choice sets styles" id="less" role="group" aria-label="Minimalist looks"></div>
+      <p class="hint">Each keeps your main colours and your background.</p>
+      <h3>From another theme</h3>
+      <div class="row pick"><span>Take one part<small>Only its icons, only its colours…</small></span><button type="button" class="pill" id="take">Choose…</button></div>
+    </div>
+    <div data-tab="columns">
+      <div class="choice sets styles" id="arrangements" role="group" aria-label="Arrangement of HOME" data-part="arrangements"></div>
+      <div id="side-options">
+        <div id="counts-box"><h3>Columns and rows</h3><div class="choice sets styles" id="counts" role="group" aria-label="Columns and rows"></div></div>
+        <h3>Button bar</h3><div class="choice" id="side" role="group" aria-label="Side of the button bar"><button type="button" data-v="left">Left</button><button type="button" data-v="right">Right</button></div>
+        <p class="hint" id="side-note"></p>
+      </div>
+    </div>
     <div data-tab="colours">
       <h3>Main colours</h3><div id="colours-main"></div>
       <h3>Areas</h3><div id="colours-areas"></div>
@@ -322,6 +352,11 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     <div data-tab="cursor">
       <h3>Cursor ring</h3><div id="cursor"></div>
       <h3>Dialogs</h3><div id="dialogs"></div>
+    </div>
+    <div data-tab="startup">
+      <div id="splashes"></div>
+      <p class="hint">These pictures are optional: Gen2 Installer uses them only if you turn them on while installing the theme there. The console’s own ones are kept and come back when you leave them off or remove Gen2 UI. “Build on this computer” leaves them out.</p>
+      <input type="file" id="splash-file" accept="image/*" hidden>
     </div>
     <div data-tab="background">
       <div class="choice sets" id="backgrounds" role="group" aria-label="Kind of background" data-part="backgrounds"><button type="button" data-v="solid">Solid</button><button type="button" data-v="gradient">Gradient</button><button type="button" data-v="picture">Picture</button></div>
@@ -333,21 +368,21 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
       <input type="file" id="picture-file" accept="image/*" hidden>
     </div>
     <div data-tab="games">
-      <h3>All games</h3><div id="games"></div>
+      <h3>All games</h3><p class="hint" data-side></p><div id="games"></div>
       <h3>Games you have not selected</h3><div class="choice sets styles" id="scrolls" role="group" aria-label="Games you have not selected" data-part="scrolls"></div>
       <div id="game-move"></div>
       <details class="more"><summary>Fine-tune</summary><div id="scrolling"></div></details>
     </div>
     <div data-tab="title">
       <h3>Style</h3><div class="choice sets styles" id="title-styles" role="group" aria-label="Style of the game titles" data-part="title-styles"></div>
-      <h3>Colour and place</h3><div id="titles"></div>
+      <h3 id="titles-head">Colour and place</h3><div id="titles"></div>
     </div>
     <div data-tab="bar">
       <h3>Look</h3>
-      <div class="setting" data-part="bar-back"><span>Background</span><div class="choice" id="bar-back" role="group" aria-label="Background of the button bar"><button type="button" data-v="fitted">Fits the buttons</button><button type="button" data-v="screen">Full width</button></div></div>
-      <div class="row switch" data-part="bar-names"><span id="names-label">Button names<small>Shown under the selected button</small></span><button type="button" id="bar-names" role="switch" aria-labelledby="names-label"></button></div>
+      <div class="setting" data-part="bar-back"><span>Background</span><div class="choice" id="bar-back" role="group" aria-label="Background of the button bar"><button type="button" data-v="fitted">Fits the buttons</button><button type="button" data-v="screen" id="bar-full"></button></div></div>
+      <div class="row switch" data-part="bar-names"><span id="names-label">Button names<small id="names-where"></small></span><button type="button" id="bar-names" role="switch" aria-labelledby="names-label"></button></div>
       <div id="buttons"></div>
-      <h3>Place</h3><div id="bar-place"></div>
+      <h3>Place</h3><p class="hint" data-side></p><div id="bar-place"></div>
     </div>
     <div data-tab="icons">
       <h3>Icon set</h3>
@@ -364,9 +399,13 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 <dialog id="ready-dialog" aria-labelledby="ready-title">
   <div class="top"><h2 id="ready-title">Ready-made themes</h2><button type="button" class="round" id="ready-close" data-glyph="x" aria-label="Close"></button></div>
   <label class="search"><input type="search" id="ready-search" aria-label="Search ready-made themes" placeholder="Search by name, colour or icons" autocomplete="off" spellcheck="false" autofocus></label>
-  <div class="choice" id="ready-kinds" role="group" aria-label="Kind of background"><button type="button" data-v="">All</button><button type="button" data-v="picture">Picture</button><button type="button" data-v="gradient">Gradient</button><button type="button" data-v="solid">One colour</button></div>
+  <div class="filters"><div class="choice" id="ready-kinds" role="group" aria-label="Kind of background"><button type="button" data-v="">All</button><button type="button" data-v="picture">Picture</button><button type="button" data-v="gradient">Gradient</button><button type="button" data-v="solid">One colour</button></div><label>Use <select class="pickone" id="ready-part"></select></label></div>
   <p class="note" id="ready-count" role="status"></p>
   <ul class="gallery" id="gallery"></ul>
+</dialog>
+<dialog id="keys-dialog" aria-labelledby="keys-title">
+  <div class="top"><h2 id="keys-title">Keyboard shortcuts</h2><button type="button" class="round" id="keys-close" data-glyph="x" aria-label="Close"></button></div>
+  <div class="keys-help"><kbd>Ctrl S</kbd><span>Save the preset</span><kbd>Ctrl Z</kbd><span>Undo</span><kbd>Ctrl Shift Z</kbd><span>Redo</span><kbd>← →</kbd><span>Select another game in the preview</span><kbd>L</kbd><span>Switch between light and dark theme</span><kbd>B</kbd><span>Hold: see the theme you started from</span><kbd>R</kbd><span>Surprise me</span><kbd>/</kbd><span>Search the ready-made themes</span><kbd>?</kbd><span>This list</span></div>
 </dialog>
 <dialog id="draw-dialog" aria-labelledby="draw-title">
   <div class="top"><h2 id="draw-title">Draw the background</h2></div>
@@ -388,6 +427,7 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     <p class="note">The console keeps the themes you send and builds them from its own system files, so you can switch between them there. It needs Gen2 Installer: open “Receive themes” in it, on the same network as this computer or with a USB cable.</p>
     <div class="picked"><h3 id="send-title">Themes</h3><button type="button" class="pill" id="send-all">Choose all</button></div>
     <ul class="send" id="send-list" aria-labelledby="send-title"></ul>
+    <p class="note" id="send-needs" hidden>Themes with the button bar at a side need Gen2 Installer 1.5.0. An older one refuses them.</p>
     <label for="device">Console</label>
     <div class="device"><select id="device" aria-describedby="device-note"><option value="">Not looked for yet</option></select><button type="button" class="pill" id="find">Find</button><button type="button" class="pill main" id="send">Send</button></div>
     <p class="note" id="device-note"></p>
@@ -409,24 +449,36 @@ dialog h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 <script>
 'use strict';
 const BOOT = /*BOOT*/null, S = BOOT.schema, $ = id => document.getElementById(id);
-const LABELS = { background: ['Background'], plate: ['Navigation bar', 'Also some panels'], dialog: ['Dialogs'], card: ['Cards', 'Friends and users'],
+const LABELS = { background: ['Background'], plate: ['Button bar', 'Also some panels'], dialog: ['Dialogs'], card: ['Cards', 'Friends and users'],
   select: ['Focused item'], text: ['Text and icons'], subtext: ['Secondary text'], accent: ['Accent', 'Also switches'], line: ['Divider lines'], online: ['Online status'] };
 const GROUPS = { main: ['accent', 'background', 'text', 'subtext'], areas: ['plate', 'dialog', 'card', 'select'], details: ['line', 'online'] };      // of LABELS
 // The sections of the rail. `holds`: the parts of the state that “back to standard” resets; `modes`: has colours of its own for the light and the dark theme.
 const SECTIONS = {
+  ideas: { label: 'Ideas', icon: 'spark', hint: 'Quick changes. Undo brings everything back.' },
   colours: { label: 'Colours', icon: 'drop', hint: 'Used on every screen of the console', modes: true, holds: ['light', 'dark'] },
   cursor: { label: 'Cursor and dialogs', icon: 'cursor', hint: 'Used on every screen of the console', holds: ['cursor', 'corners.dialog'] },
+  startup: { label: 'Start-up', icon: 'power', hint: 'Pictures shown while the console starts', holds: ['splash'] },
   background: { label: 'Background', icon: 'image', hint: 'Behind HOME only', modes: true, holds: ['background', 'gradient', 'picture'] },
+  columns: { label: 'Layout', icon: 'columns', hint: 'Where the games and the button bar are', holds: ['columns'] },
   games: { label: 'Games', icon: 'games', hint: 'The tiles on HOME and how they move', holds: ['layout.tile_size', 'layout.tile_gap', 'layout.row_y', 'corners.tiles', 'games'] },
   title: { label: 'Game title', icon: 'title', hint: 'The name over the selected game', modes: true, holds: ['title', 'layout.title_size', 'layout.title_y'] },
-  bar: { label: 'Button bar', icon: 'bar', hint: 'Under the games on HOME', modes: true, holds: ['bar', 'layout.bar_x', 'layout.bar_y', 'layout.bar_spacing', 'layout.bar_opacity'] },
+  bar: { label: 'Button bar', icon: 'bar', hint: 'The nine buttons of HOME', modes: true, holds: ['bar', 'layout.bar_x', 'layout.bar_y', 'layout.bar_spacing', 'layout.bar_opacity'] },
   icons: { label: 'Icons', icon: 'icons', hint: 'On the button bar', modes: true, holds: ['icon_set', 'icons'] },
   top: { label: 'Top bar', icon: 'top', hint: 'Profiles, clock and battery', holds: ['layout.top_y', 'layout.top_inset'] },
 };
+const PARTS = Object.keys(SECTIONS).filter(k => SECTIONS[k].holds);      // that can be kept, or taken from another theme
+const UNMIXED = ['top', 'startup'];      // of them: what “Surprise me” never changes
 const clone = o => JSON.parse(JSON.stringify(o));
 // '2on1-': the project's old name; what was stored under it is still read.
-const store = { get(k) { try { return JSON.parse(localStorage.getItem('gen2ui-' + k) ?? localStorage.getItem('2on1-' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('gen2ui-' + k, JSON.stringify(v)); } catch {} } };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('gen2ui-' + k) ?? localStorage.getItem('2on1-' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('gen2ui-' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 
+// ---- the button bar at a side, games at fixed places (patches/home_columns.py works out the places) ----
+const SIDE = S.columns, ARRANGEMENTS = { grid: 'Grid', round: 'Circles', hero: 'One large', stagger: 'Staggered', split: 'Two blocks', shelf: 'Shelf', diamond: 'Diamond', strip: 'Large and strip', stairs: 'Stairs', arc: 'Arc', gallery: 'Gallery' };
+const variant = c => SIDE.styles[c.style].find(v => v.count === c.count && v.rows === c.rows);
+function sideBar(c) {            // theme section -> every value filled in; null: the standard row
+  if (!c) return null; const { style = Object.keys(SIDE.styles)[0], side = 'left' } = c, all = SIDE.styles[style]; if (!all) return null;
+  const std = all.find(v => v.standard) || all[0], out = 'rows' in std ? { style, count: c.count ?? std.count, rows: c.rows ?? std.rows, side } : { style, side }; return variant(out) ? out : null;
+}
 function full(t) { const s = filled(t); reach(s); return s; }
 const layoutOf = (own = {}) => { const l = known(standard('layout'), own); if (own.free) for (const k in l) l[k] = Math.max(num('layout.' + k)[1], Math.min(num('layout.' + k)[2], l[k])); return l; };      // free: placement without limits, in older themes
 const known = (all, own = {}) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, own[k] ?? v]));      // without settings of older versions
@@ -437,7 +489,8 @@ function filled(t = {}) {        // theme file -> every value filled in, not yet
     layout: layoutOf(t.layout), title: { style: t.title?.style || 'regular', color: iconColour(t.title?.color) }, picture: { image: null, ...standard('picture'), ...t.picture },
     games: known({ ...standard('games'), move: 'none' }, t.games), bar: { ...known({ back: 'fitted', names: true, ...standard('bar') }, t.bar), border_color: iconColour(t.bar?.border_color) },
     gradient: { type: S.gradients[0], ...standard('gradient'), ...S.gradient, ...t.gradient, from: iconColour(t.gradient?.from) },
-    background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
+    splash: { ...Object.fromEntries(Object.keys(S.splash).map(k => [k, null])), ...t.splash },
+    columns: sideBar(t.columns), background: t.picture?.image ? 'picture' : t.gradient ? 'gradient' : 'solid', icon_set: t.icon_set || 'standard', icons: Object.fromEntries(Object.keys(S.icons.dark).map(k => [k, { image: t.icons?.[k]?.image || null, color: iconColour(t.icons?.[k]?.color), set: t.icons?.[k]?.set || null, press: t.icons?.[k]?.press || null, size: t.icons?.[k]?.size ?? S.icon_size[0] }])) };
 }
 // {light, dark}, null = standard; one colour alone (older theme files) stands for both
 function iconColour(c) { return typeof c === 'string' ? { light: c, dark: c } : { light: null, dark: null, ...c }; }
@@ -452,8 +505,16 @@ function tidy(t) {               // colours in lower case, so equal themes compa
   return t;
 }
 function num(k) { return S.numbers[k]; }
-function arrangement(t) { return JSON.stringify([t.layout, t.games, t.bar]); }
-const limits = k => num(k).slice(1);
+// how far a setting goes: the limits of reach() are the ends of its slider
+function limits(k) {
+  const [lo, hi] = num(k).slice(1), l = state.layout, { min, max } = Math;
+  if (k === 'layout.tile_gap') return [max(lo, l.tile_size / 32), hi];
+  if (k === 'layout.bar_spacing') return [lo, min(hi, 123.75)];
+  if (k === 'layout.bar_x') { const room = min(hi, 495 - 4 * l.bar_spacing); return [-room, room]; }
+  if (k === 'layout.bar_y') return [lo, min(hi, 38 + l.row_y - l.tile_size * 33 / 64 + 151)];
+  if (k === 'layout.title_size' && state.columns) return [lo, min(hi, variant(state.columns).font)];
+  return [lo, hi];
+}
 function standard(sect) { return Object.fromEntries(Object.entries(S.numbers).filter(([k]) => k.startsWith(sect + '.')).map(([k, v]) => [k.slice(sect.length + 1), v[0]])); }
 function slim(s) {               // only what differs from the standard look
   const o = { format: S.format, name: s.name }; if (s.author) o.author = s.author;
@@ -467,20 +528,23 @@ function slim(s) {               // only what differs from the standard look
   const some = c => Object.fromEntries(Object.entries(c).filter(([, v]) => v)), edge = some(s.bar.border_color); if (s.bar.border && Object.keys(edge).length) o.bar.border_color = edge;
   if (s.background === 'picture' && s.picture.image) o.picture = Object.fromEntries(Object.entries(s.picture).filter(([k, v]) => k === 'image' || v !== num('picture.' + k)[0]));
   if (s.background === 'gradient') { const { type, angle, light, dark } = s.gradient, from = some(s.gradient.from); o.gradient = { type, light, dark, ...(Object.keys(from).length && { from }), ...(S.gradient_turns.includes(type) && { angle }) }; }
+  if (s.columns) o.columns = { ...s.columns }; const splash = some(s.splash); if (Object.keys(splash).length) o.splash = splash;
   if (s.icon_set !== 'standard') o.icon_set = s.icon_set;
   const ink = Object.entries(s.title.color).filter(([, v]) => v), title = { ...(s.title.style !== 'regular' && { style: s.title.style }), ...(ink.length && { color: Object.fromEntries(ink) }) }; if (Object.keys(title).length) o.title = title;
   const own = (k, c) => { const d = Object.entries(c).filter(([m, v]) => v && v !== S.icons[m][k]); return d.length ? Object.fromEntries(d) : null; };
   const n = Object.entries(s.icons).map(([k, i]) => [k, Object.fromEntries(Object.entries({ ...i, color: own(k, i.color), press: i.press !== S.press[k] && i.press, size: i.size !== S.icon_size[0] && i.size }).filter(([, v]) => v))]).filter(([, i]) => Object.keys(i).length); if (n.length) o.icons = Object.fromEntries(n);
-  return o;
+  for (const k in o) o[k] = sorted(o[k]); return o;
 }
+// whatever order things were set in, the same theme gives the same text
+function sorted(v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v; }
 async function api(path, body) {
   let r; try { r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Token': BOOT.token, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }); }
   catch { throw Error('The editor is not running any more. Close it and start it again.'); }
-  const d = await r.json(); if (!r.ok) throw Error(d.error); return d;
+  const d = await r.json().catch(() => ({ error: 'The editor gave no answer. Please try again.' })); if (!r.ok || d.error) throw Error(d.error); return d;
 }
 
-let held = arrangement(filled(store.get('theme') || {})) !== arrangement(full(store.get('theme') || {}));      // the last change was cut back by the limits of reach()
-let state = full(store.get('theme') || {}), mode = store.get('mode') === 'light' ? 'light' : 'dark', view = 'home', section = 'colours', past = [], future = [], lastKey = '';
+let state, mode = store.get('mode') === 'light' ? 'light' : 'dark', view = 'home', section = 'colours', past = [], future = [], lastKey = '', lastEdit = 0;
+try { state = full(tidy(store.get('theme') || {})); } catch { state = full({}); }      // what was stored is damaged, or from a newer version
 let presets = BOOT.presets.list, active = store.get('active');      // active: id of the saved preset being edited
 // What the D-pad needs: the same limits as gen2ui/reach.py, which applies them to every build (tests/test_units.py compares them).
 function reach(t) {
@@ -488,23 +552,24 @@ function reach(t) {
   const room = 495 - 4 * v.bar_spacing; v.bar_x = max(-room, min(room, v.bar_x));      // else the games scroll along with the bar
   v.bar_y = min(v.bar_y, 38 + v.row_y - v.tile_size * 33 / 64 + 151);                  // under the games
 }
-function edit(key, fn) {         // one undo step per control in a row; '' is always its own step
-  if (!key || key !== lastKey) { past.push({ state: clone(state), active }); past = past.slice(-100); lastKey = key; }
-  future = [];
-  fn(); const asked = arrangement(state); reach(state); held = asked !== arrangement(state); show();
+function edit(key, fn) {         // one undo step per control and moment; '' is always its own step
+  compare(false); outdated();
+  const now = Date.now(); if (!key || key !== lastKey || now - lastEdit > 1500) { past.push({ state: clone(state), active }); past = past.slice(-100); lastKey = key; }
+  future = []; lastEdit = now;
+  fn(); reach(state); show();
 }
 function step(fn) { edit('', fn); lastKey = ''; }
 function travel(from, to) {
-  if (!from.length) return;
+  if (!from.length) return; compare(false); outdated();
   document.activeElement?.matches?.('input[type=text]') && document.activeElement.blur();      // the field shows the old value again
   to.push({ state: clone(state), active }); ({ state, active } = from.pop()); lastKey = ''; show();
 }
 const undo = () => travel(past, future), redo = () => travel(future, past);
 
-const ICONS = { sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410', moon: 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
+const ICONS = { power: 'M12 3v9M17.700 6.300a8 8 0 1 1-11.400 0', sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410', moon: 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401',
   bookmark: 'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z', trash: 'M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   download: 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5', upload: 'M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', undo: 'M9 14 4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11', redo: 'M15 14l5-5-5-5M20 9H9.500a5.500 5.500 0 0 0 0 11H13', x: 'M18 6 6 18M6 6l12 12', drop: 'M12 3s6.500 6.600 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 9.600 12 3 12 3z', cursor: 'M8 3H6a3 3 0 0 0-3 3v2M16 3h2a3 3 0 0 1 3 3v2M8 21H6a3 3 0 0 1-3-3v-2M16 21h2a3 3 0 0 0 3-3v-2M9 9h6v6H9z', image: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 17l5-5 4 4 3-3 6 5M15.500 8.500h.01',
-  games: 'M4 5h9v14H4zM17 7h3v10h-3', title: 'M5 7V5h14v2M12 5v14M9 19h6', bar: 'M6 8h12a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8zM8 12h.01M12 12h.01M16 12h.01', icons: 'M4 4h6v6H4zM14 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0zM7 14l3.500 6h-7zM14 14h6v6h-6z', top: 'M3 5h18v14H3zM3 10h18M6.500 7.500h.01M15 7.500h3', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', reset: 'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5' };
+  games: 'M4 5h9v14H4zM17 7h3v10h-3', title: 'M5 7V5h14v2M12 5v14M9 19h6', bar: 'M6 8h12a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8zM8 12h.01M12 12h.01M16 12h.01', icons: 'M4 4h6v6H4zM14 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0zM7 14l3.500 6h-7zM14 14h6v6h-6z', top: 'M3 5h18v14H3zM3 10h18M6.500 7.500h.01M15 7.500h3', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', spark: 'M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.500 18.500h5', columns: 'M4 4v16M9 5h4v5H9zM17 5h4v5h-4zM9 14h4v5H9zM17 14h4v5h-4z', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM9.500 12a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0z', help: 'M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500h.01M12 2.500a9.500 9.500 0 1 0 .01 0z', reset: 'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5' };
 const glyph = (n, size = 18) => `<svg class="glyph" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 for (const g of document.querySelectorAll('[data-glyph]')) g.insertAdjacentHTML('afterbegin', glyph(g.dataset.glyph));
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -521,6 +586,7 @@ function row(host, cls, label, hint, reset, isSet, part) {
 function hexInput(label, key, get, set) {
   const hex = el('input', 'hex'); hex.type = 'text'; hex.maxLength = 7; hex.spellcheck = false; hex.setAttribute('aria-label', label + ' code');
   hex.oninput = () => { const m = /^#?([0-9a-f]{6})$/i.exec(hex.value.trim()); hex.setAttribute('aria-invalid', !m); if (m) edit(key(), () => set('#' + m[1].toLowerCase())); };
+  hex.onchange = () => { const m = /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(hex.value.trim()); if (m) step(() => set('#' + m.slice(1).map(c => c + c).join('').toLowerCase())); };      // #fa0
   hex.onblur = () => { hex.removeAttribute('aria-invalid'); hex.value = get(); };
   rows.push(() => { if (document.activeElement !== hex) hex.value = get(); }); return hex;
 }
@@ -538,7 +604,7 @@ function sliderRow(host, key, label, hint, std, range, get, set, text, by) {
   const r = el('input'); r.type = 'range'; r.step = by; r.setAttribute('aria-label', label);
   const o = el('output');
   r.oninput = () => edit(key, () => set(+r.value));
-  add(o, r); rows.push(() => { const v = get(), [lo, hi] = range(); r.min = lo; r.max = hi; r.value = v; r.style.setProperty('--at', (v - lo) / (hi - lo)); r.setAttribute('aria-valuetext', text(v)); o.textContent = text(v); });
+  add(o, r); rows.push(() => { const v = get(), [lo, hi] = range(); r.min = lo; r.max = hi; r.value = v; r.disabled = hi <= lo; r.style.setProperty('--at', hi > lo ? (v - lo) / (hi - lo) : .5); r.setAttribute('aria-valuetext', text(v)); o.textContent = text(v); });
 }
 for (const g in GROUPS) for (const k of GROUPS[g]) colourRow($('colours-' + g), () => mode + k, ...[...LABELS[k], ''].slice(0, 2), () => state[mode][k], v => { state[mode][k] = v; }, () => S.colours[mode][k], 'colours-' + k);
 ['Right', 'Bottom', 'Left', 'Top'].forEach((l, i) => colourRow($('cursor'), () => 'cur' + i, l, '', () => state.cursor.colors[i], v => { state.cursor.colors[i] = v; }, () => S.cursor[i]));
@@ -553,9 +619,9 @@ numberRow($('games'), 'layout', 'tile_gap', 'Space between tiles', '', px, 2);
 numberRow($('games'), 'corners', 'tiles', 'Round corners', '', v => Math.round(v) + ' px', 1);
 numberRow($('games'), 'layout', 'row_y', 'Up or down', '', upDown, 1);
 // the look of games that are not selected (patches/home_layout.py pick)
+const plain = { size: 100, width: 100, opacity: 100, tilt: 0, drop: 0, move: 'none' };
 {
-  const plain = { size: 100, width: 100, opacity: 100, tilt: 0, drop: 0, move: 'none' };
-  const WAYS = { 'Plain': {}, 'Spotlight': { size: 75, opacity: 70, move: 'bounce' }, 'Faded': { opacity: 35 },
+  var WAYS = { 'Plain': {}, 'Spotlight': { size: 75, opacity: 70, move: 'bounce' }, 'Faded': { opacity: 35 },
     'Cover flow': { size: 88, width: 45, opacity: 85, move: 'flip' }, 'Tilted': { size: 85, tilt: 12 }, 'Slim': { size: 92, width: 60, move: 'stretch' }, 'Spines': { width: 30, opacity: 80, move: 'stretch' },
     'Lowered': { size: 90, drop: 24, move: 'hop' }, 'Small': { size: 60 }, 'Hidden': { opacity: 0, move: 'flip' } };
   // the picture is drawn from the style itself, with the middle game selected like in the drawing; only `drop` is exaggerated
@@ -587,9 +653,9 @@ colourRow($('buttons'), () => 'edge' + mode, 'Border colour', 'For the theme sho
 const leftRight = signed('right', 'left');
 for (const v of S.titles) { const b = el('button'), a = el('b', '', 'Aa'); b.type = 'button'; b.dataset.v = a.dataset.style = v; b.append(a, v[0].toUpperCase() + v.slice(1)); $('title-styles').append(b); }
 $('title-styles').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== state.title.style) step(() => { state.title.style = v; }); };
-rows.push(() => { for (const b of $('title-styles').children) b.setAttribute('aria-pressed', b.dataset.v === state.title.style); $('title').dataset.style = state.title.style; $('title').style.color = state.title.color[mode] || 'var(--t-accent)'; });
+rows.push(() => { for (const b of $('title-styles').children) b.setAttribute('aria-pressed', b.dataset.v === state.title.style); });
 colourRow($('titles'), () => 'title' + mode, 'Colour', 'For the theme shown', () => state.title.color[mode] || state[mode].accent, v => { state.title.color[mode] = v === state[mode].accent ? null : v; }, () => state[mode].accent);
-numberRow($('titles'), 'layout', 'title_size', 'Text size', '', px, 1);
+sliderRow($('titles'), 'layout-title_size', 'Text size', '', num('layout.title_size')[0], () => limits('layout.title_size'), () => Math.min(state.layout.title_size, limits('layout.title_size')[1]), v => { state.layout.title_size = v; }, px, 1);
 numberRow($('titles'), 'layout', 'title_y', 'Distance from the tile', '', v => v ? `${v > 0 ? '+' : ''}${short(v)} px` : 'Standard', 1);
 numberRow($('bar-place'), 'layout', 'bar_x', 'Left or right', '', signed('right', 'left'), 1);
 numberRow($('bar-place'), 'layout', 'bar_y', 'Up or down', '', upDown, 1);
@@ -606,12 +672,33 @@ numberRow($('top'), 'layout', 'top_inset', 'Side margins', '', signed('in', 'out
   const small = el('p', 'hint', 'This theme holds only a small copy of the picture. Choose the picture again to see it sharp.'); let seen = null, isSmall = false;
   numberRow($('picture'), 'picture', 'strength', 'Strength', 'Lower blends into the background', v => v + ' %', 5);
   $('picture').append(small);
+  const dye = el('div', 'row pick'), go = el('button', 'pill', 'Use'), words = el('span', '', 'Colours from this picture'); words.append(el('small', '', 'For everything, light and dark')); go.type = 'button'; go.onclick = dyeFromPicture; dye.dataset.part = 'picture-dye'; dye.append(words, go); $('picture').append(dye);
   rows.push(() => {
     const { image, blur } = state.picture; sw.setAttribute('aria-checked', !!blur);
     if (image !== seen) { seen = image; isSmall = false; if (image) { const im = new Image(); im.onload = () => { if (seen === image) { isSmall = im.naturalWidth < 640; show(); } }; im.src = image; } }
     $('picture').hidden = state.background !== 'picture'; const on = !!image; b.textContent = on ? 'Change' : 'Choose…'; x.hidden = !on; for (const n of [...$('picture').children].slice(1)) n.hidden = !on; amount.hidden = !on || !blur; small.hidden = !on || !!blur || !isSmall;
   });
 }
+// ---- the pictures shown while the console starts (gen2ui/splash.py) ----
+let splashing = '';
+for (const [k, label, about] of [['hekate', 'hekate', 'When hekate starts the console by itself, unless “bootwait” is 0 or the entry in its settings names a picture of its own (logopath)'],
+  ['atmosphere', 'Atmosphère', 'When fusee starts Atmosphère. Started from hekate with “pkg3” or “fss0”, it is skipped'],
+  ['logo', 'Switch logo', 'In the middle of a black screen, 308 × 350']]) {
+  const d = el('div', 'row pick'), l = el('span', '', label), b = el('button', 'pill'), x = roundButton('trash', `Remove the picture: ${label}`, () => { step(() => { state.splash[k] = null; }); b.focus(); }), shot = el('div', 'splash');
+  l.append(el('small', '', about)); b.type = 'button'; b.onclick = () => { splashing = k; $('splash-file').click(); }; d.dataset.part = 'splash-' + k; d.append(l, b, x); $('splashes').append(d, shot); let seen;
+  rows.push(() => {
+    const url = state.splash[k]; b.textContent = url ? 'Change' : 'Choose…'; b.setAttribute('aria-label', `${b.textContent} ${label}`); x.hidden = !url; if (url === seen) return; seen = url;
+    if (!url) return shot.replaceChildren('Not changed'); const im = el('img', k === 'logo' ? 'logo' : ''); im.src = url; im.alt = `${label}: your picture`; shot.replaceChildren(im);
+  });
+}
+$('splash-file').onchange = async () => {
+  const f = $('splash-file').files[0], k = splashing; $('splash-file').value = ''; if (!f || !k) return;
+  try {                          // the screens are filled, the logo is shown whole
+    const im = await createImageBitmap(f), c = el('canvas'), g = c.getContext('2d'), [W, H] = S.splash[k], z = (k === 'logo' ? Math.min : Math.max)(W / im.width, H / im.height), w = im.width * z, h = im.height * z;
+    c.width = W; c.height = H; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+    let url = c.toDataURL('image/png'); if (url.length > 400000) url = pictureUrl(c); step(() => { state.splash[k] = url; });      // flat colours stay clean in a PNG
+  } catch { toast(`Could not open ${f.name} as a picture. JPEG, PNG and WebP work, up to about 100 megapixels.`); }
+};
 // ---- gradients: from a first colour (the background colour until it is set) to a second one ----
 // The same shapes as gen2ui/gradient.py, which the console gets. x, y: 16 x 9 from the middle, y down.
 function gradientShade(kind, angle) {
@@ -653,14 +740,14 @@ rows.push(() => {
   $('solid').hidden = state.background !== 'solid';
 });
 function pictureUrl(c) { let q = .9, url; do { url = c.toDataURL('image/jpeg', q); q -= .1; } while (url.length > 400000 && q > .2); return url; }      // theme.MAX_PICTURE
-$('picture-file').onchange = async () => {
-  const f = $('picture-file').files[0]; $('picture-file').value = ''; if (!f) return;
+$('picture-file').onchange = () => { const f = $('picture-file').files[0]; $('picture-file').value = ''; if (f) openPicture(f); };
+async function openPicture(f) {
   try {                          // as large as the console shows it without blur (patches/home_layout.py)
     const im = await createImageBitmap(f), c = el('canvas'), k = Math.max(960 / im.width, 540 / im.height), w = im.width * k, h = im.height * k; c.width = 960; c.height = 540;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 960, 540); g.imageSmoothingQuality = 'high'; g.drawImage(im, (960 - w) / 2, (540 - h) / 2, w, h);
-    const url = pictureUrl(c); step(() => { state.picture.image = url; state.background = 'picture'; });
-  } catch { toast(`Could not open ${f.name} as a picture.`); }
-};
+    const url = pictureUrl(c); step(() => { state.picture.image = url; state.background = 'picture'; }); openSection('background');
+  } catch { toast(`Could not open ${f.name} as a picture. JPEG, PNG and WebP work, up to about 100 megapixels.`); }
+}
 
 // ---- drawing on the background: it becomes the theme's picture ----
 {
@@ -679,9 +766,8 @@ $('picture-file').onchange = async () => {
     $('inks').replaceChildren(...[...new Set([t.accent, t.background, t.plate, t.text, '#ffffff', '#000000', '#e5484d', '#f5a524', '#f7d94c', '#46a758', '#3aa6e0', '#8e6df0', '#e279b7'])].map(c => { const b = el('button'); b.type = 'button'; b.dataset.v = c; b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { colour = c; tools(); }; return b; }), own);
   }
   function guides() {
-    const p = place(state), l = state.layout, b = p.bar, box = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
-    $('guides').innerHTML = Array.from({ length: GAMES_DRAWN }, (_, i) => i && !state.games.opacity ? '' : box(p.tile(i).x - l.tile_size / 2, p.tile(i).y - l.tile_size / 2, l.tile_size, l.tile_size, state.corners.tiles)).join('') +
-      (!b.screen ? box(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, Math.min(50, b.h / 2)) : box(0, b.y - b.h / 2, 1280, b.h, 0)) + box(60, 35, 132, 60, 30) + box(1080, 50, 144, 28, 6);
+    const p = place(state), b = p.back, box = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`, all = p.launcher ? [p.launcher] : [];
+    $('guides').innerHTML = [...Array.from({ length: p.count }, (_, i) => i && !state.games.opacity ? null : p.tile(i)).filter(Boolean), ...all].map(t => box(t.x - t.w / 2, t.y - t.w / 2, t.w, t.w, t.r)).join('') + box(b.x, b.y, b.w, b.h, b.r) + box(60, 35, 132, 60, 30) + box(1080, 50, 144, 28, 6);
   }
   async function background() {  // what HOME shows now, for the theme shown
     const g = sheet.getContext('2d'); g.filter = 'none'; g.globalAlpha = 1; g.fillStyle = state[mode].background; g.fillRect(0, 0, W, H);
@@ -747,7 +833,8 @@ $('picture-file').onchange = async () => {
 }
 
 // ---- button bar icons: an own shape, a colour (patches/custom_icon.py) ----
-const SETS = { 'From a console': { standard: 'Console', ns2: 'New Gen' }, 'Icon sets': { modern: 'Modern', geometric: 'Geometric', formal: 'Formal', glass: 'Glass', everyday: 'Everyday', cute: 'Cute', monsters: 'Monsters', cozy: 'Cozy town', retro: 'Retro', arcade: 'Arcade', quest: 'Quest', dots: 'Dot matrix', space: 'Space', sea: 'Sea', tiles: 'App tiles', shapes: 'Shapes' }, 'Classic icons, by style': { rounded: 'Rounded', thin: 'Thin', bold: 'Bold', solid: 'Solid', duotone: 'Two-tone', sharp: 'Sharp', pixel: 'Pixel' } };
+const SETS = { 'From a console': { standard: 'Console', ns2: 'New Gen' }, 'Icon sets': { modern: 'Modern', geometric: 'Geometric', formal: 'Formal', glass: 'Glass', everyday: 'Everyday', cute: 'Cute', monsters: 'Monsters', cozy: 'Cozy town', retro: 'Retro', arcade: 'Arcade', quest: 'Quest', dots: 'Dot matrix', space: 'Space', sea: 'Sea', tiles: 'App tiles', shapes: 'Shapes', oneline: 'One line', onecut: 'One cut', brush: 'Brush', paper: 'Paper' }, 'Classic icons, by style': { rounded: 'Rounded', thin: 'Thin', bold: 'Bold', solid: 'Solid', duotone: 'Two-tone', sharp: 'Sharp', pixel: 'Pixel' } };
+for (const v in S.icon_sets) if (!Object.values(SETS).some(g => v in g)) SETS['Icon sets'][v] = v[0].toUpperCase() + v.slice(1);      // a new set shows up by itself
 const BUTTONS = { online: 'Online', news: 'News', shop: 'eShop', album: 'Album', share: 'GameShare', controllers: 'Controllers', cards: 'Virtual cards', settings: 'Settings', power: 'Power' };
 const KEYS = Object.keys(S.icons.dark); let choosing = null;
 const MOVES = { beat: 'Heartbeat', hop: 'Hop', swing: 'Swing', shutter: 'Shutter', throw: 'Flick', shake: 'Shake', flip: 'Flip', turn: 'Full turn', push: 'Push', bounce: 'Bounce', none: 'None' };
@@ -797,27 +884,43 @@ $('icon-file').onchange = async () => {
 };
 let chosenGame = 0;              // the selected game of the drawing
 const GAMES_DRAWN = 6;
-function place(t, sel = 0) {     // where the HOME parts are on the screen, y down (patches/home_layout.py)
-  const l = t.layout, pitch = l.tile_size + l.tile_gap, scroll = Math.max(0, (sel + 1) * pitch - 1080), tile = i => ({ x: 100 + (i + .5) * pitch - scroll, y: 322 - l.row_y }), at = tile(sel);
-  return { pitch, tile, at, titleX: at.x, titleLow: at.y - l.tile_size / 2 - 13 - l.title_y, titleH: Math.max(42, l.title_size * 1.5), topY: 65 - l.top_y,
-    bar: { x: 640 + l.bar_x, y: 561 - l.bar_y, w: 844 + 8 * (l.bar_spacing - 92.5), h: t.bar.thickness, screen: t.bar.back === 'screen' } };
+function place(t, sel = 0) {     // where the HOME parts are on the screen, y down (patches/home_layout.py, home_columns.py)
+  const l = t.layout, topY = 65 - l.top_y, thick = t.bar.thickness, high = f => Math.max(42, f * 1.5), wide = t.bar.back === 'screen';
+  if (t.columns) {
+    const v = variant(t.columns), { games, launcher } = v[t.columns.side], k = SIDE.bar_scale, x = 640 + (t.columns.side === 'left' ? -1 : 1) * SIDE.bar_x, round = SIDE.round.includes(t.columns.style);
+    const tile = i => { const [x, y, w] = games[i]; return { x: 640 + x, y: 360 - y, w, r: round ? w / 2 : t.corners.tiles * w / 256 }; }, at = tile(Math.min(sel, games.length - 1)), z = at.w / v.size, font = Math.min(l.title_size, v.font);
+    const top = 360 - v.bar[0], bottom = 360 - v.bar[8], w = thick * k, inner = SIDE.bar_x - w / 2, bar = { x: x - w / 2, y: top - 50 * k, w, h: bottom - top + 100 * k, r: Math.min(50, thick / 2) * k };
+    return { count: games.length, tile, at, titleX: at.x, titleLow: at.y - z * (v.size / 2 + 13 + v.title_y), font: font * z, titleH: high(font) * z, topY, bar, k, button: i => ({ x, y: 360 - v.bar[i] }),
+      launcher: { x: 640 + launcher[0], y: 360 - launcher[1], w: launcher[2] * .79, r: launcher[2] }, back: wide ? { x: x < 640 ? -120 : 640 + inner, y: -120, w: 760 - inner, h: 960, r: 0 } : bar };
+  }
+  const pitch = l.tile_size + l.tile_gap, scroll = Math.max(0, (sel + 1) * pitch - 1080), tile = i => ({ x: 100 + (i + .5) * pitch - scroll, y: 322 - l.row_y, w: l.tile_size, r: t.corners.tiles * l.tile_size / 256 }), at = tile(sel);
+  const x = 640 + l.bar_x, y = 561 - l.bar_y, w = 844 + 8 * (l.bar_spacing - 92.5), bar = { x: x - w / 2, y: y - thick / 2, w, h: thick, r: Math.min(50, thick / 2) };
+  return { count: GAMES_DRAWN, tile, at, titleX: at.x, titleLow: at.y - l.tile_size / 2 - 13 - l.title_y, font: l.title_size, titleH: high(l.title_size), topY, bar, k: 1, button: i => ({ x: x + (i - 4) * l.bar_spacing, y }), back: wide ? { x: -120, y: bar.y, w: 1520, h: thick, r: 0 } : bar };
 }
-const buttonAt = (t, i) => (i - 4) * t.layout.bar_spacing;      // from the middle of the bar
+{                                // the drawing's games: as many as the largest arrangement has
+  const LOOKS = ['200deg,#8fc7b5,#33706f', '140deg,#5b6fa8,#262d52', '180deg,#d8cfae,#97814f', '180deg,#ad7694,#573651', '160deg,#6d8f63,#2f4a35', '160deg,#e9a15b,#b3473f 60%,#4c2440'], most = Math.max(GAMES_DRAWN, ...Object.values(SIDE.styles).flat().map(v => v.left.games.length));
+  for (let i = 1; i < most; i++) { const e = el('div', 'tile'); e.dataset.drag = 'row_y'; e.style.background = `linear-gradient(${LOOKS[(i - 1) % LOOKS.length]})`; $('launcher').before(e); }
+}
 const otherGame = (g, k = 1) => ({ scale: `${g.size * g.width / 1e4} ${g.size / 100}`, rotate: -g.tilt + 'deg', translate: `0 ${g.drop * k}px`, opacity: g.opacity / 100 });
 function arrange() {
-  const l = state.layout, p = place(state, chosenGame), b = p.bar, at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; }, tiles = document.querySelectorAll('#screen .tile');
-  tiles.forEach((e, i) => { const { x, y } = p.tile(i); at(e, { left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size }); Object.assign(e.style, i === chosenGame ? { scale: 1, rotate: '0deg', translate: '0 0', opacity: 1 } : otherGame(state.games)); });
-  const ring = document.querySelector('#screen .tile .ring'); if (ring.parentElement !== tiles[chosenGame]) tiles[chosenGame].append(ring);
-  at($('title'), { left: p.titleX, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: l.title_size });
-  const nav = $('nav').style; at($('nav'), { left: b.x - b.w / 2, top: b.y - b.h / 2, width: b.w, height: b.h }); nav.setProperty('--bar', l.bar_opacity);
-  const back = b.screen ? { pl: b.w / 2 - b.x - 120, pt: 0, pw: 1520, ph: b.h, pr: 0 } : { pl: 0, pt: 0, pw: b.w, ph: b.h, pr: Math.min(50, b.h / 2) }; for (const k in back) nav.setProperty('--' + k, back[k] + 'px'); nav.setProperty('--edge', state.bar.border + 'px'); nav.setProperty('--edge-ink', edgeOf(state, mode));
-  [...$('nav').children].forEach((e, i) => { at(e, { left: b.w / 2 + buttonAt(state, i) - 32, top: b.h / 2 - 32 }); });
+  const l = state.layout, count = place(state).count; chosenGame = Math.min(chosenGame, count - 1);
+  const p = place(state, chosenGame), b = p.bar, at = (e, o) => { for (const k in o) e.style[k] = o[k] + 'px'; }, tiles = document.querySelectorAll('#screen .tile'), other = otherGame(state.games);
+  const put = (e, { x, y, w }) => at(e, { left: x - w / 2, top: y - w / 2, width: w, height: w });
+  tiles.forEach((e, i) => {      // each is over the ones before it, and its title too, as on the console
+    e.hidden = i >= count; if (e.hidden) return; const t = p.tile(i); put(e, t); e.style.zIndex = 2 * i + 1; e.style.setProperty('--tiles', t.r + 'px'); Object.assign(e.style, i === chosenGame ? { scale: 1, rotate: '0deg', translate: '0 0', opacity: 1 } : other); });
+  const ring = document.querySelector('#screen .tile .ring'); if (ring.parentElement !== tiles[chosenGame]) tiles[chosenGame].append(ring); ring.style.setProperty('--g', 8 * p.at.w / 256 + 'px');
+  $('launcher').hidden = !p.launcher; if (p.launcher) { put($('launcher'), p.launcher); Object.assign($('launcher').style, other); }
+  at($('title'), { left: p.titleX, top: p.titleLow - p.titleH, height: p.titleH, lineHeight: p.titleH, fontSize: p.font }); $('title').style.zIndex = 2 * chosenGame + 2;
+  $('title').dataset.style = state.title.style; $('title').style.color = state.title.color[mode] || 'var(--t-accent)'; $('screen').classList.toggle('side', !!state.columns);
+  const nav = $('nav').style, k = p.back; at($('nav'), { left: b.x, top: b.y, width: b.w, height: b.h }); nav.setProperty('--bar', l.bar_opacity);
+  for (const [n, v] of Object.entries({ pl: k.x - b.x, pt: k.y - b.y, pw: k.w, ph: k.h, pr: k.r, edge: state.bar.border * p.k })) nav.setProperty('--' + n, v + 'px'); nav.setProperty('--edge-ink', edgeOf(state, mode));
+  [...$('nav').children].forEach((e, i) => { const { x, y } = p.button(i); at(e, { left: x - b.x - 32, top: y - b.y - 32 }); e.style.scale = p.k; });
   at($('faces'), { left: 60 + l.top_inset, top: p.topY - 30, width: 132, height: 60 }); at($('hud'), { right: 56 + l.top_inset, top: p.topY - 13 });
   const pic = $('picture-view').firstChild.style, q = state.background === 'gradient' ? { image: true, blur: 0, strength: 100 } : state.picture; $('picture-view').hidden = state.background === 'solid' || !q.image; pic.inset = -2 * q.blur + 'px'; pic.filter = q.blur ? `blur(${q.blur}px)` : 'none'; pic.opacity = q.strength / 100;
-  $('steps').style.visibility = view === 'home' ? '' : 'hidden'; $('before').disabled = !chosenGame; $('after').disabled = chosenGame === GAMES_DRAWN - 1;
+  $('steps').style.visibility = view === 'home' ? '' : 'hidden'; $('before').disabled = !chosenGame; $('after').disabled = chosenGame === count - 1; $('game-number').textContent = `${chosenGame + 1} / ${count}`;
 }
 function choose(by) {            // the next or previous game, moving as on the console
-  const to = Math.max(0, Math.min(GAMES_DRAWN - 1, chosenGame + by)); if (to === chosenGame || view !== 'home') return; chosenGame = to;
+  const to = Math.max(0, Math.min(place(state).count - 1, chosenGame + by)); if (to === chosenGame || view !== 'home') return; chosenGame = to;
   $('screen').classList.add('moving'); arrange(); clearTimeout(choose.timer); choose.timer = setTimeout(() => $('screen').classList.remove('moving'), 350);
   const g = state.games, tile = document.querySelectorAll('#screen .tile')[to], s = g.size / 100, on = S.game_curves[g.move], last = S.game_frames; if (g.move === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const way = (rest, chosen, k) => [[0, rest], ...(on[k] || []), [last, chosen]], wide = way(s * g.width / 100, 1, 'x'), high = way(s, 1, 'y'), up = way(-g.drop, 0, 'up'), turn = way(g.tilt + (g.move === 'spin' ? 360 : 0), 0, 'turn'), seen = way(g.opacity / 100, 1);
@@ -830,26 +933,69 @@ function demo() {                // from the first game to the second: games on 
 }
 $('before').onclick = () => choose(-1); $('after').onclick = () => choose(1);
 function clashes() {
-  if (held) return ['That is as far as it goes: further, the console’s D-pad would skip games and buttons, or the games would scroll along with the button bar.'];
-  const l = state.layout, p = place(state, chosenGame), b = p.bar, out = [], o = slim(state); if (!o.layout && !o.games && !o.bar) return out;
-  const half = l.tile_size / 2, low = p.at.y + half, bar = b.y - b.h / 2, titled = state.title.style !== 'hidden';
+  const l = state.layout, p = place(state, chosenGame), b = p.bar, out = [], o = slim(state); if (state.columns || (!o.layout && !o.games && !o.bar)) return out;
+  const half = l.tile_size / 2, low = p.at.y + half, bar = b.y, titled = state.title.style !== 'hidden';
   if (titled && p.titleLow - p.titleH < p.topY + 38) out.push('The game title touches the top bar.');
   if (low + 8 > bar) out.push('The button bar covers the games.'); else if (low + 48 > bar) out.push('The button bar touches the user line under the games.');
-  if (state.bar.names && b.y + 84 > 647) out.push('The button names touch the footer.');
+  if (state.bar.names && b.y + b.h / 2 + 84 > 647) out.push('The button names touch the footer.');
   return out;
 }
 
 function lum(h) { const c = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
 function contrast(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
-function warnings() {
-  const out = clashes();
-  for (const m of ['light', 'dark']) {
-    const t = state[m], bad = [['text', 'background', 4.5], ['text', 'dialog', 4.5], ['text', 'plate', 3], ['text', 'select', 4.5], ['subtext', 'background', 3], ['accent', 'dialog', 3], ['accent', 'select', 3], ['accent', 'background', 3]]
-      .filter(([fg, bg, min]) => (t[fg] !== S.colours[m][fg] || t[bg] !== S.colours[m][bg]) && contrast(t[fg], t[bg]) < min).map(([fg, bg]) => `“${LABELS[fg][0]}” on “${LABELS[bg][0]}”`);
-    if (state.background === 'gradient' && Math.min(contrast(t.text, state.gradient[m]), contrast(t.text, firstOf(state, m))) < 3) bad.push('“Text and icons” on the gradient');
-    if (bad.length) out.push(`${m === 'light' ? 'Light' : 'Dark'} theme, hard to see: ${bad.slice(0, 2).join(', ')}${bad.length > 2 ? ` and ${bad.length - 2} more` : ''}.`);
+// ---- colours by lightness, strength and hue (OKLCH), as a person sees them ----
+function colour(l, c, h) {       // the hex colour; weaker if the screen cannot show it so strong
+  for (const a = h * Math.PI / 180; ; c -= .004) {
+    const [x, y, z] = [[.3963377774, .2158037573], [-.1055613458, -.0638541728], [-.0894841775, -1.291485548]].map(([p, q]) => (l + c * (p * Math.cos(a) + q * Math.sin(a))) ** 3);
+    const rgb = [4.0767416621 * x - 3.3077115913 * y + .2309699292 * z, -1.2684380046 * x + 2.6097574011 * y - .3413193965 * z, -.0041960863 * x - .7034186147 * y + 1.707614701 * z];
+    if (c <= 0 || rgb.every(v => v > -.0005 && v < 1.0005)) return '#' + rgb.map(v => { v = Math.min(1, Math.max(0, v)); return Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055)).toString(16).padStart(2, '0'); }).join('');
   }
-  $('warn').replaceChildren(...out.map(t => el('p', 'error', t))); $('note').hidden = out.length > 0;
+}
+function parts(hex) {            // hex -> [lightness, strength, hue]
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const [x, y, z] = [.4122214708 * r + .5363325363 * g + .0514459929 * b, .2119034982 * r + .6806995451 * g + .1073969566 * b, .0883024619 * r + .2817188376 * g + .6299787005 * b].map(Math.cbrt);
+  const a = 1.9779984951 * x - 2.428592205 * y + .4505937099 * z, c = .0259040371 * x + .7827717662 * y - .808675766 * z; return [.2104542553 * x + .793617785 * y - .0040720468 * z, Math.hypot(a, c), (Math.atan2(c, a) * 180 / Math.PI + 360) % 360];
+}
+function lift(hex, behind, min) { // the nearest lightness that can be read on all of `behind`, or null
+  const [l, c, h] = parts(hex), ok = x => behind.every(b => contrast(x, b) >= min); if (ok(hex)) return hex;
+  for (let d = .01; d <= 1; d += .01) for (const v of [l + d, l - d]) if (v >= 0 && v <= 1) { const x = colour(v, c, h); if (ok(x)) return x; } return null;
+}
+const pictured = new Map();      // picture -> some of its pixels, once it is read
+function pixelsOf(image) {
+  if (pictured.has(image)) return pictured.get(image); if (pictured.size > 40) pictured.clear(); pictured.set(image, null); const im = new Image();
+  im.onload = () => { const c = el('canvas'); c.width = 48; c.height = 27; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, 48, 27); const d = g.getImageData(0, 0, 48, 27).data; pictured.set(image, Array.from({ length: 48 * 27 }, (_, i) => [d[4 * i], d[4 * i + 1], d[4 * i + 2]])); if (image === state.picture.image) show(); }; im.src = image; return null;
+}
+const hexOf = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+function sceneOf(t, m, titles) { // the darkest and lightest colours behind HOME (or only where the game titles are), without the few outermost
+  if (t.background === 'gradient') return [firstOf(t, m), t.gradient[m]]; const px = t.background === 'picture' && t.picture.image && pixelsOf(t.picture.image); if (!px) return [];
+  const under = [1, 3, 5].map(i => parseInt(t[m].background.substr(i, 2), 16)), all = (titles && !t.columns ? px.slice(8 * 48, 17 * 48) : px).map(c => hexOf(c.map((v, i) => under[i] + (v - under[i]) * t.picture.strength / 100))).sort((a, b) => lum(a) - lum(b)); return [all[Math.floor(all.length * .02)], all[Math.floor(all.length * .98)]];
+}
+const READ = [['text', 'background', 4.5], ['text', 'dialog', 4.5], ['text', 'plate', 3], ['text', 'select', 4.5], ['subtext', 'background', 3], ['accent', 'dialog', 3], ['accent', 'select', 3], ['accent', 'background', 3]];
+function unreadable(t, m) {      // what is hard to see: [colour, on what]
+  const c = t[m], out = READ.filter(([fg, bg, min]) => (c[fg] !== S.colours[m][fg] || c[bg] !== S.colours[m][bg]) && contrast(c[fg], c[bg]) < min).map(([fg, bg]) => [LABELS[fg][0], LABELS[bg][0]]);
+  const scene = sceneOf(t, m), name = t.background === 'gradient' ? 'the gradient' : 'the picture', title = t.title.color[m] || c.accent; if (scene.some(b => contrast(c.text, b) < 3)) out.push([LABELS.text[0], name]);
+  if (t.title.style !== 'hidden' && [...(t.title.color[m] ? [c.background] : []), ...sceneOf(t, m, true)].some(b => contrast(title, b) < 2.5)) out.push(['Game title', scene.length ? name : LABELS.background[0]]); return out;
+}
+function makeReadable(t, still) { // moves only what cannot be read, and as little as possible; `still`: not the background
+  for (const m of ['light', 'dark']) {
+    const c = t[m], dark = lum(c.background) < .18, far = dark ? '#ffffff' : '#000000', away = hex => { let [l, s, h] = parts(hex); while (contrast(hex, far) < 6 && l > 0 && l < 1) hex = colour(l += dark ? -.01 : .01, s, h); return hex; };
+    if (unreadable(t, m).length) {
+      for (const k of ['background', 'dialog', 'select', 'plate', 'card']) c[k] = away(c[k]);
+      if (!still) { if (t.background === 'gradient') { t.gradient[m] = away(t.gradient[m]); if (t.gradient.from[m]) t.gradient.from[m] = away(t.gradient.from[m]); }
+        while (t.background === 'picture' && t.picture.strength > 10 && sceneOf(t, m).some(b => contrast(far, b) < 5)) t.picture.strength -= 5; }
+    }
+    const scene = sceneOf(t, m); for (const k of ['text', 'subtext', 'accent']) { const own = READ.filter(r => r[0] === k); if (own.some(([, b, min]) => contrast(c[k], c[b]) < min) || (k === 'text' && scene.some(b => contrast(c.text, b) < 3))) c[k] = lift(c[k], [...own.map(r => c[r[1]]), ...(k === 'text' ? scene : [])], own[0][2]) || far; }
+    const title = t.title.color[m] || c.accent, good = lift(title, [c.background, ...sceneOf(t, m, true)], 3) || c.text; if (good !== title) t.title.color[m] = good;
+  }
+}
+function warnings() {
+  const out = clashes().map(t => el('p', 'error', t));
+  for (const m of ['light', 'dark']) {
+    const bad = unreadable(state, m).map(([a, b]) => `“${a}” on ${b.startsWith('the ') ? b : `“${b}”`}`); if (!bad.length) continue;
+    const p = el('p', 'error', `${m === 'light' ? 'Light' : 'Dark'} theme, hard to see: ${bad.slice(0, 2).join(', ')}${bad.length > 2 ? ` and ${bad.length - 2} more` : ''}. `), b = el('button', 'link', 'Fix it');
+    b.type = 'button'; b.onclick = () => { step(() => makeReadable(state)); toast('Changed a little so that everything can be read.', 'Undo', undo); }; p.append(b); out.push(p);
+  }
+  $('warn').replaceChildren(...out); $('note').hidden = out.length > 0;
 }
 function paint(s, t, m) {        // a theme's values as the variables the drawings use
   for (const k in LABELS) s.setProperty('--t-' + k, t[m][k]);
@@ -858,17 +1004,33 @@ function paint(s, t, m) {        // a theme's values as the variables the drawin
 }
 const same = (a, b) => JSON.stringify(slim(a)) === JSON.stringify(slim(b));
 const saved = () => presets.find(p => p.id === active);
-function show() {
+function drawScreen() {
   const s = $('screen').style; paint(s, state, mode);
-  s.setProperty('--time', state.cursor.turn_frames / 60 + 's'); s.setProperty('--tiles', state.corners.tiles + 'px'); s.setProperty('--dialog-r', state.corners.dialog + 'px');
+  s.setProperty('--time', state.cursor.turn_frames / 60 + 's'); s.setProperty('--dialog-r', state.corners.dialog + 'px');
   $('shade').style.background = mode === 'light' ? 'rgb(124 124 127 / .714)' : 'rgb(0 0 14 / .714)';
+  $('nav').innerHTML = KEYS.map(k => `<i data-icon="${k}">${art(k)}</i>`).join(''); arrange();
+}
+let unsafe = false;              // the browser does not keep the theme: closing would lose it
+function show() {
+  if (shown) return;             // while the old theme is looked at
   for (const [at, v] of [['.modes', mode], ['#views', view], ['#sections', section]]) for (const b of document.querySelectorAll(at + ' button')) b.setAttribute('aria-pressed', b.dataset.v === v);
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== view;
-  for (const d of document.querySelectorAll('[data-tab]')) d.hidden = d.dataset.tab !== section; $('screen').classList.toggle('arrange', section !== 'colours'); $('screen').dataset.section = section; showHead();
+  for (const d of document.querySelectorAll('[data-tab]')) d.hidden = d.dataset.tab !== section; $('screen').classList.toggle('arrange', !['colours', 'ideas', 'cursor', 'columns', 'startup'].includes(section)); $('screen').dataset.section = section; showHead();
   if (document.activeElement !== $('name')) $('name').value = state.name;
-  showIcons(); arrange(); rows.forEach(f => f()); $('undo').disabled = !past.length; $('redo').disabled = !future.length; warnings(); showPresets();
-  store.set('theme', slim(state)); store.set('mode', mode); store.set('active', active);
+  drawScreen(); showIcons(); rows.forEach(f => f()); $('compare').disabled = same(state, start); $('undo').disabled = !past.length; $('redo').disabled = !future.length; warnings(); showPresets();
+  store.set('mode', mode); store.set('active', active); let kept = store.set('theme', slim(state));
+  if (!kept && earlier.length) { earlier = []; store.set('earlier', earlier); showEarlier(); kept = store.set('theme', slim(state)); }      // room for what is being edited
+  if (!kept && !unsafe) toast('The browser has no room to remember this theme. Save it as a preset before you close the editor.'); unsafe = !kept;
 }
+addEventListener('beforeunload', e => { if (unsafe && !(saved() && same(state, full(tidy(saved().theme))))) e.preventDefault(); });
+// ---- what the theme was before: the one opened or saved last ----
+let start = clone(state), shown = null; try { if (saved()) start = full(tidy(saved().theme)); } catch {}
+function compare(on) {
+  if (on === !!shown || (on && ($('compare').disabled || document.querySelector('dialog[open]')))) return; $('before-note').hidden = !on;
+  if (on) { shown = state; state = start; drawScreen(); } else { state = shown; shown = null; show(); }
+}
+$('compare').onpointerdown = e => { if (!e.button) { $('compare').setPointerCapture(e.pointerId); compare(true); } }; $('compare').onpointerup = $('compare').onpointercancel = $('compare').onlostpointercapture = () => compare(false); addEventListener('blur', () => compare(false));
+
 
 // ---- the rail, and the head of the section it opened ----
 for (const [k, { label, icon }] of Object.entries(SECTIONS)) {
@@ -876,15 +1038,15 @@ for (const [k, { label, icon }] of Object.entries(SECTIONS)) {
   const b = el('button'); b.type = 'button'; b.dataset.v = k; b.innerHTML = glyph(icon, 22); b.append(label); $('sections').append(b);
 }
 function openSection(k) {
-  if (k === section) return; section = k; if (!['colours', 'cursor'].includes(k)) view = 'home'; show(); document.querySelector('.inspector').scrollTop = 0;
+  if (k === section) return; section = k; if (!['ideas', 'colours', 'cursor', 'startup'].includes(k)) view = 'home'; show(); document.querySelector('.inspector').scrollTop = 0;
   document.querySelector('#sections [aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 $('sections').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) openSection(v); };
 const valueAt = (t, path) => path.split('.').reduce((o, k) => o[k], t);
 const standardLook = full({});
 function showHead() {
-  const { label, hint, modes, holds } = SECTIONS[section], b = $('section-reset'), what = label + ': back to standard'; $('section-title').textContent = label; $('section-hint').textContent = hint; $('section-modes').hidden = !modes;
-  b.title = what; b.setAttribute('aria-label', what); b.disabled = holds.every(p => JSON.stringify(valueAt(state, p)) === JSON.stringify(valueAt(standardLook, p)));
+  const { label, hint, modes, holds = [] } = SECTIONS[section], b = $('section-reset'), what = label + ': back to standard'; $('section-title').textContent = label; $('section-hint').textContent = hint; $('section-modes').hidden = !modes;
+  b.hidden = !holds.length; b.title = what; b.setAttribute('aria-label', what); b.disabled = !!holds.length && holds.every(p => JSON.stringify(valueAt(state, p)) === JSON.stringify(valueAt(standardLook, p)));
 }
 $('section-reset').onclick = () => {
   const { label, holds } = SECTIONS[section];
@@ -892,57 +1054,168 @@ $('section-reset').onclick = () => {
   toast(`“${label}” is back to standard.`, 'Undo', undo);
 };
 
+// ---- arrangement: the standard row, or one with the bar at a side ----
+function sketch(t) {             // drawn from the real places
+  const p = place(t), b = p.back, rect = (x, y, w, h, r, o = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" opacity="${o}"/>`;
+  return `<svg viewBox="0 0 1280 720" aria-hidden="true">${rect(b.x, b.y, b.w, b.h, b.r, .4)}${Array.from({ length: p.count }, (_, i) => { const { x, y, w, r } = p.tile(i); return rect(x - w / 2, y - w / 2, w, w, Math.max(r, 16), i ? .75 : 1); }).join('')}${p.launcher ? `<circle cx="${p.launcher.x}" cy="${p.launcher.y}" r="${p.launcher.w / 2 - 12}" fill="none" stroke="currentColor" stroke-width="22" opacity=".5"/>` : ''}</svg>`;
+}
+{
+  const only = { ...standardLook, bar: { ...standardLook.bar, back: 'fitted' } }, tile = (host, c, name) => { const b = el('button'); b.type = 'button'; b.innerHTML = sketch({ ...only, columns: c }); b.append(name); b.wants = c; host.append(b); return b; };
+  const row = tile($('arrangements'), null, 'Standard row'), test = el('small', '', 'Bar at a side'), grid = c => c && 'rows' in c; test.append(el('span', 'badge', 'Test')); $('arrangements').append(test);
+  for (const v in SIDE.styles) tile($('arrangements'), sideBar({ style: v }), ARRANGEMENTS[v] || v[0].toUpperCase() + v.slice(1)); let last = '';
+  $('arrangements').onclick = e => { const b = e.target.closest('button'); if (!b || b.wants?.style === state.columns?.style) return; restart(); step(() => { const now = state.columns; state.columns = b.wants && sideBar({ ...(grid(b.wants) && grid(now) && now), style: b.wants.style, side: now?.side }); }); };
+  $('counts').onclick = e => { const b = e.target.closest('button'); if (b) step(() => { state.columns = { ...b.wants }; }); };
+  $('side').onclick = e => { const v = e.target.dataset.v; if (v && v !== state.columns.side) step(() => { state.columns.side = v; }); };
+  rows.push(() => {
+    const c = state.columns, was = JSON.stringify(c && [c.style, c.side]); $('side-options').hidden = !c; if (was !== last) { last = was; for (const b of [...$('arrangements').querySelectorAll('button')].slice(1)) b.firstChild.outerHTML = sketch({ ...only, columns: { ...b.wants, side: c?.side || 'left' } });
+      $('counts').replaceChildren(); if (grid(c)) for (const v of SIDE.styles[c.style]) tile($('counts'), { style: c.style, count: v.count, rows: v.rows, side: c.side }, `${v.count} × ${v.rows}`); }
+    for (const b of $('arrangements').querySelectorAll('button')) b.setAttribute('aria-pressed', b.wants?.style === c?.style); for (const b of $('counts').children) b.setAttribute('aria-pressed', b.wants.count === c.count && b.wants.rows === c.rows);
+    $('counts-box').hidden = !grid(c); for (const b of $('side').children) b.setAttribute('aria-pressed', b.dataset.v === c?.side);
+    if (c) { const n = place(state).count; $('side-note').textContent = `This is a test. Only the ${n === 1 ? 'first game is' : `first ${n} games are`} on HOME, the others are in All Software. It needs Gen2 Installer 1.5.0.`; }
+    // what the arrangement decides itself is not offered
+    const off = (part, on) => { document.querySelector(`[data-part="${part}"]`).hidden = on; }; for (const k of ['tile_size', 'tile_gap', 'row_y', 'title_y']) off('layout-' + k, !!c); off('corners-tiles', !!c && SIDE.round.includes(c.style)); off('layout-title_size', !!c && limits('layout.title_size')[1] <= limits('layout.title_size')[0]);
+    $('bar-place').hidden = !!c; $('titles-head').textContent = c ? 'Colour and size' : 'Colour and place'; $('names-where').textContent = c ? 'Shown beside the selected button' : 'Shown under the selected button'; $('bar-full').textContent = c ? 'Full height' : 'Full width'; $('drag-note').hidden = !!c;
+    for (const n of document.querySelectorAll('[data-side]')) n.hidden = !c;
+  });
+  for (const n of document.querySelectorAll('[data-side]')) { const b = el('button', '', 'Change the layout'); b.type = 'button'; b.onclick = () => openSection('columns'); n.append('The layout sets size and place. ', b); }
+}
+
+// ---- ideas ----
+const any = list => list[Math.floor(Math.random() * list.length)], between = (a, b) => a + Math.random() * (b - a), around = h => (h % 360 + 360) % 360;
+function palette(t, { hue, second, third, strong }) {      // ten colours for each console theme, the cursor and the icons, from three hues; strong: 0 grey .. 1 vivid
+  const c = (l, s, h = hue) => colour(l, s * strong, around(h));
+  t.light = { background: c(.955, .025), plate: c(.92, .035), dialog: c(.935, .03), card: c(.985, .01), select: c(.885, .05), text: c(.26, .05), subtext: c(.45, .05), accent: c(.5, .2, second), line: c(.72, .05), online: colour(.5, .15, 145) };
+  t.dark = { background: c(.19, .035), plate: c(.255, .045), dialog: c(.265, .045), card: c(.36, .055), select: c(.335, .06), text: c(.94, .025), subtext: c(.78, .045), accent: c(.82, .14, second), line: c(.5, .06), online: colour(.78, .18, 150) };
+  t.cursor.colors = [c(.9, .1, second), c(.7, .18, third), c(.84, .12, hue), c(.62, .2, second)];
+}
+function inkIcons(t, hues, strong) { // one ink or several, that can be seen on the bar; the white sign on the Online circle too
+  KEYS.forEach((k, i) => { for (const m of ['light', 'dark']) { const raw = colour(k === 'online' ? .55 : m === 'light' ? .5 : .82, .17 * strong, around(hues[(i || 1) % hues.length])); t.icons[k].color[m] = lift(raw, k === 'online' ? ['#ffffff'] : [t[m].plate], 3.2) || raw; } });
+}
+let locked = store.get('locks'); if (!Array.isArray(locked)) locked = ['columns'];
+for (const k of PARTS.filter(k => !UNMIXED.includes(k))) { const b = el('button'); b.type = 'button'; b.dataset.v = k; b.innerHTML = glyph('lock', 14); b.append(SECTIONS[k].label); b.title = 'Keep: ' + SECTIONS[k].label; $('locks').append(b); }
+const showLocks = () => { for (const b of $('locks').children) b.setAttribute('aria-pressed', locked.includes(b.dataset.v)); $('surprise').disabled = PARTS.every(k => UNMIXED.includes(k) || locked.includes(k)); }; showLocks();
+$('locks').onclick = e => { const k = e.target.closest('button')?.dataset.v; if (!k) return; locked = locked.includes(k) ? locked.filter(x => x !== k) : [...locked, k]; store.set('locks', locked); showLocks(); };
+function surprise() {
+  if ($('surprise').disabled) return; const t = clone(standardLook), fixed = k => locked.includes(k), [a, b] = any([[30, 60], [-35, 25], [180, 150], [150, 210], [120, 240], [0, 180], [60, 200]]);
+  let hue = Math.random() * 360, strong = any([.35, .7, 1, 1, 1.2]), second = hue + a, third = hue + b;
+  if (fixed('colours')) { t.light = clone(state.light); t.dark = clone(state.dark); const [, s, h] = parts(state.dark.accent); hue = parts(state.dark.background)[1] > .012 ? parts(state.dark.background)[2] : h; second = h; strong = Math.min(1, s / .13); } else palette(t, { hue, second, third, strong });
+  if (fixed('colours')) t.cursor.colors = [[.9, .1, second], [.7, .18, third], [.84, .12, hue], [.62, .2, second]].map(([l, s, h]) => colour(l, s * strong, around(h)));
+  t.cursor.turn_frames = any([240, 400, 400, 700]);
+  if (Math.random() < .72) { t.background = 'gradient'; t.gradient = { ...t.gradient, type: any(S.gradients), angle: 5 * Math.round(between(0, 71)), from: { light: null, dark: null } };
+    const h = around(any([second, third, hue])); t.gradient.light = colour(between(.84, .9), .07 * strong, h); t.gradient.dark = colour(between(.3, .37), .09 * strong, h); }
+  const round = any([0, 4, 12, 20, 28, 40]); t.corners = { tiles: round, dialog: Math.min(28, Math.round(round * .75)) };
+  t.games = { ...plain, ...WAYS[any(['Plain', 'Spotlight', 'Spotlight', 'Faded', 'Cover flow', 'Tilted', 'Slim', 'Lowered', 'Small'])] }; if (t.games.move === 'none') t.games.move = any(['none', 'bounce', 'hop', 'swing', 'flip', 'stretch']);
+  t.layout.tile_size = any([232, 256, 256, 272]); t.layout.tile_gap = any([14, 20, 28]);
+  t.bar = { ...t.bar, back: any(['fitted', 'fitted', 'screen']), thickness: any([88, 100, 100, 112]), border: any([0, 0, 0, 2, 3]), border_color: { light: null, dark: null } }; t.layout.bar_opacity = any([100, 100, 85, 60, 0]);
+  if (t.bar.border) t.bar.border_color = { light: t.light.accent, dark: t.dark.accent };
+  t.title.style = any(['regular', 'regular', 'bold', 'wide', 'spaced', 'slanted']); if (Math.random() < .4) t.title.color = { light: colour(.45, .16 * strong, around(third)), dark: colour(.85, .12 * strong, around(third)) };
+  t.icon_set = any(Object.keys(S.icon_sets)); inkIcons(t, any([[second], [second], [second, third], [second, third, hue, second + 60]]), Math.max(strong, .3));
+  t.columns = Math.random() < .25 ? null : sideBar({ style: any(Object.keys(SIDE.styles)), side: any(['left', 'right']) });
+  if (!fixed('colours')) makeReadable(t); const out = clone(state); for (const k of PARTS) if (!UNMIXED.includes(k) && !fixed(k)) takePart(out, t, k);
+  // a kept part next to new ones: what is kept stays, what is new gives way
+  if (!fixed('colours')) makeReadable(out, fixed('background')); else if (!fixed('background') && ['light', 'dark'].some(m => unreadable(out, m).length > unreadable({ ...out, background: 'solid' }, m).length)) out.background = 'solid';
+  const drawnOnes = s => JSON.stringify(Object.keys(S.splash).map(k => s?.[k] || null)); if (READY.some(p => p.theme.splash && drawnOnes(p.theme.splash) === drawnOnes(out.splash))) out.splash = Object.fromEntries(Object.keys(S.splash).map(k => [k, null]));      // drawn for the theme it was
+  if (!active && READY.some(p => p.label === out.name)) out.name = ''; reach(out); step(() => { state = out; }); if (!fixed('games')) demo();
+}
+$('surprise').onclick = surprise;
+// Fewer things, thinner things. Each works on the theme as it is and leaves its colours alone.
+const inkOf = (t, k) => { for (const b of KEYS) t.icons[b].color = b === 'online' ? { light: t.light.accent, dark: colour(Math.min(.55, parts(t.dark.accent)[0]), ...parts(t.dark.accent).slice(1)) } : { light: t.light[k], dark: t.dark[k] }; };
+const LESS = {
+  'Bare': t => { t.layout.bar_opacity = 0; t.bar = { ...t.bar, names: false, border: 0, back: 'fitted' }; t.games = { ...plain }; },
+  'Thin line': t => { t.bar = { ...t.bar, back: 'fitted', thickness: 84, border: 1 }; t.corners.tiles = 4; t.icon_set = 'thin'; },
+  'One ink': t => { inkOf(t, 'text'); t.icon_set = 'rounded'; t.title.color = { light: t.light.text, dark: t.dark.text }; },
+  'Quiet': t => { t.games = { ...plain, opacity: 35 }; t.bar = { ...t.bar, names: false, border: 0 }; t.layout.bar_opacity = 0; inkOf(t, 'subtext'); },
+  'Flat strip': t => { t.bar = { ...t.bar, back: 'screen', thickness: 84, border: 0 }; t.corners.tiles = 0; t.games = { ...plain, size: 92 }; },
+  'Soft': t => { t.corners.tiles = 34; t.bar = { ...t.bar, back: 'fitted', border: 0 }; t.layout.bar_opacity = 45; t.games = { ...plain, size: 84, opacity: 75, move: 'bounce' }; },
+};
+for (const k in LESS) { const b = el('button'); b.type = 'button'; b.dataset.v = k; b.append(el('i'), k); $('less').append(b); }
+$('less').onclick = e => { const k = e.target.closest('button')?.dataset.v; if (k) { step(() => LESS[k](state)); demo(); } };
+rows.push(() => { if (section === 'ideas') for (const b of $('less').children) { const t = clone(state); LESS[b.dataset.v](t); reach(t); b.firstChild.replaceWith(miniature(t)); b.setAttribute('aria-pressed', same(t, state)); } });
+// the hues a picture has most of, weighed by how strong they are
+function dyeFromPicture() {
+  const px = state.picture.image && pixelsOf(state.picture.image); if (!px) return; const bins = Array(24).fill(0); let sum = 0;
+  for (const c of px) { const [l, s, h] = parts(hexOf(c)); sum += s; if (l > .12 && l < .97) bins[Math.floor(h / 15) % 24] += s ** 1.5; }
+  const strong = Math.min(1.15, .15 + sum / px.length * 14), smooth = bins.map((v, i) => v + .6 * (bins[(i + 1) % 24] + bins[(i + 23) % 24])), order = smooth.map((v, i) => [v, i * 15 + 7.5]).sort((a, b) => b[0] - a[0]), apart = (a, b) => Math.abs((a - b + 540) % 360 - 180);
+  const hue = order[0][1], next = order.find(([v, h]) => v > order[0][0] * .08 && apart(h, hue) >= 50)?.[1], second = next ?? hue + 30, third = order.find(([v, h]) => v > order[0][0] * .05 && apart(h, hue) >= 40 && apart(h, second) >= 40)?.[1] ?? hue + 180;
+  step(() => { palette(state, { hue, second, third, strong }); state.title.color = { light: null, dark: null }; state.bar.border_color = { light: null, dark: null }; inkIcons(state, [second, hue, third], strong); makeReadable(state); }); toast('The colours now come from the picture.', 'Undo', undo);
+}
+
 // ---- presets: ready-made ones, and the person's own, which the server keeps as theme files ----
-const READY = S.ready;            // gen2ui/ready.py; `short`: in the side panel, the dialog has all of them
-for (const r of READY) r.key = JSON.stringify(slim(full(tidy(r.theme))));      // once: some hold a picture
+let READY = [];                  // gen2ui/ready.py; `short`: in the side panel, the dialog has all of them. They come later: drawing them takes long the first time.
+async function loadReady() {
+  const wait = setTimeout(() => { $('ready-wait').hidden = false; }, 700); $('ready-open').hidden = true;
+  try { const all = await api('/api/ready'); for (const r of all) r.key = JSON.stringify(slim(full(tidy(r.theme)))); READY = all; $('ready-wait').hidden = true; $('ready-open').hidden = false; $('ready-open').textContent = `All ${READY.length}`; if ($('build-dialog').open) showSend(); }
+  catch (e) { $('ready-wait').hidden = false; $('ready-wait').textContent = 'The ready-made themes could not be drawn. ' + e.message; }
+  clearTimeout(wait); showPresets();
+}
 const isReady = () => { const now = JSON.stringify(slim(state)); return r => r.key === now; };      // is a ready-made theme the one being edited?
 const labelOf = p => p.label || p.theme.name.trim() || p.id;
+let opened = '';                 // the theme file opened last, as it was: it needs no keeping
 function use(p) {
-  const before = saved(), loose = before ? !same(state, full(tidy(before.theme))) : !READY.some(isReady());
-  restart(); step(() => { state = filled(tidy(p.theme)); active = p.id || null; });
-  if (loose) toast('Your unsaved changes were replaced.', 'Undo', undo);
+  const before = saved(), loose = before ? !same(state, full(tidy(before.theme))) : !same(state, standardLook) && !READY.some(isReady()) && JSON.stringify(slim(state)) !== opened;
+  if (loose) { const old = slim({ ...state, name: state.name.trim() || (before ? labelOf(before) : '') }); earlier = [old, ...earlier.filter(t => JSON.stringify(t) !== JSON.stringify(old))].slice(0, 5); while (!store.set('earlier', earlier) && earlier.length) earlier.pop(); showEarlier(); }
+  restart(); step(() => { state = filled(tidy(p.theme)); active = p.id || null; }); start = clone(state); show();
+  if (loose) toast('Your unsaved changes are now under “Replaced lately”.', 'Undo', undo);
+}
+// themes that were replaced before they were saved: they stay in this browser
+let earlier = store.get('earlier'); if (!Array.isArray(earlier)) earlier = [];
+function showEarlier() {
+  $('earlier').hidden = !earlier.length; $('earlier-list').replaceChildren(...earlier.flatMap(t => { try { return [presetCard({ label: t.name || 'Untitled theme', theme: t })]; } catch { return []; } }));
 }
 function miniature(t) {          // HOME in small: the arrangement, icons and picture of theme t
-  const thumb = el('span', 'thumb'), l = t.layout, p = place(t), b = p.bar, k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';');
-  paint(thumb.style, t, mode); thumb.style.setProperty('--tiles', t.corners.tiles * k + 'px'); thumb.style.setProperty('--bar', l.bar_opacity); thumb.style.setProperty('--edge', t.bar.border && Math.max(1, t.bar.border * k) + 'px'); thumb.style.setProperty('--edge-ink', edgeOf(t, mode));
-  const games = Array.from({ length: Math.min(12, Math.ceil(1280 / p.pitch)) }, (_, i) => { const { x, y } = p.tile(i), other = otherGame(t.games, k); return `<i class="game" style="${box({ left: x - l.tile_size / 2, top: y - l.tile_size / 2, width: l.tile_size, height: l.tile_size })}${i ? ';' + Object.entries(other).map(e => e.join(':')).join(';') : ''}">${i ? '' : '<i class="ring"></i>'}</i>`; });
-  const high = b.h * 1.28, area = b.screen ? { left: -120, top: b.y - high / 2, width: 1520, height: high } : { left: b.x - b.w / 2, top: b.y - high / 2, width: b.w, height: high };
-  const nav = KEYS.map((key, i) => { return art(key, t).replace('class="art"', `class="art" style="left:${(b.x + buttonAt(t, i) - area.left) * k * 4}px;top:${(b.y - area.top) * k * 4}px;translate:-50% -50%"`); });      // 4: .art is zoomed to a quarter
-  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - 54 })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}<i class="bar" style="${box(area)}${b.screen ? ';border-radius:0' : ''}">${nav.join('')}</i>`;
+  const thumb = el('span', 'thumb'), p = place(t), b = p.back, k = 200 / 1280, box = o => Object.entries(o).map(([n, v]) => `${n}:${v * k}px`).join(';'), other = Object.entries(otherGame(t.games, k)).map(e => e.join(':')).join(';');
+  paint(thumb.style, t, mode); thumb.style.setProperty('--bar', t.layout.bar_opacity); thumb.style.setProperty('--edge', t.bar.border && Math.max(1, t.bar.border * p.k * k) + 'px'); thumb.style.setProperty('--edge-ink', edgeOf(t, mode));
+  const square = ({ x, y, w, r }) => box({ left: x - w / 2, top: y - w / 2, width: w, height: w, '--tiles': r });
+  const games = Array.from({ length: p.count }, (_, i) => `<i class="game" style="${square(p.tile(i))}${i ? ';' + other : ''}">${i ? '' : '<i class="ring"></i>'}</i>`);
+  const grow = t.columns ? 1 : 1.28, high = b.h * grow, area = { left: b.x, top: b.y - (high - b.h) / 2, width: b.w, height: high };
+  const nav = KEYS.map((key, i) => { const { x, y } = p.button(i); return art(key, t).replace('class="art"', `class="art" style="left:${(x - area.left) * k * 4}px;top:${(y - area.top) * k * 4}px;translate:-50% -50%"`); });      // 4: .art is zoomed to a quarter
+  thumb.innerHTML = `<i class="pic" style="opacity:${t.background === 'gradient' ? 1 : t.picture.strength / 100}"></i><i class="name" style="${box({ left: p.titleX, top: p.titleLow - (t.columns ? 30 : 54) })};${t.title.style === 'hidden' ? 'display:none' : t.title.color[mode] ? 'background:' + t.title.color[mode] : ''}"></i>${games.join('')}${p.launcher ? `<i style="${square(p.launcher)};${other};border-radius:50%;background:var(--t-plate)"></i>` : ''}<i class="bar" style="${box(area)};border-radius:${t.columns ? b.r * k : b.r && 10}px">${nav.join('')}</i>`;
   return thumb;
 }
 function presetCard(p) {
-  const t = full(tidy(p.theme)), li = el('li', 'preset'), face = el('button', 'face'); face.type = 'button';
+  const t = full(tidy(p.theme)), li = el('li', 'preset'), face = el('button', 'face'); face.type = 'button'; li.isNow = () => same(t, state) && (p.id || null) === active;
   face.append(miniature(t), el('b', '', labelOf(p))); face.onclick = () => use(p);
-  face.setAttribute('aria-pressed', same(t, state) && (p.id || null) === active); li.append(face);
+  face.title = labelOf(p); face.setAttribute('aria-pressed', li.isNow()); li.append(face);
   if (p.id) { const a = el('span', 'acts'); a.append(roundButton('download', 'Download ' + labelOf(p), () => download(t)), roundButton('trash', 'Remove ' + labelOf(p), () => remove(p))); li.append(a); }
   return li;
 }
 function about({ theme: t }) {   // what a ready-made theme sets besides colours
   const set = Object.values(SETS).find(g => g[t.icon_set])?.[t.icon_set];
-  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.games && 'Games: ' + (t.games.opacity === 0 ? 'hidden' : t.games.tilt ? 'tilted' : t.games.width ? 'slim' : t.games.drop ? t.games.drop > 0 ? 'lower' : 'higher' : t.games.size ? 'smaller' : 'faded'), t.bar?.back && 'Full-width bar', t.bar?.border && 'Bar border', t.layout && 'Own layout'].filter(Boolean).join(' · ') || 'The standard look';
+  return [set && set + ' icons', t.picture && 'Picture', t.gradient && 'Gradient', t.games && 'Games: ' + (t.games.opacity === 0 ? 'hidden' : t.games.tilt ? 'tilted' : t.games.width ? 'slim' : t.games.drop ? t.games.drop > 0 ? 'lower' : 'higher' : t.games.size ? 'smaller' : 'faded'), t.bar?.back && 'Full-width bar', t.bar?.border && 'Bar border', t.columns && 'Side bar', t.layout && 'Own layout'].filter(Boolean).join(' · ') || 'The standard look';
 }
 let kind = '';                   // of background, in the dialog
-function showGallery() {
-  for (const b of $('ready-kinds').children) b.setAttribute('aria-pressed', b.dataset.v === kind);
-  const words = $('ready-search').value.toLowerCase().split(/\s+/).filter(Boolean), found = READY.filter(p => { if (kind && kind !== (p.theme.picture ? 'picture' : p.theme.gradient ? 'gradient' : 'solid')) return false; const text = `${p.label} ${p.words} ${about(p)}`.toLowerCase(); return words.every(w => text.includes(w)); });
-  $('gallery').replaceChildren(...found.map(p => { const li = presetCard(p), f = li.firstChild; f.lastChild.append(el('small', '', about(p))); f.onclick = () => { $('ready-dialog').close(); use(p); }; return li; }));
-  $('ready-count').textContent = !found.length ? 'No theme matches. Try a colour, such as “green”, or “gradient”.' : found.length === 1 ? '1 theme' : `${found.length} themes`;
+// ---- one part of a theme: what a section of the rail holds ----
+function takePart(to, from, part) {
+  for (const p of SECTIONS[part].holds) { const [k, sub] = p.split('.'), v = clone(valueAt(from, p)); if (sub) to[k][sub] = v; else to[k] = v; }
+  if (part === 'background') for (const m of ['light', 'dark']) if (from.background === 'solid') to[m].background = from[m].background; else to.gradient.from[m] = firstOf(from, m) === to[m].background ? null : firstOf(from, m);
+  return to;
 }
-$('ready-open').textContent = `All ${READY.length}`;
+$('ready-part').append(new Option('the whole theme', ''), ...PARTS.map(k => new Option('only: ' + SECTIONS[k].label, k))); $('ready-part').onchange = () => showGallery();
+function showGallery() {
+  for (const b of $('ready-kinds').children) b.setAttribute('aria-pressed', b.dataset.v === kind); const part = $('ready-part').value;
+  const words = $('ready-search').value.toLowerCase().split(/\s+/).filter(Boolean), found = [...(part ? presets : []), ...READY].filter(p => { if (kind && kind !== (p.theme.picture ? 'picture' : p.theme.gradient ? 'gradient' : 'solid')) return false; const text = `${labelOf(p)} ${p.words || 'yours'} ${about(p)}`.toLowerCase(); return words.every(w => text.includes(w)); });
+  $('gallery').replaceChildren(...found.map(p => {
+    const li = presetCard(part ? { label: labelOf(p), theme: slim(takePart(clone(state), full(tidy(p.theme)), part)) } : p), f = li.firstChild; f.lastChild.append(el('small', '', p.id ? 'Yours' : about(p)));      // with a part: your theme as it would be
+    f.onclick = () => { $('ready-dialog').close(); if (!part) return use(p); step(() => takePart(state, full(tidy(p.theme)), part)); toast(`“${SECTIONS[part].label}” is now like in “${labelOf(p)}”.`, 'Undo', undo); }; return li;
+  }));
+  $('ready-count').textContent = !found.length ? 'No theme matches. Try a colour, such as “green”, or “gradient”.' : (found.length === 1 ? '1 theme' : `${found.length} themes`) + (part ? '. The pictures show your theme with that part.' : '');
+}
+function openGallery(part = '') { $('ready-search').value = ''; kind = ''; $('ready-part').value = part; showGallery(); $('ready-dialog').showModal(); $('gallery').scrollTop = 0; }
+$('take').onclick = () => openGallery('icons');
 $('ready-kinds').onclick = e => { const v = e.target.dataset.v; if (v !== undefined) { kind = v; showGallery(); $('gallery').scrollTop = 0; } };
-$('ready-open').onclick = () => { $('ready-search').value = ''; kind = ''; showGallery(); $('ready-dialog').showModal(); $('gallery').scrollTop = 0; };
+$('ready-open').onclick = () => openGallery();
 $('ready-search').oninput = () => { showGallery(); $('gallery').scrollTop = 0; };
 $('ready-close').onclick = () => $('ready-dialog').close();
 $('ready-dialog').onclick = e => { if (e.target === $('ready-dialog')) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close(); } };
-let drawn = '';
+let drawn = [];
 function showPresets() {
   const p = saved(), kept = p && same(state, full(tidy(p.theme)));
   $('status').textContent = kept ? 'Saved in your presets' : p ? `Unsaved changes to “${labelOf(p)}”` : 'Not saved as a preset';
   $('keep').textContent = kept ? 'Saved' : 'Save preset'; $('keep').disabled = kept || busy; $('keep-new').hidden = !p || kept; $('keep-new').disabled = busy;
-  const key = JSON.stringify([presets, mode, active, slim(state), !!icons, !!ns2Icons]); if (key === drawn) return; drawn = key; const top = $('presets').scrollTop;
+  const pressed = () => { for (const li of document.querySelectorAll('#presets .preset')) li.firstChild.setAttribute('aria-pressed', li.isNow()); }, listed = READY.filter((is => p => p.short || (!active && is(p)))(isReady()));      // the one in use always shows
+  const key = [presets, READY, mode, active, icons, ns2Icons, listed.map(labelOf).join()]; if (key.every((v, i) => v === drawn[i])) return pressed(); drawn = key; showEarlier(); const top = $('presets').scrollTop;
   const at = document.activeElement?.closest?.('#presets .face') && [...document.querySelectorAll('#presets .face')].indexOf(document.activeElement);
-  $('mine').replaceChildren(...presets.map(presetCard)); $('ready').replaceChildren(...READY.filter((is => p => p.short || (!active && is(p)))(isReady())).map(presetCard));      // the one in use always shows
+  $('mine').replaceChildren(...presets.map(presetCard)); $('ready').replaceChildren(...listed.map(presetCard));
   $('presets').scrollTop = top;
   if (Number.isInteger(at)) document.querySelectorAll('#presets .face')[at]?.focus({ preventScroll: true });
   $('none').hidden = presets.length > 0;
@@ -961,7 +1234,7 @@ function freeName(n) {
 async function keep(asNew) {
   const p = asNew ? null : saved(), name = p ? state.name.trim() || labelOf(p) : freeName(state.name), theme = slim({ ...state, name });
   const d = await presetCall('/api/presets', { id: p?.id, theme }); if (!d) return;
-  state.name = name; active = d.id; lastKey = ''; $('name').value = name; show(); toast(p ? `Saved the changes to “${name}”.` : `Saved “${name}” in your presets.`);
+  state.name = name; active = d.id; lastKey = ''; $('name').value = name; start = clone(state); show(); toast(p ? `Saved the changes to “${name}”.` : `Saved “${name}” in your presets.`);
 }
 async function remove(p) {
   if (!await presetCall('/api/presets/remove', { id: p.id })) return;
@@ -971,8 +1244,9 @@ async function remove(p) {
 $('keep').onclick = () => keep(false); $('keep-new').onclick = () => keep(true);
 
 let toastEnd;
+function outdated() { document.querySelector('.toast[data-undo]')?.remove(); }      // its Undo would take back something newer
 function toast(text, act, fn) {
-  const t = el('div', 'toast'), close = () => t.remove(); t.append(el('span', '', text));
+  const t = el('div', 'toast'), close = () => t.remove(); if (fn === undo) t.dataset.undo = ''; t.append(el('span', '', text));
   if (act) { const b = el('button', 'act', act); b.type = 'button'; b.onclick = () => { close(); fn(); }; t.append(b); }
   const x = roundButton('x', 'Close', close); x.className = 'gone'; t.append(x);
   $('toasts').replaceChildren(t); clearTimeout(toastEnd); toastEnd = setTimeout(close, act ? 9000 : 5000);
@@ -1004,6 +1278,7 @@ function playPress(button) {
 }
 const own = (t = state) => S.icon_sets[t.icon_set];
 const NOTES = { 'From a console': ' · “Console” uses the default Switch icons' };
+for (const g in SETS) for (const v in SETS[g]) if (g !== 'From a console' && !(v in S.icon_sets)) delete SETS[g][v];
 for (const g in SETS) { $('sets').append(el('small', '', g + (NOTES[g] || ''))); for (const v in SETS[g]) { const b = el('button'), face = el('span', 'art'); b.type = 'button'; b.dataset.v = v; b.append(face, SETS[g][v]); $('sets').append(b); } }
 function showStyles() {          // the controllers icon of every set
   const n = KEYS.indexOf('controllers'), mask = (url, kind) => `<u class="${kind}" style="--shape:url('${encodeURI(url)}')"></u>`, drawing = `<svg viewBox="0 0 24 24">${NAV[n]}</svg>`;
@@ -1016,8 +1291,7 @@ function showSets() {            // the chosen icon set
 }
 function showIcons() {
   showSets();
-  const now = JSON.stringify([!!icons, !!ns2Icons, mode, state[mode].text, state.icon_set, state.icons]); if (navMode === now) return; navMode = now; showStyles();
-  $('nav').innerHTML = KEYS.map(k => `<i data-icon="${k}">${art(k)}</i>`).join('');
+  const now = JSON.stringify([!!icons, !!ns2Icons, mode]); if (navMode === now) return; navMode = now; showStyles();
   for (const k in KEY) for (const e of document.querySelectorAll(`[data-key=${k}]`)) e.style.setProperty('--key', icons?.keys[k] ? `url("${icons.keys[k]}")` : keyMask(KEY[k]));
 }
 // The successor's icons come from the person's own dump at build time, so that choice belongs to this computer, not to the theme.
@@ -1047,21 +1321,29 @@ async function loadIcons() {
   if (!got) { const b = el('button', '', 'Choose your console dump folder'); b.type = 'button'; b.onclick = () => openDump('ns1'); n.append(b); }
 }
 
-for (const g of document.querySelectorAll('.modes')) g.onclick = e => { if (e.target.dataset.v) { mode = e.target.dataset.v; lastKey = ''; show(); } };
+for (const g of document.querySelectorAll('.modes')) g.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v) { mode = v; lastKey = ''; show(); } };
 $('views').onclick = e => { if (e.target.dataset.v) { view = e.target.dataset.v; show(); } };
 $('name').oninput = () => edit('name', () => { state.name = $('name').value; });
 $('undo').onclick = undo; $('redo').onclick = redo;
 document.addEventListener('keydown', e => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase();
+  if (e.altKey || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase();
+  if (!(e.ctrlKey || e.metaKey)) {
+    if (e.target.closest?.('input:not([type=range]), select, textarea') || (e.repeat && k !== 'arrowleft' && k !== 'arrowright')) return;
+    if (k.startsWith('arrow')) { if (!e.target.matches?.('input')) choose({ arrowright: 1, arrowleft: -1 }[k] || 0); }
+    else if (k === 'l') { mode = mode === 'light' ? 'dark' : 'light'; lastKey = ''; show(); } else if (k === 'b') compare(true); else if (k === 'r') { openSection('ideas'); surprise(); }
+    else if (k === '/') { e.preventDefault(); if (READY.length) openGallery(); } else if (k === '?') $('keys-dialog').showModal(); return;
+  }
   if (k === 's') { e.preventDefault(); if (!$('keep').disabled) keep(false); }
   else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   else if (k === 'z') { e.preventDefault(); undo(); }
 });
+document.addEventListener('keyup', e => { if (e.key.toLowerCase() === 'b') compare(false); });
+$('keys').onclick = () => $('keys-dialog').showModal(); $('keys-close').onclick = () => $('keys-dialog').close();
 // a click on the drawing goes to the setting behind that part: [its colour, while the colours are open; its section]
 const HOME_PARTS = { row_y: ['layout-tile_size', 'layout-tile_size'], title_y: ['titles-0', 'title-styles'], top_y: ['colours-text', 'layout-top_y'], 'bar_x bar_y': ['colours-plate', 'bar-back'] };
 function partOf(e) {
   if (e.closest('[data-icon]')) return 'icons-' + e.closest('[data-icon]').dataset.icon;
-  const part = HOME_PARTS[e.closest('[data-drag]')?.dataset.drag]; if (part) return part[section === 'colours' ? 0 : 1];
+  const drag = e.closest('[data-drag]')?.dataset.drag, part = HOME_PARTS[drag]; if (state.columns && drag === 'row_y') return section === 'columns' ? 'arrangements' : 'scrolls'; if (part) return part[section === 'colours' ? 0 : 1];
   if (view === 'home' && section !== 'colours') return 'backgrounds';
   for (; e && e.id !== 'screen'; e = e.parentElement) {
     const css = e.getAttribute('style') || '', m = /(?:color|background):var\(--t-(\w+)\)/.exec(css); if (m) return 'colours-' + m[1];
@@ -1073,7 +1355,7 @@ function partOf(e) {
 // the parts of HOME can also be dragged, but not while the colours are open
 let dragged = false;
 $('screen').onpointerdown = e => {
-  dragged = false; const part = section !== 'colours' && e.button === 0 && e.target.closest('[data-drag]'); if (!part) return;
+  dragged = false; const part = !['colours', 'ideas', 'cursor', 'columns', 'startup'].includes(section) && e.button === 0 && e.target.closest('[data-drag]'); if (!part || (state.columns && part.dataset.drag !== 'top_y')) return;
   const keys = part.dataset.drag.split(' '), from = { ...state.layout }, scale = 1280 / $('fit').clientWidth, x = e.clientX, y = e.clientY; lastKey = '';
   $('screen').onpointermove = m => {
     const dx = (m.clientX - x) * scale, dy = (y - m.clientY) * scale; if (!dragged) { if (Math.hypot(dx, dy) < 4) return; dragged = true; $('screen').setPointerCapture(e.pointerId); }
@@ -1100,13 +1382,18 @@ function downloaded(file, ok) {
 }
 $('save').onclick = () => download(state);
 $('open').onclick = () => $('file').click();
-$('file').onchange = async () => {
-  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+$('file').onchange = () => { const f = $('file').files[0]; $('file').value = ''; if (f) openTheme(f); };
+async function openTheme(f) {
   try { let t; try { t = JSON.parse(await f.text()); } catch { throw Error('it is not a JSON file.'); }
     await api('/api/check', { theme: t });
-    use({ theme: t }); }
-  catch (e) { toast(`Could not open ${f.name}: ${e.message}`); }
-};
+    use({ theme: t }); opened = JSON.stringify(slim(state)); }
+  catch (e) { toast(`Could not open ${f.name}: ${e.message}${/unknown s/.test(e.message) ? '. It may be from a newer version of Gen2 UI.' : ''}`); }
+}
+{                                // a file dropped anywhere on the page
+  const files = e => [...e.dataTransfer?.types || []].includes('Files'), end = () => document.body.classList.remove('drop');
+  addEventListener('dragover', e => { if (!files(e)) return; e.preventDefault(); if (!document.querySelector('dialog[open]')) document.body.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) end(); });
+  addEventListener('drop', e => { if (!files(e)) return; e.preventDefault(); end(); const f = e.dataTransfer.files[0]; if (!f || document.querySelector('dialog[open]')) return; if (/json$/.test(f.type) || /\.json$/i.test(f.name)) openTheme(f); else openPicture(f); });
+}
 
 function say(t, bad) { $('msg').textContent = t; $('msg').classList.toggle('bad', !!bad); }
 const paths = store.get('paths') || {}; $('ns1').value = paths.ns1 || BOOT.ns1 || ''; $('ns2').value = paths.ns2 || ''; $('out').value = paths.out || BOOT.out;
@@ -1134,7 +1421,7 @@ $('send-all').onclick = () => { const all = sendable(), every = all.every(o => c
 function buttons() {
   const d = devices.find(d => d.id === $('device').value), n = picks().length, all = sendable();
   $('go').disabled = $('find').disabled = building; $('device').disabled = building || !devices.length;
-  $('install').disabled = building || !d?.ready; $('send').disabled = building || !d?.themes || !n; $('zip').disabled = building || !n;
+  const starts = picks().some(o => o.theme.splash), side = picks().some(o => o.theme.columns); $('send-needs').hidden = !starts && !side; $('send-needs').textContent = [side && 'Themes with the button bar at a side need Gen2 Installer 1.5.0. An older one refuses them.', starts && 'Start-up pictures are optional: Gen2 Installer 1.6.0 asks before it uses them, an older one leaves them out.'].filter(Boolean).join(' '); $('install').disabled = building || !d?.ready; $('send').disabled = building || !d?.themes || !n; $('zip').disabled = building || !n;
   $('send-title').textContent = n === 1 ? '1 theme chosen' : `${n} themes chosen`; $('send-all').textContent = n && n === all.length ? 'Choose none' : 'Choose all';
 }
 const DOING = { build: 'Building…', install: 'Installing…', send: 'Sending…' }, NAMES = { build: 'build', install: 'installation', send: 'transfer' };
@@ -1205,6 +1492,7 @@ $('look').onclick = () => { const v = document.documentElement.dataset.theme ===
 look(document.documentElement.dataset.theme);
 $('folder').textContent = BOOT.presets.folder;
 if (BOOT.presets.bad.length) toast(`Could not read these presets: ${BOOT.presets.bad.join(', ')}`);
+loadReady();
 const fit = () => { $('screen').style.transform = `scale(${$('fit').clientWidth / 1280})`; };
 new ResizeObserver(fit).observe($('fit')); fit(); show();
 new ResizeObserver(([e]) => document.querySelector('main').style.setProperty('--stage', e.borderBoxSize[0].blockSize + 'px')).observe(document.querySelector('.stage'));      // in one column the rail sticks under it
