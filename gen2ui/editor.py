@@ -113,7 +113,7 @@ def schema():
         _cache(path, data)
     from .patches import home_dock
     return {**data, 'columns': columns(), 'dock': dock(),
-            'numbers': {**data['numbers'], **{'dock.' + k: v for k, v in home_dock.NUMBERS.items()}}}
+            'numbers': {**data.get('numbers', {}), **{'dock.' + k: v for k, v in home_dock.NUMBERS.items()}}}
 
 
 @_Drawn
